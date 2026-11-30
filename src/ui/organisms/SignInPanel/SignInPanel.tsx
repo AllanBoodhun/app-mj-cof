@@ -5,11 +5,13 @@ import styles from './SignInPanel.module.scss'
 export interface SignInPanelProps {
   onSignIn: () => void
   busy?: boolean
+  /** Button label when not busy. */
+  label?: string
   /** Shown under the button, e.g. why the last attempt failed. */
   children?: ReactNode
 }
 
-export function SignInPanel({ onSignIn, busy = false, children }: SignInPanelProps) {
+export function SignInPanel({ onSignIn, busy = false, label = 'Se connecter avec Google', children }: SignInPanelProps) {
   return (
     <section className={styles.panel} aria-labelledby="sign-in-title">
       <h2 id="sign-in-title" className={styles.title}>
@@ -21,7 +23,7 @@ export function SignInPanel({ onSignIn, busy = false, children }: SignInPanelPro
       </p>
       <div>
         <Button onClick={onSignIn} disabled={busy}>
-          {busy ? 'Connexion…' : 'Se connecter avec Google'}
+          {busy ? 'Connexion…' : label}
         </Button>
       </div>
       {children}

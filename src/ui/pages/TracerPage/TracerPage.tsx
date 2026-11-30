@@ -47,7 +47,11 @@ export function TracerPage({ tracer }: TracerPageProps) {
   if (!signedIn) {
     return (
       <SingleColumn title="Journal de quête">
-        <SignInPanel onSignIn={signIn} busy={signingIn}>
+        <SignInPanel
+          onSignIn={signIn}
+          busy={signingIn}
+          label={signInError ? 'Se reconnecter' : undefined}
+        >
           {signInError && (
             <Message tone="warning" detail={signInError.detail}>
               {SIGN_IN_ERRORS[signInError.kind]}

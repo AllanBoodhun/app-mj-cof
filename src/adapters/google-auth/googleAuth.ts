@@ -48,18 +48,24 @@ export function createGoogleAuth(clientId: string): AuthSession {
     settle(new VaultError('auth-expired', [error.type, error.message].filter(Boolean).join(' — ')))
   }
 
+  let clientPromise: Promise<GisTokenClient> | null = null
+  /** Created lazily; a failed load is forgotten so the next call retries. */
+  const getClient = (): Promise<GisTokenClient> => {
+    clientPromise ??= loadGis().then((oauth2) =>
+      oauth2.initTokenClient({
+        client_id: clientId,
+        scope: DRIVE_SCOPE,
+        callback: (response) => onToken(response, oauth2.hasGrantedAllScopes(response, DRIVE_SCOPE)),
+        error_callback: onClientError,
+      }),
+    )
+    clientPromise.catch(() => {
+      clientPromise = null
+    })
+    return clientPromise
+  }
   // Start loading right away so that signIn() opens the popup within the click.
-  const clientPromise: Promise<GisTokenClient> | null = clientId
-    ? loadGis().then((oauth2) =>
-        oauth2.initTokenClient({
-          client_id: clientId,
-          scope: DRIVE_SCOPE,
-          callback: (response) => onToken(response, oauth2.hasGrantedAllScopes(response, DRIVE_SCOPE)),
-          error_callback: onClientError,
-        }),
-      )
-    : null
-  clientPromise?.catch(() => undefined)
+  if (clientId) getClient().catch(() => undefined)
 
   return {
     isSignedIn: () => token !== null && Date.now() < expiresAt - EXPIRY_MARGIN_MS,
@@ -71,12 +77,12 @@ export function createGoogleAuth(clientId: string): AuthSession {
     },
 
     async signIn() {
-      if (!clientPromise) {
+      if (!clientId) {
         throw new VaultError('forbidden', 'VITE_GOOGLE_CLIENT_ID absent de la configuration')
       }
       let client: GisTokenClient
       try {
-        client = await clientPromise
+        client = await getClient()
       } catch (error) {
         throw new VaultError('offline', error instanceof Error ? error.message : String(error))
       }

@@ -1,7 +1,7 @@
 @use '../../styles/mixins' as *;
 
 .page {
-  min-height: 100vh;
+  min-height: var(--page-min-height);
   background: var(--color-surface);
 }
 

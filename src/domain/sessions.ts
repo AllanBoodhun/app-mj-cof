@@ -25,10 +25,3 @@ export function sortSessionsLatestFirst<T extends { name: string }>(
   }
   return parsed.sort((a, b) => b.number - a.number)
 }
-
-/** The folder with the highest integer `NN`, or null. */
-export function pickLatestSession<T extends { name: string }>(
-  folders: readonly T[],
-): (T & SessionFolderName) | null {
-  return sortSessionsLatestFirst(folders)[0] ?? null
-}

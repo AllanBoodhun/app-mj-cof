@@ -45,6 +45,11 @@ describe('extractOutline', () => {
     expect(outline.diagnostics.map((d) => d.line)).toEqual([3, 4])
   })
 
+  it('drops Obsidian comments and raw HTML from titles', () => {
+    const outline = extractOutline('# Acte <span>I</span>\n## Le pont %%piège caché%% du nord\n')
+    expect(outline.parts).toEqual([{ title: 'Acte I', implicit: false, scenes: ['Le pont du nord'] }])
+  })
+
   it('handles an empty file', () => {
     expect(extractOutline('').parts).toEqual([])
   })

@@ -61,4 +61,14 @@ describe('createTracer', () => {
 
     expect(tracer.savedRootFolder()).toBe('1AbCdEfGhIjKlMnOpQrStUvWxYz012345')
   })
+
+  it('saves only the parsed folder ID, and never invalid text', async () => {
+    const state = memoryState()
+    const tracer = createTracer({ auth: fakeAuth(async () => {}), vault: failingVault(new VaultError('not-found')), state })
+
+    await tracer.openLatestPreparation('https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345?usp=sharing')
+    await tracer.openLatestPreparation('mon dossier')
+
+    expect(tracer.savedRootFolder()).toBe('1AbCdEfGhIjKlMnOpQrStUvWxYz012345')
+  })
 })

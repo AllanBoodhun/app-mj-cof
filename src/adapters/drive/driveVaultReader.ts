@@ -28,7 +28,8 @@ export async function toVaultError(response: Response): Promise<VaultError> {
     case 429:
       return new VaultError('rate-limited', detail)
     default:
-      return new VaultError('offline', detail)
+      // Drive answered: a server error is transient, any other refusal is a refusal.
+      return new VaultError(response.status >= 500 ? 'rate-limited' : 'forbidden', detail)
   }
 }
 

@@ -36,6 +36,9 @@ describe('driveVaultReader', () => {
     expect(await kindOf(403, { error: { errors: [{ reason: 'insufficientPermissions' }] } })).toBe('forbidden')
     expect(await kindOf(404, {})).toBe('not-found')
     expect(await kindOf(429, {})).toBe('rate-limited')
+    expect(await kindOf(500, {})).toBe('rate-limited')
+    expect(await kindOf(503, {})).toBe('rate-limited')
+    expect(await kindOf(400, { error: { message: 'Invalid query' } })).toBe('forbidden')
   })
 
   it('maps a network failure to offline', async () => {

@@ -2,8 +2,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
 // Served from https://<account>.github.io/app-mj-cof/ in production (AD-13).
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/app-mj-cof/' : '/',
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === 'build' || isPreview ? '/app-mj-cof/' : '/',
   plugins: [react()],
   test: {
     environment: 'node',

@@ -1,4 +1,5 @@
 import { isVaultError, type AuthSession, type LocalState, type VaultErrorKind, type VaultReader } from '../ports'
+import { parseFolderRef } from '../domain/folderRef'
 import { openLatestPreparation, type PreparationState } from './openLatestPreparation'
 
 export type { OpenedPreparation, PreparationState } from './openLatestPreparation'
@@ -32,7 +33,8 @@ export function createTracer({ auth, vault, state }: TracerDeps) {
     savedRootFolder: (): string => state.get(ROOT_FOLDER_KEY) ?? '',
 
     async openLatestPreparation(rootRef: string): Promise<PreparationState> {
-      state.set(ROOT_FOLDER_KEY, rootRef.trim())
+      const rootId = parseFolderRef(rootRef)
+      if (rootId) state.set(ROOT_FOLDER_KEY, rootId)
       const result = await openLatestPreparation(vault, rootRef)
       if (result.status === 'error' && result.kind === 'auth-expired') auth.invalidate()
       return result

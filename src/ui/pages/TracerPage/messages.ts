@@ -6,7 +6,7 @@ export const READ_ERRORS: Record<VaultErrorKind, string> = {
     "Je ne trouve pas ce dossier. Colle l'adresse d'un dossier Drive (…/folders/…) ou son identifiant, et vérifie que ton compte y a accès.",
   'auth-expired': 'Ta session Google a expiré. Reconnecte-toi pour reprendre la lecture.',
   forbidden:
-    "Google refuse l'accès à ce dossier. Reconnecte-toi en acceptant l'accès à Drive ; si Google parle d'application bloquée, note le détail ci-dessous.",
+    "Google refuse l'accès à ce dossier : vérifie que ton compte Google y a bien accès. Si Google parle d'application bloquée, reconnecte-toi et note le détail ci-dessous.",
   'rate-limited': 'Google demande une pause : réessaie dans un instant.',
   offline: 'Le grimoire est hors de portée : vérifie ta connexion, puis réessaie.',
 }
@@ -14,7 +14,7 @@ export const READ_ERRORS: Record<VaultErrorKind, string> = {
 export const SIGN_IN_ERRORS: Record<VaultErrorKind, string> = {
   'not-found': READ_ERRORS['not-found'],
   'auth-expired':
-    "La connexion Google n'a pas abouti (fenêtre fermée ou bloquée). Réessaie, et autorise les fenêtres surgissantes pour ce site si besoin.",
+    "La connexion Google n'a pas abouti : la fenêtre a été fermée ou bloquée, ou Google y a affiché un message de blocage. Dans ce cas, note ce message ; sinon réessaie en autorisant les fenêtres surgissantes pour ce site.",
   forbidden:
     "Google a refusé la connexion. Si Google parle d'application bloquée ou non vérifiée, note le détail ci-dessous.",
   'rate-limited': READ_ERRORS['rate-limited'],

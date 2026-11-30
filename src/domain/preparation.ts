@@ -32,7 +32,10 @@ function stripWikilinks(text: string): string {
 }
 
 function headingText(heading: Heading): string {
-  return stripWikilinks(toString(heading)).replace(/\s+/g, ' ').trim()
+  // Raw HTML and Obsidian `%%…%%` comments are never displayed (AD-4).
+  const visible = heading.children.filter((child) => child.type !== 'html')
+  const text = toString(visible).replace(/%%[\s\S]*?%%/g, '')
+  return stripWikilinks(text).replace(/\s+/g, ' ').trim()
 }
 
 /**
