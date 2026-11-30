@@ -1,0 +1,27 @@
+@use '../../styles/mixins' as *;
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.label {
+  @include text-part-label;
+}
+
+.input {
+  @include text-body;
+  @include focus-ring;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+.hint {
+  @include text-meta;
+}

@@ -1,0 +1,17 @@
+@use '../../styles/mixins' as *;
+
+.panel {
+  @include surface-side;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.title {
+  @include text-section-title;
+}
+
+.text {
+  @include text-body;
+}

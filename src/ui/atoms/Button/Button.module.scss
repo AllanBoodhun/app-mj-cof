@@ -1,0 +1,26 @@
+@use '../../styles/mixins' as *;
+
+.button {
+  @include text-body;
+  @include focus-ring;
+  font-weight: var(--font-weight-bold);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  border: var(--border-thin) solid var(--color-accent);
+  cursor: pointer;
+
+  &:disabled {
+    cursor: progress;
+    opacity: var(--opacity-disabled);
+  }
+}
+
+.primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.secondary {
+  background: transparent;
+  color: var(--color-accent);
+}

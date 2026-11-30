@@ -1,0 +1,23 @@
+@use '../../styles/mixins' as *;
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+}
+
+.info {
+  @include surface-side;
+}
+
+.warning {
+  background: var(--color-away-background);
+  border: var(--border-thin) solid var(--color-accent);
+}
+
+.detail {
+  @include text-meta;
+  overflow-wrap: anywhere;
+}

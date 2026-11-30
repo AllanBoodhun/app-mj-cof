@@ -1,0 +1,50 @@
+// Shared typography and shape mixins built on the tokens (AD-14).
+
+@mixin text-body {
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-body);
+}
+
+@mixin text-meta {
+  font-family: var(--font-family);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-ink-muted);
+}
+
+@mixin text-scene-title {
+  font-family: var(--font-family);
+  font-size: var(--font-size-scene-title);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-title);
+  text-transform: uppercase;
+}
+
+@mixin text-part-label {
+  font-family: var(--font-family);
+  font-size: var(--font-size-part-label);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-title);
+  text-transform: uppercase;
+}
+
+@mixin text-section-title {
+  font-family: var(--font-family);
+  font-size: var(--font-size-section-title);
+  font-weight: var(--font-weight-bold);
+}
+
+@mixin focus-ring {
+  &:focus-visible {
+    outline: var(--border-focus) solid var(--color-accent);
+    outline-offset: var(--border-focus);
+  }
+}
+
+@mixin surface-side {
+  background: var(--color-surface-side);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius);
+}

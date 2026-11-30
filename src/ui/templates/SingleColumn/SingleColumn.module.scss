@@ -1,0 +1,26 @@
+@use '../../styles/mixins' as *;
+
+.page {
+  min-height: 100vh;
+  background: var(--color-surface);
+}
+
+.header {
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-surface-side);
+  border-bottom: var(--border-thin) solid var(--color-line);
+}
+
+.title {
+  @include text-part-label;
+  color: var(--color-accent);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--column-reading-max);
+  margin: 0 auto;
+  padding: var(--space-5);
+}

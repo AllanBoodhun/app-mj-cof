@@ -1,0 +1,60 @@
+// Design tokens from DESIGN.md ("Journal de quête"), exposed as CSS custom properties.
+// The only place where raw colours and sizes are written (AD-14).
+:root {
+  // Colours
+  --color-surface: #ffffff;
+  --color-surface-side: #f3f5f8;
+  --color-ink: #111827;
+  --color-ink-muted: #5b6474;
+  --color-line: #dde2ea;
+  --color-accent: #d97706;
+  --color-on-accent: #111827;
+  --color-reading-highlight: #e8edf5;
+  --color-away-background: #fff7e6;
+  --color-block-read-aloud: #64748b;
+  --color-block-npc: #2563eb;
+  --color-block-secret: #7c3aed;
+  --color-block-stats: #dc2626;
+  --color-block-off-source: #0d9488;
+  --color-entity-pc: #d97706;
+  --color-entity-npc: #2563eb;
+  --color-entity-place: #0d9488;
+
+  // Typography
+  --font-family: 'Segoe UI', system-ui, sans-serif;
+  --font-size-scene-title: 22px;
+  --font-size-part-label: 12px;
+  --font-size-section-title: 16px;
+  --font-size-body: 15px;
+  --font-size-meta: 12px;
+  --font-size-kind-badge: 10px;
+  --font-weight-regular: 400;
+  --font-weight-bold: 700;
+  --line-height-body: 1.5;
+  --letter-spacing-title: 0.06em;
+  --letter-spacing-badge: 0.08em;
+
+  // Radii
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-full: 9999px;
+
+  // Spacing
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 22px;
+  --column-outline: 240px;
+  --column-panel: 290px;
+  --column-reading-max: 720px;
+
+  // Borders
+  --border-thin: 1px;
+  --border-step: 4px;
+  --border-block: 5px;
+  --border-focus: 2px;
+
+  // States
+  --opacity-disabled: 0.6;
+}
