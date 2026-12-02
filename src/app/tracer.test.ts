@@ -2,8 +2,11 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
-import { VaultError, type AuthSession, type FileCache, type LocalState, type VaultReader } from '../ports'
-import { createTracer } from './tracer'
+import { createMemoryLocalState, createMemoryLocalStore } from '../adapters/memory/memoryLocalState'
+import { createMemoryTabLock } from '../adapters/memory/memoryTabLock'
+import { VaultError, type AuthSession, type FileCache, type LocalState, type TabLock, type VaultReader } from '../ports'
+import { playingSceneKey } from './sceneTracker'
+import { createTracer, type OpenedPreparation, type PlayingScene, type TabRole } from './tracer'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
 const FOLDER_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz012345'
@@ -11,11 +14,6 @@ const FOLDER_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz012345'
 function fakeAuth(signIn: () => Promise<void>) {
   const auth = { getToken: async () => 'token', signIn, isSignedIn: () => false, invalidate: vi.fn<() => void>() }
   return auth satisfies AuthSession
-}
-
-const memoryState = (): LocalState => {
-  const values = new Map<string, string>()
-  return { get: (key) => values.get(key) ?? null, set: (key, value) => void values.set(key, value) }
 }
 
 const failingVault = (error: VaultError): VaultReader => ({
@@ -28,7 +26,7 @@ const failingVault = (error: VaultError): VaultReader => ({
 })
 
 const tracerWith = (vault: VaultReader, cache: FileCache = createMemoryFileCache(), auth = fakeAuth(async () => {})) =>
-  createTracer({ auth, vault, cache, state: memoryState() })
+  createTracer({ auth, vault, cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
 
 const EXPECTED_SESSION = {
   adventure: "La Crypte d'Essai",
@@ -169,5 +167,87 @@ describe('createTracer: root folder', () => {
     await tracer.sync(`https://drive.google.com/drive/folders/${FOLDER_ID}?usp=sharing`)
     expect(await tracer.sync('mon dossier')).toMatchObject({ status: 'error', kind: 'not-found' })
     expect(tracer.savedRootFolder()).toBe(FOLDER_ID)
+  })
+})
+
+/** A tab of the app on the example vault: its own tracer over a storage and a lock shared with the other tabs. */
+async function openTab(state: LocalState, lock: TabLock, cache: FileCache) {
+  const tracer = createTracer({ auth: fakeAuth(async () => {}), vault: failingVault(new VaultError('offline')), cache, state, lock })
+  const roles: TabRole[] = []
+  const release = tracer.lead((role) => roles.push(role))
+  const preparation = (await tracer.loadFromCache()).preparation as OpenedPreparation
+  const session = { adventure: preparation.adventure, sessionNumber: preparation.sessionNumber, parts: preparation.content.parts }
+  return { tracer, roles, release, session }
+}
+
+async function exampleCache() {
+  const cache = createMemoryFileCache()
+  await tracerWith(localVaultReader(FIXTURE), cache).sync(LOCAL_ROOT_ID)
+  return cache
+}
+
+const playing = (scene: PlayingScene) => (scene.status === 'playing' ? scene.scene.key : null)
+
+describe('createTracer: scene being played (AD-10)', () => {
+  it('Marquer: marks scene 2 and keeps it after a reload', async () => {
+    const cache = await exampleCache()
+    const store = createMemoryLocalStore()
+    const tab = await openTab(store.tab(), createMemoryTabLock(), cache)
+    expect(tab.tracer.playingScene(tab.session)).toEqual({ status: 'none' })
+
+    expect(playing(tab.tracer.playScene(tab.session, 2)!)).toEqual({ part: 1, scene: 2, title: 'La porte scellée' })
+
+    const reloaded = await openTab(store.tab(), createMemoryTabLock(), cache)
+    expect(reloaded.tracer.playingScene(reloaded.session)).toEqual({
+      status: 'playing',
+      scene: { key: { part: 1, scene: 2, title: 'La porte scellée' }, number: 2, partTitle: "L'approche" },
+    })
+  })
+
+  it('keeps the scene per session: another session or adventure has none', async () => {
+    const tab = await openTab(createMemoryLocalState(), createMemoryTabLock(), await exampleCache())
+    tab.tracer.playScene(tab.session, 3)
+    expect(tab.tracer.playingScene({ ...tab.session, sessionNumber: 1 })).toEqual({ status: 'none' })
+    expect(tab.tracer.playingScene({ ...tab.session, adventure: 'Autre' })).toEqual({ status: 'none' })
+  })
+
+  it('Titre renommé: finds the scene by its rank, without rewriting what Allan marked', async () => {
+    const state = createMemoryLocalState()
+    const tab = await openTab(state, createMemoryTabLock(), await exampleCache())
+    state.set(playingSceneKey(tab.session.adventure, 2), JSON.stringify({ part: 1, scene: 2, title: 'Ancien titre' }))
+    expect(playing(tab.tracer.playingScene(tab.session))).toEqual({ part: 1, scene: 2, title: 'La porte scellée' })
+    expect(JSON.parse(state.get(playingSceneKey(tab.session.adventure, 2))!)).toMatchObject({ title: 'Ancien titre' })
+  })
+
+  it('Scène supprimée: no scene played, and the scene comes back with its heading', async () => {
+    const state = createMemoryLocalState()
+    const tab = await openTab(state, createMemoryTabLock(), await exampleCache())
+    const stored = JSON.stringify({ part: 2, scene: 1, title: 'La salle du gardien' })
+    state.set(playingSceneKey(tab.session.adventure, 2), stored)
+    const withoutScene = { ...tab.session, parts: tab.session.parts.slice(0, 1) }
+    expect(tab.tracer.playingScene(withoutScene)).toEqual({ status: 'none' })
+    expect(state.get(playingSceneKey(tab.session.adventure, 2))).toBe(stored)
+    expect(playing(tab.tracer.playingScene(tab.session))).toEqual({ part: 2, scene: 1, title: 'La salle du gardien' })
+  })
+
+  it('Second onglet: reads only, follows the leading tab, and takes over when it closes', async () => {
+    const cache = await exampleCache()
+    const store = createMemoryLocalStore()
+    const lock = createMemoryTabLock()
+    const first = await openTab(store.tab(), lock, cache)
+    const second = await openTab(store.tab(), lock, cache)
+    expect(first.roles).toEqual(['leader'])
+    expect(second.roles).toEqual(['follower'])
+
+    const followed: PlayingScene[] = []
+    second.tracer.watchPlayingScene(second.session, (scene) => followed.push(scene))
+    expect(second.tracer.playScene(second.session, 1)).toBeNull()
+    first.tracer.playScene(first.session, 3)
+    expect(followed.map(playing)).toEqual([{ part: 2, scene: 1, title: 'La salle du gardien' }])
+    expect(playing(second.tracer.playingScene(second.session))).toEqual({ part: 2, scene: 1, title: 'La salle du gardien' })
+
+    first.release()
+    expect(second.roles).toEqual(['follower', 'leader'])
+    expect(playing(second.tracer.playScene(second.session, 1)!)).toMatchObject({ scene: 1 })
   })
 })

@@ -13,7 +13,7 @@
   text-align: left;
   cursor: pointer;
 
-  // Not the reading highlight: DESIGN.md keeps it for the scene being read (lot 7).
+  // Not the reading highlight: DESIGN.md keeps it for the scene being read.
   &:hover .title {
     text-decoration: underline;
     text-decoration-color: var(--color-line);
@@ -29,4 +29,40 @@
 
 .title {
   @include text-body;
+}
+
+.mark {
+  margin-right: var(--space-1);
+}
+
+.tag {
+  @include text-kind-badge;
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  text-transform: none;
+  vertical-align: middle;
+}
+
+// DESIGN.md: outline-step-playing, outline-step-reading, outline-step-done.
+.playing {
+  border-left-color: var(--color-accent);
+
+  .title {
+    font-weight: var(--font-weight-bold);
+  }
+}
+
+.reading {
+  background: var(--color-reading-highlight);
+}
+
+.done {
+  .number,
+  .title {
+    color: var(--color-ink-muted);
+  }
 }

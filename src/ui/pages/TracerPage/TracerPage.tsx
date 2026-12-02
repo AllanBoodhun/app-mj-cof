@@ -3,7 +3,9 @@ import type { Tracer } from '../../../app/tracer'
 import type { Block } from '../../../domain/preparation'
 import { Message } from '../../atoms/Message'
 import { EntityLinksContext, type EntityLinks } from '../../entityLinks'
+import { AwayBanner } from '../../molecules/AwayBanner'
 import { FolderForm } from '../../molecules/FolderForm'
+import { ReadingBanner } from '../../molecules/ReadingBanner'
 import { StatusNotice } from '../../molecules/StatusNotice'
 import { BlockList } from '../../organisms/BlockList'
 import { EntitySheetView } from '../../organisms/EntitySheetView'
@@ -29,6 +31,7 @@ import {
 import styles from './TracerPage.module.scss'
 import { useEntitySheet } from './useEntitySheet'
 import { useSceneScroll } from './useSceneScroll'
+import { useSceneState } from './useSceneState'
 import { useVault } from './useVault'
 
 export interface TracerPageProps {
@@ -43,6 +46,7 @@ export function TracerPage({ tracer }: TracerPageProps) {
   const { readingRef, scrollToScene } = useSceneScroll()
   const { snapshot, signedIn, signingIn, signInError, syncError } = vault
   const entitySheet = useEntitySheet(snapshot?.preparation?.cards)
+  const scenes = useSceneState(tracer, snapshot?.preparation, readingRef)
   const resolveLink = snapshot?.preparation?.resolveLink
   const links = useMemo<EntityLinks | null>(
     () => (resolveLink ? { resolve: resolveLink, open: entitySheet.open } : null),
@@ -82,8 +86,28 @@ export function TracerPage({ tracer }: TracerPageProps) {
 
   const preparation = snapshot.preparation
   // Status messages stay above the reading scroller: always visible, they never move the text.
+  // The reading banner and the reminder come first: the scene read and played stay in sight (AD-10).
+  // Both keep their height in every state, so that a change of scene never moves the reading.
   const notices = (
     <>
+      {preparation && (
+        <ReadingBanner
+          reading={scenes.reading}
+          noPlaying={scenes.playing === null}
+          readOnly={scenes.readOnly}
+          onPlay={scenes.playReading}
+          canPlay={scenes.canPlay}
+          playDisabled={scenes.playDisabled}
+        />
+      )}
+      {preparation && (
+        <AwayBanner
+          readingNumber={scenes.readingNumber}
+          playing={scenes.playing}
+          away={scenes.away}
+          onReturn={() => scenes.playing && scrollToScene(scenes.playing.number)}
+        />
+      )}
       {!vault.online ? (
         <StatusNotice>{snapshot.cached ? OFFLINE : OFFLINE_EMPTY}</StatusNotice>
       ) : syncError ? (
@@ -132,6 +156,8 @@ export function TracerPage({ tracer }: TracerPageProps) {
               meta={`${preparation.adventure} · Préparation.md`}
               parts={preparation.content.parts}
               onSelectScene={scrollToScene}
+              statusOf={scenes.statusOf}
+              playingRank={scenes.playingRank}
             />
           )
         }

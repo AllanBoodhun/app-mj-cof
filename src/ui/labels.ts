@@ -30,3 +30,36 @@ export const NO_SHEET_LABEL = 'Pas encore de fiche'
 export const CITED_IN_LABEL = 'Cité dans'
 /** Accessible name of the « ← » button of a card. */
 export const BACK_TO_LIST_LABEL = 'Revenir à la liste du panneau'
+
+/** Name of a scene by its rank in the session, as the reading column titles it. */
+export const sceneLabel = (number: number) => `Scène ${number}`
+/** Badge of the scene being played in the outline (DESIGN.md: playing-tag). */
+export const PLAYING_TAG_LABEL = 'en cours'
+/** Mark of the scenes before the one being played (DESIGN.md: outline-step-done). */
+export const DONE_MARK = '✔'
+/** Accessible name of the progress bar under the session heading. */
+export const SCENE_PROGRESS_LABEL = 'Scène en cours dans la séance'
+/** Button of the reading banner: marks the scene read as the scene being played. */
+export const PLAY_SCENE_LABEL = '▶ Jouer cette scène'
+/** Button of the « tu lis ailleurs » reminder: scrolls back to the scene being played. */
+export const RETURN_LABEL = '↩ Revenir'
+/** Shown when no scene is being played (none marked yet, or the scene left the preparation). */
+export const NO_PLAYING_SCENE_LABEL = 'Aucune scène en cours'
+/** Shown in a tab that does not lead the session (AD-10). */
+export const READ_ONLY_LABEL = 'Une autre fenêtre mène la séance.'
+/** Where the reading is before the first scene. */
+export const BEFORE_FIRST_SCENE_LABEL = 'Avant la première scène'
+/** Between a part and its scene in the reading banner. */
+export const PATH_SEPARATOR = ' › '
+/** Between the rank and the title of a scene. */
+export const TITLE_SEPARATOR = ' — '
+/** Between two statuses on the same line. */
+export const STATUS_SEPARATOR = ' · '
+/** Start of the « tu lis ailleurs » reminder. */
+export const AWAY_READING_LABEL = 'Tu lis '
+/** Before the scene read in the reminder (« Tu lis la Scène 1 »). */
+export const AWAY_SCENE_ARTICLE = 'la '
+/** Where the reading is, in the reminder, before the first scene. */
+export const READING_PREAMBLE_LABEL = 'le début de la préparation'
+/** Between the place read and the scene played in the reminder. */
+export const AWAY_PLAYING_LABEL = ' · scène en cours : '

@@ -1,0 +1,32 @@
+@use '../../styles/mixins' as *;
+
+// One line, and « Jouer » always takes its room: the banner keeps its height in every state.
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.path {
+  @include text-meta;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.scene {
+  color: var(--color-ink);
+  font-weight: var(--font-weight-bold);
+}
+
+.hidden {
+  visibility: hidden;
+}
+
+.status {
+  white-space: nowrap;
+}

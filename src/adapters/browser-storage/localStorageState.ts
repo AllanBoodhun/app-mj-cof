@@ -19,5 +19,16 @@ export function createLocalStorageState(): LocalState {
         // Not persisted on this device; the field still works for this visit.
       }
     },
+    subscribe(key, listener) {
+      // The `storage` event only fires in the other tabs of the same origin;
+      // a null key means the whole storage was cleared, i.e. every key changed.
+      const onStorage = (event: StorageEvent) => {
+        if (event.storageArea !== window.localStorage) return
+        if (event.key === PREFIX + key) listener(event.newValue)
+        else if (event.key === null) listener(null)
+      }
+      window.addEventListener('storage', onStorage)
+      return () => window.removeEventListener('storage', onStorage)
+    },
   }
 }

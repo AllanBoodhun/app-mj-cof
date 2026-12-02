@@ -1,0 +1,27 @@
+@use '../../styles/mixins' as *;
+
+// Always rendered, one line high: appearing or not never changes the height of the header.
+.away {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-thin) solid var(--color-accent);
+  border-radius: var(--radius);
+  background: var(--color-away-background);
+}
+
+.hidden {
+  visibility: hidden;
+}
+
+.text {
+  @include text-body;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

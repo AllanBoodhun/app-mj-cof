@@ -2,11 +2,21 @@ import { entityCards, sessionEntities, type EntityCard, type SessionEntities } f
 import { parseFolderRef } from '../domain/folderRef'
 import type { Outline, Preparation } from '../domain/preparation'
 import { buildVaultModel, latestPreparedSession, type VaultDiagnostic } from '../domain/vault'
-import { isVaultError, type AuthSession, type FileCache, type LocalState, type VaultErrorKind, type VaultReader } from '../ports'
+import {
+  isVaultError,
+  type AuthSession,
+  type FileCache,
+  type LocalState,
+  type TabLock,
+  type VaultErrorKind,
+  type VaultReader,
+} from '../ports'
+import { createSceneTracker } from './sceneTracker'
 import { SYNC_DIAGNOSTICS_KEY, syncVault } from './syncVault'
 
 export type { VaultErrorKind } from '../ports'
 export type { VaultDiagnostic } from '../domain/vault'
+export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
 
 export type SignInResult = { status: 'ok' } | { status: 'error'; kind: VaultErrorKind; detail?: string }
 
@@ -46,6 +56,8 @@ export interface TracerDeps {
   vault: VaultReader
   cache: FileCache
   state: LocalState
+  /** Lock that lets one tab lead the session (AD-10). */
+  lock: TabLock
   /** Network status as the browser sees it; assumed online when absent. */
   isOnline?: () => boolean
 }
@@ -74,8 +86,11 @@ function unique(diagnostics: VaultDiagnostic[]): VaultDiagnostic[] {
   })
 }
 
-/** Use cases of the reading slice: sign in, show the cached vault, then sync it with Drive (AD-8). */
-export function createTracer({ auth, vault, cache, state, isOnline = () => true }: TracerDeps) {
+/**
+ * Use cases of the reading slice: sign in, show the cached vault, then sync it
+ * with Drive (AD-8), and keep the scene being played (AD-10).
+ */
+export function createTracer({ auth, vault, cache, state, lock, isOnline = () => true }: TracerDeps) {
   async function loadFromCache(): Promise<VaultSnapshot> {
     try {
       const files = await cache.list()
@@ -107,6 +122,9 @@ export function createTracer({ auth, vault, cache, state, isOnline = () => true 
   }
 
   return {
+    /** Scene being played and leading tab (AD-10). */
+    ...createSceneTracker({ state, lock }),
+
     isSignedIn: () => auth.isSignedIn(),
     isOnline,
 

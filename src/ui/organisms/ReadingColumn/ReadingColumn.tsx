@@ -3,7 +3,7 @@ import type { Block, Preparation } from '../../../domain/preparation'
 import { UNTITLED_PART_LABEL } from '../../labels'
 import { SceneHeading } from '../../molecules/SceneHeading'
 import { stableKeys } from '../../stableKeys'
-import { sceneAnchor } from './sceneAnchor'
+import { PREAMBLE_ANCHOR, sceneAnchor } from './sceneAnchor'
 import styles from './ReadingColumn.module.scss'
 
 export interface ReadingColumnProps {
@@ -17,7 +17,9 @@ export function ReadingColumn({ preparation, renderBlocks }: ReadingColumnProps)
   const partKeys = stableKeys(preparation.parts.map((part) => part.title))
   return (
     <article className={styles.reading}>
-      {preparation.preamble.length > 0 && <div className={styles.preamble}>{renderBlocks(preparation.preamble)}</div>}
+      {preparation.preamble.length > 0 && <div className={styles.preamble} {...PREAMBLE_ANCHOR}>
+          {renderBlocks(preparation.preamble)}
+        </div>}
       {preparation.parts.map((part, partIndex) => {
         const sceneKeys = stableKeys(part.scenes.map((scene) => scene.title))
         return (
@@ -37,7 +39,7 @@ export function ReadingColumn({ preparation, renderBlocks }: ReadingColumnProps)
         )
       })}
       {preparation.parts.length > 0 && (
-        // Room after the last scene, so that the outline can bring any scene, the last one included, to the top.
+        // Room after the last scene, so that the outline and « ↩ Revenir » bring any scene, the last one included, to the top.
         <div className={styles.endSpace} aria-hidden="true" />
       )}
     </article>

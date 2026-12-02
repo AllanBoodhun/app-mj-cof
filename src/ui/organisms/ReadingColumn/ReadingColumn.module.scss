@@ -23,7 +23,8 @@
 
 .endSpace {
   flex: none;
-  height: calc(var(--screen-height) - 4 * var(--space-5));
+  // A full screen: taller than the reading column, so any scene title, the last one included, reaches its top.
+  height: var(--screen-height);
 }
 
 .scene {

@@ -1,0 +1,51 @@
+import { useCallback, useMemo, type RefObject } from 'react'
+import { sceneAt, sceneStatus, type SceneRef } from '../../../app/scenes'
+import type { OpenedPreparation, Tracer } from '../../../app/tracer'
+import type { BannerScene } from '../../molecules/ReadingBanner'
+import { bannerRules } from './sceneRules'
+import { usePlayingScene } from './usePlayingScene'
+import { useReadingScene } from './useReadingScene'
+
+const bannerScene = ({ number, key, partTitle }: SceneRef): BannerScene => ({ number, title: key.title, partTitle })
+
+/**
+ * Scene read and scene played, as the outline, the reading banner and the
+ * « tu lis ailleurs » reminder show them (AD-10): one state for all three.
+ */
+export function useSceneState(
+  tracer: Tracer,
+  preparation: OpenedPreparation | null | undefined,
+  readingRef: RefObject<HTMLElement | null>,
+) {
+  const parts = preparation?.content.parts
+  const readingNumber = useReadingScene(readingRef, parts)
+  const { role, playing, play } = usePlayingScene(tracer, preparation)
+
+  const reading = useMemo(
+    () => (parts && readingNumber !== null ? sceneAt(parts, readingNumber) : null),
+    [parts, readingNumber],
+  )
+  const playingScene = playing.status === 'playing' ? playing.scene : null
+  const playingNumber = playingScene?.number ?? null
+
+  const statusOf = useCallback(
+    (number: number) => sceneStatus(number, playingNumber, readingNumber),
+    [playingNumber, readingNumber],
+  )
+
+  return {
+    statusOf,
+    /** Rank of the scene played, 0 for none (progress bar). */
+    playingRank: playingNumber ?? 0,
+    reading: reading && bannerScene(reading),
+    readingNumber,
+    playing: playingScene && bannerScene(playingScene),
+    readOnly: role === 'follower',
+    /** « Jouer » is disabled until this tab leads. */
+    playDisabled: role !== 'leader',
+    ...bannerRules(readingNumber, playingNumber),
+    playReading: () => {
+      if (reading) play(reading.number)
+    },
+  }
+}

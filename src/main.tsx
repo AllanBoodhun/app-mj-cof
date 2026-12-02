@@ -2,6 +2,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
+import { createNavigatorTabLock } from './adapters/browser-locks/navigatorTabLock'
 import { createLocalStorageState } from './adapters/browser-storage/localStorageState'
 import { createDriveVaultReader } from './adapters/drive/driveVaultReader'
 import { createGoogleAuth } from './adapters/google-auth/googleAuth'
@@ -20,6 +21,7 @@ const tracer = createTracer({
   vault: createDriveVaultReader(auth),
   cache: createIndexedDbFileCache(),
   state: createLocalStorageState(),
+  lock: createNavigatorTabLock(),
   isOnline: () => navigator.onLine,
 })
 

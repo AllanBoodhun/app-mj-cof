@@ -13,7 +13,8 @@ export function BlockList({ blocks }: BlockListProps) {
   if (blocks.length === 0) return null
   const keys = stableKeys(blocks.map(identity))
   return (
-    <div className={styles.blocks}>
+    // `data-block-list`: the reading anchors on these blocks (AD-10).
+    <div className={styles.blocks} data-block-list="">
       {blocks.map((block, index) => (
         <BlockView key={keys[index]} block={block} />
       ))}
