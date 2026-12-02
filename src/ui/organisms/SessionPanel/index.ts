@@ -1,1 +1,1 @@
-export { SessionPanel } from './SessionPanel'
+export { SessionPanel, type SessionPanelProps } from './SessionPanel'

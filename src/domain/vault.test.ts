@@ -34,7 +34,7 @@ describe('buildVaultModel', () => {
   })
 
   it('has no adventure for a vault without Aventures/', () => {
-    expect(buildVaultModel([file('Grimoire/R.md')])).toEqual({ adventure: null, sessions: [], diagnostics: [] })
+    expect(buildVaultModel([file('Grimoire/R.md')])).toEqual({ adventure: null, sessions: [], sheets: [], ruleKeys: [], diagnostics: [] })
   })
 
   it('opens the first adventure by alphabetical order, with a diagnostic', () => {
@@ -104,5 +104,42 @@ describe('isInScope', () => {
     expect(isInScope('Sources/Notes.md', 'La Crypte')).toBe(false)
     expect(isInScope('CLAUDE.md', 'La Crypte')).toBe(false)
     expect(isInScope(`${A}/Carte.png`, 'La Crypte')).toBe(false)
+  })
+})
+
+describe('sheets, rules and reports', () => {
+  const model = buildVaultModel([
+    file(`${A}/Aventure.md`),
+    file(`${A}/Personnages/Zéphine.md`, '---\ntype: personnage\nrole: pnj\nresume: "  Aubergiste\n  du port "\n---'),
+    file(`${A}/Personnages/Malandir.md`, '---\ntype: personnage\nrole: pj\n---'),
+    file(`${A}/Lieux/Le Chat Pito.md`, '---\ntype: lieu\nresume: Auberge\n---'),
+    file(`${A}/Factions/Guilde.md`, '---\ntype: faction\nresume: [pas, un, texte]\n---'),
+    file(`${A}/Lieux/Zephine.md`, 'pas de propriétés'),
+    file(`${A}/Séances/01 - a/Compte-rendu.md`, '---\ntype: compte-rendu\n---\n[[Zéphine]]\n> [!pnj] Brom\n> Docker.'),
+    file('Grimoire/Sous/Bandits.md'),
+    file('Aventures/Autre/Personnages/Hors portée.md'),
+  ])
+
+  it('reads each sheet: name, kind by role or folder, resume when it is a text', () => {
+    expect(model.sheets.map(({ key, name, kind, summary }) => [key, name, kind, summary])).toEqual([
+      ['guilde', 'Guilde', 'faction', undefined],
+      ['le chat pito', 'Le Chat Pito', 'place', 'Auberge'],
+      ['zephine', 'Zephine', 'place', undefined],
+      ['malandir', 'Malandir', 'pc', undefined],
+      ['zephine', 'Zéphine', 'npc', 'Aubergiste du port'],
+    ])
+  })
+
+  it('reports homonym sheets', () => {
+    expect(model.diagnostics.map((d) => d.message)).toEqual([
+      `Fiches homonymes : ${A}/Lieux/Zephine.md, ${A}/Personnages/Zéphine.md`,
+    ])
+  })
+
+  it('keeps the rule keys of the grimoire and the links and pnj callouts of a report', () => {
+    expect(model.ruleKeys).toEqual(['bandits'])
+    expect(model.sessions[0].hasReport).toBe(true)
+    expect(model.sessions[0].report?.links.map((l) => l.target)).toEqual(['Zéphine'])
+    expect(model.sessions[0].report?.npcs.map((n) => n.name)).toEqual(['Brom'])
   })
 })

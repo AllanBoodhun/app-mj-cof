@@ -1,14 +1,26 @@
 import {
   ADVENTURE_FILE,
   ADVENTURES_DIR,
+  CHARACTERS_DIR,
+  FACTIONS_DIR,
   GRIMOIRE_DIR,
   MARKDOWN_EXTENSION,
+  PC_ROLE,
+  PLACES_DIR,
   PREPARATION_FILE,
   REPORT_FILE,
   SESSIONS_DIR,
 } from './glossary'
-import { nameKey, sameName } from './names'
-import { analyzePreparationWithOutline, type Outline, type PreparationAnalysis } from './preparation'
+import { entityKey, nameKey, sameName } from './names'
+import {
+  analyzePreparation,
+  analyzePreparationWithOutline,
+  readSheetProperties,
+  type Npc,
+  type Outline,
+  type PreparationAnalysis,
+  type WikiLink,
+} from './preparation'
 import { parseSessionFolderName } from './sessions'
 
 /** A vault file as the domain sees it: a path relative to the root and its raw text. */
@@ -34,6 +46,29 @@ export interface VaultSession {
   /** Analysis of `Préparation.md`, when there is one. */
   preparation?: PreparationAnalysis
   outline?: Outline
+  /** Links and `pnj` callouts of `Compte-rendu.md`, when there is one (AD-6 relations). */
+  report?: SessionReport
+}
+
+/** What the relations of AD-6 need from a `Compte-rendu.md`: its links and its `pnj` callouts. */
+export interface SessionReport {
+  links: WikiLink[]
+  npcs: Npc[]
+}
+
+/** Kind of a sheet of the adventure: character (by its `role`), place or faction. */
+export type SheetKind = 'pc' | 'npc' | 'place' | 'faction'
+
+/** A sheet of `Personnages/`, `Lieux/` or `Factions/` of the open adventure (AD-2, AD-5). */
+export interface EntitySheet {
+  /** Entity key of the file name (AD-6). */
+  key: string
+  /** File name without its extension, NFC. */
+  name: string
+  kind: SheetKind
+  /** The `resume` property, when it is a non-empty text. */
+  summary?: string
+  path: string
 }
 
 /** The single vault model (AD-6), rebuilt from raw texts at every load. */
@@ -42,6 +77,10 @@ export interface VaultModel {
   adventure: string | null
   /** Sessions of the open adventure, from the lowest `NN` to the highest. */
   sessions: VaultSession[]
+  /** Sheets of the open adventure, by path. */
+  sheets: EntitySheet[]
+  /** Entity keys of the rules of `Grimoire/` (a link to a rule is not an entity). */
+  ruleKeys: string[]
   diagnostics: VaultDiagnostic[]
 }
 
@@ -107,20 +146,62 @@ function adventureOf(files: readonly VaultFile[]): AdventureChoice {
   return chooseAdventure([...candidates.values()])
 }
 
+const SHEET_DIRS: readonly [string, (properties: Record<string, unknown>) => SheetKind][] = [
+  [CHARACTERS_DIR, (properties) => (properties.role === PC_ROLE ? 'pc' : 'npc')],
+  [PLACES_DIR, () => 'place'],
+  [FACTIONS_DIR, () => 'faction'],
+]
+
+/** File name without its `.md` extension. */
+function baseName(file: string): string {
+  return file.toLowerCase().endsWith(MARKDOWN_EXTENSION) ? file.slice(0, -MARKDOWN_EXTENSION.length) : file
+}
+
+/** Reads a sheet of `Personnages/`, `Lieux/` or `Factions/`, or returns null for any other file. */
+function readSheet(segments: string[], path: string, text: string): EntitySheet | null {
+  if (segments.length !== 4) return null
+  const kindOf = SHEET_DIRS.find(([dir]) => sameName(segments[2], dir))?.[1]
+  if (!kindOf) return null
+  const properties = readSheetProperties(text)
+  const name = baseName(segments[3])
+  const resume = properties.resume
+  const summary = typeof resume === 'string' && resume.trim() ? resume.replace(/\s+/g, ' ').trim() : undefined
+  return { key: entityKey(name), name, kind: kindOf(properties), ...(summary ? { summary } : {}), path }
+}
+
+/** One diagnostic per entity key held by several sheets (AD-6: homonyms). */
+function homonyms(sheets: readonly EntitySheet[]): VaultDiagnostic[] {
+  const byKey = new Map<string, EntitySheet[]>()
+  for (const sheet of sheets) byKey.set(sheet.key, [...(byKey.get(sheet.key) ?? []), sheet])
+  return [...byKey.values()]
+    .filter((same) => same.length > 1)
+    .map((same) => ({ message: `Fiches homonymes : ${same.map((s) => s.path).join(', ')}`, path: same[0].path }))
+}
+
 /**
  * Builds the vault model from raw files (AD-6): the adventure, its sessions
- * with their analysed preparation, and diagnostics. Total: never throws.
+ * with their analysed preparation and report, its sheets, the rules of the
+ * grimoire, and diagnostics. Total: never throws.
  */
 export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
   const { adventure, diagnostics } = adventureOf(files)
   const sessions = new Map<string, VaultSession>()
+  const sheets: EntitySheet[] = []
+  const ruleKeys = new Set<string>()
   const unnumbered = new Set<string>()
-  if (adventure === null) return { adventure, sessions: [], diagnostics }
+  if (adventure === null) return { adventure, sessions: [], sheets: [], ruleKeys: [], diagnostics }
 
   // Files are visited by path so that diagnostics come in a stable order.
   for (const { path, text } of [...files].sort((a, b) => byName(a.path, b.path))) {
     const segments = segmentsOf(path)
-    if (segments.length !== 5 || !isInScope(path, adventure) || !sameName(segments[2], SESSIONS_DIR)) continue
+    if (!isInScope(path, adventure)) continue
+    if (sameName(segments[0], GRIMOIRE_DIR)) {
+      ruleKeys.add(entityKey(baseName(segments.at(-1) ?? '')))
+      continue
+    }
+    const sheet = readSheet(segments, path.normalize('NFC'), text)
+    if (sheet) sheets.push(sheet)
+    if (segments.length !== 5 || !sameName(segments[2], SESSIONS_DIR)) continue
     const [, , , folder, file] = segments
     const info = parseSessionFolderName(folder)
     if (!info) {
@@ -133,13 +214,24 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
     }
     const session = sessions.get(folder) ?? { ...info, folder, hasPreparation: false, hasReport: false }
     sessions.set(folder, session)
-    if (sameName(file, REPORT_FILE)) session.hasReport = true
+    if (sameName(file, REPORT_FILE)) {
+      // Only links and `pnj` callouts matter: the preparation diagnostics do not apply to a report.
+      const { links, npcs } = analyzePreparation(text).preparation
+      Object.assign(session, { hasReport: true, report: { links, npcs } })
+    }
     if (sameName(file, PREPARATION_FILE)) {
       const { analysis, outline } = analyzePreparationWithOutline(text)
       Object.assign(session, { hasPreparation: true, preparation: analysis, outline })
     }
   }
-  return { adventure, sessions: [...sessions.values()].sort((a, b) => a.number - b.number), diagnostics }
+  diagnostics.push(...homonyms(sheets))
+  return {
+    adventure,
+    sessions: [...sessions.values()].sort((a, b) => a.number - b.number),
+    sheets,
+    ruleKeys: [...ruleKeys],
+    diagnostics,
+  }
 }
 
 /** Default session to launch (AD-10): the highest `NN` without a `Compte-rendu.md`. */

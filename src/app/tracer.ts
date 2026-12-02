@@ -1,3 +1,4 @@
+import { sessionEntities, type SessionEntities } from '../domain/entities'
 import { parseFolderRef } from '../domain/folderRef'
 import type { Outline, Preparation } from '../domain/preparation'
 import { buildVaultModel, latestPreparedSession, type VaultDiagnostic } from '../domain/vault'
@@ -18,6 +19,8 @@ export interface OpenedPreparation {
   outline: Outline
   /** The whole analysed preparation, as built by the vault model (no new analysis). */
   content: Preparation
+  /** PJ, PNJ, places, factions and names of the session, for the session panel (AD-6). */
+  entities: SessionEntities
 }
 
 /** What the device knows of the vault, built from the cache alone. */
@@ -85,6 +88,7 @@ export function createTracer({ auth, vault, cache, state, isOnline = () => true 
               sessionFolder: session.folder,
               outline: session.outline,
               content: session.preparation.preparation,
+              entities: sessionEntities(model, session),
             }
           : null
       return { cached: true, preparation, diagnostics: unique([...extra, ...model.diagnostics]) }

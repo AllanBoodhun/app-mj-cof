@@ -8,7 +8,7 @@ import { blockLinks, blockNpcs, toBlocks, type Report } from './preparation/bloc
 import { stripComments } from './preparation/comments'
 import { inlineLinks, inlineText, toInlines } from './preparation/inline'
 import type { Diagnostic, Part, Preparation, PreparationAnalysis, Scene, WikiLink } from './preparation/model'
-import { readProperties } from './preparation/properties'
+import { parseProperties, readProperties } from './preparation/properties'
 
 export type * from './preparation/model'
 /** Plain text of inlines: a wikilink shows its alias, otherwise its target. */
@@ -160,4 +160,17 @@ export function extractOutline(markdown: string): Outline {
 export function analyzePreparationWithOutline(markdown: string): { analysis: PreparationAnalysis; outline: Outline } {
   const result = safeAnalyze(markdown)
   return { analysis: { preparation: result.preparation, diagnostics: result.diagnostics }, outline: toOutline(result) }
+}
+
+/**
+ * YAML properties of a sheet (character, place, faction), without any key
+ * check: an empty object when they are missing or unreadable. Never throws.
+ */
+export function readSheetProperties(markdown: string): Record<string, unknown> {
+  try {
+    const yaml = parser.parse(typeof markdown === 'string' ? markdown : '').children.find((node): node is Yaml => node.type === 'yaml')
+    return parseProperties(yaml, () => undefined) ?? {}
+  } catch {
+    return {}
+  }
 }

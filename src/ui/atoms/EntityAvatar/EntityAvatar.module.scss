@@ -1,0 +1,35 @@
+@use '../../styles/mixins' as *;
+
+.avatar {
+  @include text-section-title;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-entity-avatar);
+  height: var(--size-entity-avatar);
+  border-radius: var(--radius);
+  background: var(--avatar-color);
+  // Dark ink: white on the PJ amber or the place teal is too low in contrast (DESIGN.md, entity-avatar).
+  color: var(--color-ink);
+}
+
+.pc {
+  --avatar-color: var(--color-entity-pc);
+}
+
+.npc {
+  --avatar-color: var(--color-entity-npc);
+}
+
+.place {
+  --avatar-color: var(--color-entity-place);
+}
+
+.faction {
+  --avatar-color: var(--color-entity-faction);
+}
+
+.mentioned {
+  --avatar-color: var(--color-entity-mentioned);
+}

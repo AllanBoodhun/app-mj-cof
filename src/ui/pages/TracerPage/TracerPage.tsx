@@ -125,7 +125,7 @@ export function TracerPage({ tracer }: TracerPageProps) {
           <ReadingColumn preparation={preparation.content} renderBlocks={(blocks) => <BlockList blocks={blocks} />} />
         )
       }
-      panel={<SessionPanel />}
+      panel={preparation && <SessionPanel groups={preparation.entities.groups} />}
     />
   )
 }

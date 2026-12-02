@@ -22,6 +22,9 @@
   --color-entity-pc: #d97706;
   --color-entity-npc: #2563eb;
   --color-entity-place: #0d9488;
+  // Reused colours (DESIGN.md): factions take the secret purple, names without a sheet the read-aloud grey.
+  --color-entity-faction: #7c3aed;
+  --color-entity-mentioned: #64748b;
 
   // Typography
   --font-family: 'Segoe UI', system-ui, sans-serif;
@@ -51,6 +54,7 @@
   --column-outline: 240px;
   --column-panel: 290px;
   --column-reading-max: 720px;
+  --size-entity-avatar: 30px;
   --page-min-height: 100vh;
   --screen-height: 100vh;
 

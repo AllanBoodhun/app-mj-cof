@@ -22,3 +22,22 @@ export const REPORT_FILE = 'Compte-rendu.md'
 export const GRIMOIRE_DIR = 'Grimoire'
 /** Only Markdown files of the scope are ever read (AD-2: `Sources/` and PDF never). */
 export const MARKDOWN_EXTENSION = '.md'
+
+/** Character, place and faction sheets of an adventure (AD-2). */
+export const CHARACTERS_DIR = 'Personnages'
+export const PLACES_DIR = 'Lieux'
+export const FACTIONS_DIR = 'Factions'
+export const JOURNAL_FILE = 'Journal.md'
+
+/** Files of a session or adventure: a link to one of them is never an entity (AD-6). */
+export const SESSION_FILES = [PREPARATION_FILE, REPORT_FILE, JOURNAL_FILE, ADVENTURE_FILE] as const
+
+/** `role` of a player character sheet (AD-5); any other value is a non-player character. */
+export const PC_ROLE = 'pj'
+
+/** Extensions of attachments (documents, images, audio, video): a link to one is never an entity (AD-6). */
+export const ATTACHMENT_EXTENSIONS = [
+  'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'heic', 'tif', 'tiff',
+  'mp3', 'wav', 'ogg', 'm4a', 'flac', 'mp4', 'webm', 'mov', 'mkv', 'avi', 'ogv',
+  'canvas', 'base', 'zip', 'txt', 'csv', 'doc', 'docx', 'xls', 'xlsx', 'odt', 'epub',
+] as const
