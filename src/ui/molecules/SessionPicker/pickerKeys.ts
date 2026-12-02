@@ -1,4 +1,4 @@
-/** What a key does in the open list of the session picker (lot 6). */
+/** What a key does in the open list of the session picker. */
 export type PickerKeyAction =
   | { type: 'move'; index: number }
   | { type: 'choose'; index: number }

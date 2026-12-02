@@ -1,0 +1,84 @@
+import {
+  isVaultError,
+  type AuthSession,
+  type FileCache,
+  type LocalState,
+  type TabLock,
+  type VaultChanges,
+  type VaultErrorKind,
+  type VaultReader,
+} from '../ports'
+import { createCurrentSession } from './currentSession'
+import { createSceneTracker } from './sceneTracker'
+import { createSessionSync } from './sessionSync'
+import { snapshotFromCache } from './snapshot'
+
+export type { VaultErrorKind } from '../ports'
+export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
+export type { PollState, SyncState } from './sessionSync'
+export type { OpenedPreparation, SessionChoice, VaultSnapshot } from './snapshot'
+
+export type SignInResult = { status: 'ok' } | { status: 'error'; kind: VaultErrorKind; detail?: string }
+
+export interface SessionAppDeps {
+  auth: AuthSession
+  /** The vault and its change feed (AD-1: both through the vault reader port). */
+  vault: VaultReader & VaultChanges
+  cache: FileCache
+  state: LocalState
+  /** Lock that lets one tab lead the session (AD-10). */
+  lock: TabLock
+  /** Network status as the browser sees it; assumed online when absent. */
+  isOnline?: () => boolean
+}
+
+/**
+ * Use cases of the session screen: sign in, show the cached vault, then sync
+ * it with Drive (AD-8), and keep the current session and the scene being
+ * played (AD-10).
+ */
+export function createSessionApp({ auth, vault, cache, state, lock, isOnline = () => true }: SessionAppDeps) {
+  const sceneTracker = createSceneTracker({ state, lock })
+  const current = createCurrentSession({ state, leads: () => sceneTracker.role() === 'leader' })
+  const snapshot = (fix: boolean) => snapshotFromCache(cache, current, fix)
+  const { savedRootFolder, sync, poll } = createSessionSync({ auth, vault, cache, state, snapshot })
+
+  return {
+    /** Scene being played and leading tab (AD-10). */
+    ...sceneTracker,
+
+    isSignedIn: () => auth.isSignedIn(),
+    isOnline,
+
+    async signIn(): Promise<SignInResult> {
+      try {
+        await auth.signIn()
+        return { status: 'ok' }
+      } catch (error) {
+        if (isVaultError(error)) return { status: 'error', kind: error.kind, detail: error.detail }
+        return { status: 'error', kind: 'forbidden', detail: String(error) }
+      }
+    },
+
+    savedRootFolder,
+
+    /**
+     * Shows what the device already has, without waiting for Drive or Google:
+     * the kept session, else the proposed one. Not fixed yet: the first sync
+     * fixes it (and keeps it, in the leading tab).
+     */
+    loadFromCache: () => snapshot(false),
+
+    /**
+     * Opens session `number` of the open adventure and fixes it (AD-10), from
+     * the cache alone. The leading tab keeps it on the device; a read-only (or
+     * not yet leading) tab only changes what it shows.
+     */
+    chooseSession: (number: number) => snapshot(current.choose(number)),
+
+    sync,
+    poll,
+  }
+}
+
+export type SessionApp = ReturnType<typeof createSessionApp>

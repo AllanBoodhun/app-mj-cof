@@ -14,7 +14,7 @@ export type * from './preparation/model'
 /** Plain text of inlines: a wikilink shows its alias, otherwise its target. */
 export { inlineText } from './preparation/inline'
 
-/** Outline of a preparation: what the session screen of the first lot shows. */
+/** A part of the outline and the titles of its scenes. */
 export interface OutlinePart {
   title: string
   /** True for the part created for `##` scenes found before any `#`. */
@@ -22,6 +22,7 @@ export interface OutlinePart {
   scenes: string[]
 }
 
+/** Outline of a preparation (AD-4): its parts, with the diagnostics about that structure. */
 export interface Outline {
   parts: OutlinePart[]
   diagnostics: Diagnostic[]
@@ -149,14 +150,9 @@ function toOutline({ preparation, outlineDiagnostics }: Analysis): Outline {
 }
 
 /**
- * Outline of a preparation (AD-4): `#` = part, `##` = scene, with the
- * diagnostics about that structure only. A projection of `analyzePreparation`.
+ * `analyzePreparation` and the outline of the preparation (AD-4) from a single
+ * parse: `#` = part, `##` = scene, with the diagnostics about that structure only.
  */
-export function extractOutline(markdown: string): Outline {
-  return toOutline(safeAnalyze(markdown))
-}
-
-/** `analyzePreparation` and `extractOutline` from a single parse. */
 export function analyzePreparationWithOutline(markdown: string): { analysis: PreparationAnalysis; outline: Outline } {
   const result = safeAnalyze(markdown)
   return { analysis: { preparation: result.preparation, diagnostics: result.diagnostics }, outline: toOutline(result) }

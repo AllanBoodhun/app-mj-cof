@@ -7,7 +7,7 @@ import { VaultError, type VaultEntry, type VaultReader } from '../../ports'
 
 /**
  * ID of the vault root. It has the shape of a Drive folder ID so that
- * `tracer.sync` accepts it; every other ID is a path relative to the root.
+ * `SessionApp.sync` accepts it; every other ID is a path relative to the root.
  */
 export const LOCAL_ROOT_ID = 'local-vault-root'
 

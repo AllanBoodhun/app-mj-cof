@@ -17,7 +17,7 @@ export const ENTITY_GROUP_LABELS = {
 /** Shown in the PNJ group of the session panel when the session has none (EXPERIENCE.md, Voice and Tone). */
 export const NO_NPC_LABEL = "Aucun PNJ dans cette séance… pour l'instant."
 
-/** Label of each property shown under the summary of a sheet (lot 9). */
+/** Label of each property shown under the summary of a sheet. */
 export const SHEET_META_LABELS = {
   statut: 'Statut',
   faction: 'Faction',
@@ -64,7 +64,7 @@ export const READING_PREAMBLE_LABEL = 'le début de la préparation'
 /** Between the place read and the scene played in the reminder. */
 export const AWAY_PLAYING_LABEL = ' · scène en cours : '
 
-/** Bottom line of the outline after a successful refresh from Drive (lot 10), e.g. « Actualisé à 21:07 ». */
+/** Bottom line of the outline after a successful refresh from Drive, e.g. « Actualisé à 21:07 ». */
 export const refreshedAtLabel = (date: Date) =>
   `Actualisé à ${date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
 /** Bottom line of the outline once the Google token expired: refreshing waits for a new sign-in. */
@@ -77,7 +77,7 @@ export const sessionLabel = (number: number, title: string) => {
   const label = `Séance ${String(number).padStart(2, '0')}`
   return title ? `${label}${STATUS_SEPARATOR}${title}` : label
 }
-/** Accessible name of the list of sessions of the picker (lot 6). */
+/** Accessible name of the list of sessions of the picker. */
 export const SESSION_PICKER_LABEL = 'Choisir la séance à ouvrir'
 /** Mark of the session the application proposes in the picker (AD-10). */
 export const PROPOSED_SESSION_TAG = 'proposée'

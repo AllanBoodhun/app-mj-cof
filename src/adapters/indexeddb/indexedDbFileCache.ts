@@ -7,7 +7,7 @@ import type { CachedFile, FileCache } from '../../ports'
  * older databases are purged. Any other store (the note outbox of epic 3) is
  * never touched by that purge.
  */
-export const CACHE_FORMAT_VERSION = 1
+const CACHE_FORMAT_VERSION = 1
 const PREFIX = 'cof-mj-v'
 export const DATABASE_NAME = `${PREFIX}${CACHE_FORMAT_VERSION}`
 

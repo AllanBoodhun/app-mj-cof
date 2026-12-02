@@ -26,7 +26,7 @@ export interface SessionPickerProps {
 
 /**
  * Heading of the outline as a button « Séance 05 · Titre ▾ » that opens the
- * list of sessions (lot 6). The list is shown in the flow of the outline, so
+ * list of sessions. The list is shown in the flow of the outline, so
  * it never covers nor moves the reading. Keyboard: Enter or the arrows open
  * it, the arrows move, Enter chooses, Escape closes without changing anything.
  */

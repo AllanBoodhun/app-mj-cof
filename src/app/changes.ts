@@ -1,7 +1,7 @@
 import type { VaultChange } from '../ports'
 
 /**
- * Whether a Drive change may alter what the cache holds (AD-8, lot 10): it
+ * Whether a Drive change may alter what the cache holds (AD-8): it
  * touches a cached file, a folder of the scope, or a file inside one of them.
  * A removed file has no parents: it counts only when it is cached or a folder
  * of the scope.

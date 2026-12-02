@@ -1,7 +1,7 @@
 import { VaultError, type AuthSession } from '../../ports'
 import { loadGis, type GisClientError, type GisTokenClient, type GisTokenResponse } from './gis'
 
-export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive'
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive'
 
 /** Considered expired this long before Google's deadline. */
 const EXPIRY_MARGIN_MS = 60_000

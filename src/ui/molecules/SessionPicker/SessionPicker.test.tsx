@@ -14,7 +14,7 @@ const picker = (number = 5) =>
 /** Text of each option of the list, in order. */
 const options = (html: string) => [...html.matchAll(/<li[^>]*role="option"[^>]*>([\s\S]*?)<\/li>/g)].map(([, body]) => text(body))
 
-describe('SessionPicker (lot 6)', () => {
+describe('SessionPicker', () => {
   it('shows the session as a button « Séance 05 · Titre ▾ » that opens a list, closed at first', () => {
     const html = picker()
     expect(html).toMatch(/<button[^>]*aria-haspopup="listbox"[^>]*aria-expanded="false"[^>]*>[\s\S]*Séance 05 · Port Ulysse[\s\S]*▾/)

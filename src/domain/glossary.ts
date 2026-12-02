@@ -32,7 +32,7 @@ export const JOURNAL_FILE = 'Journal.md'
 /** Files of a session or adventure: a link to one of them is never an entity (AD-6). */
 export const SESSION_FILES = [PREPARATION_FILE, REPORT_FILE, JOURNAL_FILE, ADVENTURE_FILE] as const
 
-/** Properties of a sheet shown under its summary, in this order (lot 9). */
+/** Properties of a sheet shown under its summary, in this order. */
 export const SHEET_META_KEYS = ['statut', 'faction', 'lieu'] as const
 export type SheetMetaKey = (typeof SHEET_META_KEYS)[number]
 

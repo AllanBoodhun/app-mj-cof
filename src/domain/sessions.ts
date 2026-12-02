@@ -10,18 +10,3 @@ export function parseSessionFolderName(name: string): SessionFolderName | null {
   if (!match) return null
   return { number: Number.parseInt(match[1], 10), title: (match[2] ?? '').trim() }
 }
-
-/**
- * Sorts session folders from the highest `NN` to the lowest, comparing as integers.
- * Folders whose name has no number are dropped.
- */
-export function sortSessionsLatestFirst<T extends { name: string }>(
-  folders: readonly T[],
-): Array<T & SessionFolderName> {
-  const parsed: Array<T & SessionFolderName> = []
-  for (const folder of folders) {
-    const info = parseSessionFolderName(folder.name)
-    if (info) parsed.push({ ...folder, ...info })
-  }
-  return parsed.sort((a, b) => b.number - a.number)
-}

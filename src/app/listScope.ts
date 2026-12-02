@@ -1,0 +1,59 @@
+import { ADVENTURE_FILE, ADVENTURES_DIR, GRIMOIRE_DIR, MARKDOWN_EXTENSION } from '../domain/glossary'
+import { sameName } from '../domain/names'
+import { chooseAdventure, isInScope } from '../domain/vault'
+import type { VaultEntry, VaultReader } from '../ports'
+
+/** A file of the scope, as Drive lists it. */
+export interface ScopeFile {
+  id: string
+  path: string
+  checksum?: string
+}
+
+const findFolder = (entries: VaultEntry[], name: string) => entries.find((e) => e.isFolder && sameName(e.name, name))
+
+/** Every `.md` file below the given entries; other files are never read. The folders walked go into `folderIds`. */
+async function walk(reader: VaultReader, entries: VaultEntry[], prefix: string, folderIds: string[]): Promise<ScopeFile[]> {
+  const files: ScopeFile[] = entries
+    .filter((entry) => !entry.isFolder && entry.name.toLowerCase().endsWith(MARKDOWN_EXTENSION))
+    .map((entry) => ({ id: entry.id, path: `${prefix}/${entry.name.normalize('NFC')}`, checksum: entry.checksum }))
+  const folders = entries.filter((entry) => entry.isFolder)
+  folderIds.push(...folders.map((folder) => folder.id))
+  const nested = await Promise.all(
+    folders.map(async (folder) =>
+      walk(reader, await reader.listChildren(folder.id), `${prefix}/${folder.name.normalize('NFC')}`, folderIds),
+    ),
+  )
+  return [...files, ...nested.flat()]
+}
+
+/** Lists the scope (AD-2): `.md` files of the single adventure and of `Grimoire/`, with checksums. */
+export async function listScope(reader: VaultReader, rootId: string) {
+  const root = await reader.listChildren(rootId)
+  const adventuresDir = findFolder(root, ADVENTURES_DIR)
+  const grimoireDir = findFolder(root, GRIMOIRE_DIR)
+  const folderIds = [rootId]
+  if (adventuresDir) folderIds.push(adventuresDir.id)
+  if (grimoireDir) folderIds.push(grimoireDir.id)
+
+  const folders = adventuresDir ? (await reader.listChildren(adventuresDir.id)).filter((e) => e.isFolder) : []
+  // Every adventure folder: an `Aventure.md` added to another one changes the adventure chosen.
+  folderIds.push(...folders.map((folder) => folder.id))
+  const listings = await Promise.all(folders.map((folder) => reader.listChildren(folder.id)))
+  const { adventure, diagnostics } = chooseAdventure(
+    folders.map((folder, index) => ({
+      name: folder.name,
+      hasAdventureFile: listings[index].some((e) => !e.isFolder && sameName(e.name, ADVENTURE_FILE)),
+    })),
+  )
+
+  const chosen = folders.findIndex((folder) => adventure !== null && sameName(folder.name, adventure))
+  const [adventureFiles, grimoireFiles] = await Promise.all([
+    chosen >= 0
+      ? walk(reader, listings[chosen], `${ADVENTURES_DIR}/${folders[chosen].name.normalize('NFC')}`, folderIds)
+      : [],
+    grimoireDir ? reader.listChildren(grimoireDir.id).then((entries) => walk(reader, entries, GRIMOIRE_DIR, folderIds)) : [],
+  ])
+  const files = [...adventureFiles, ...grimoireFiles].filter((file) => isInScope(file.path, adventure))
+  return { files, diagnostics, folderIds }
+}

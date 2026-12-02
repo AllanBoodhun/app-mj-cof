@@ -1,4 +1,4 @@
-import type { VaultErrorKind } from '../../../app/tracer'
+import type { VaultErrorKind } from '../../../app/session'
 
 /** French, second-person texts for each failure (EXPERIENCE.md, Voice and Tone). */
 export const READ_ERRORS: Record<VaultErrorKind, string> = {

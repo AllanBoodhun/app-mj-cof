@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-/** How a `[[…]]` link of the reading or of a sheet opens a card of the session panel (lot 9). */
+/** How a `[[…]]` link of the reading or of a sheet opens a card of the session panel. */
 export interface EntityLinks {
   /** Key of the card the target opens, or null when the link names none: it then stays plain text. */
   resolve: (target: string) => string | null

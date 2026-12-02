@@ -35,11 +35,6 @@ export function sceneAt(parts: readonly Part[], number: number): SceneRef | null
   return null
 }
 
-/** Number of scenes of the session. */
-export function sceneCount(parts: readonly Part[]): number {
-  return parts.reduce((total, part) => total + part.scenes.length, 0)
-}
-
 /**
  * Finds a scene again after a re-read of the preparation (AD-10): by its
  * title in its part, then by its rank in its part; null when neither exists.

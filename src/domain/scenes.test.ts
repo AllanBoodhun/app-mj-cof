@@ -5,7 +5,6 @@ import {
   parseSceneKey,
   readingSceneAt,
   sceneAt,
-  sceneCount,
   sceneStatus,
   serializeSceneKey,
 } from './scenes'
@@ -83,7 +82,6 @@ describe('scenes — one test per row of the matrix', () => {
       partTitle: 'Exploration de la côte',
     })
     expect(sceneAt(PORT_ULYSSE, 4)).toBeNull()
-    expect(sceneCount(PORT_ULYSSE)).toBe(3)
   })
 
   it('keeps a scene key as text and reads it back, rejecting anything else', () => {

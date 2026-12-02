@@ -1,0 +1,121 @@
+import { entityCards, sessionEntities, type EntityCard, type SessionEntities } from '../domain/entities'
+import type { Outline, Preparation } from '../domain/preparation'
+import { buildVaultModel, proposedSession, type VaultDiagnostic, type VaultModel, type VaultSession } from '../domain/vault'
+import type { FileCache } from '../ports'
+import type { CurrentSession } from './currentSession'
+import { SYNC_DIAGNOSTICS_KEY } from './syncVault'
+
+export interface OpenedPreparation {
+  adventure: string
+  sessionNumber: number
+  sessionTitle: string
+  /** Name of the session folder, e.g. `02 - Le pont`. */
+  sessionFolder: string
+  outline: Outline
+  /** The whole analysed preparation, as built by the vault model (no new analysis). */
+  content: Preparation
+  /** PJ, PNJ, places, factions and names of the session, for the session panel (AD-6). */
+  entities: SessionEntities
+  /** Every card the panel can open, by entity key: the session entities and every sheet of the adventure. */
+  cards: ReadonlyMap<string, EntityCard>
+  /** Key of the card a `[[…]]` target opens, or null when the link names none (AD-1: the UI calls the domain through here). */
+  resolveLink: (target: string) => string | null
+}
+
+/** A session the picker offers: one that has a preparation (AD-10). */
+export interface SessionChoice {
+  number: number
+  title: string
+  /** True when the session has a `Compte-rendu.md` (« jouée »). */
+  hasReport: boolean
+  /** True for the session the application proposes (AD-10). */
+  proposed: boolean
+}
+
+/** What the device knows of the vault, built from the cache alone. */
+export interface VaultSnapshot {
+  /** False when nothing has been cached yet on this device. */
+  cached: boolean
+  /** Current session (AD-10), or null when the vault has no preparation. */
+  preparation: OpenedPreparation | null
+  /** Sessions that have a preparation, from the highest `NN` to the lowest. */
+  sessions: SessionChoice[]
+  /** `NN` of the kept session that left the vault, replaced by the proposed one; null otherwise. */
+  missingSession: number | null
+  diagnostics: VaultDiagnostic[]
+}
+
+const EMPTY: VaultSnapshot = { cached: false, preparation: null, sessions: [], missingSession: null, diagnostics: [] }
+
+function openPreparation(model: VaultModel, adventure: string, session: VaultSession): OpenedPreparation | null {
+  if (!session.outline || !session.preparation) return null
+  const entities = sessionEntities(model, session)
+  const { cards, resolve } = entityCards(model, session, entities)
+  return {
+    adventure,
+    sessionNumber: session.number,
+    sessionTitle: session.title,
+    sessionFolder: session.folder,
+    outline: session.outline,
+    content: session.preparation.preparation,
+    entities,
+    cards,
+    resolveLink: resolve,
+  }
+}
+
+/** Diagnostics of the last successful sync, kept in the cache (empty when absent or unreadable). */
+async function storedDiagnostics(cache: FileCache): Promise<VaultDiagnostic[]> {
+  try {
+    const parsed: unknown = JSON.parse((await cache.getMeta(SYNC_DIAGNOSTICS_KEY)) ?? '[]')
+    return Array.isArray(parsed) ? (parsed as VaultDiagnostic[]) : []
+  } catch {
+    return []
+  }
+}
+
+/** Each diagnostic once: the sync and the model both report the adventure choice. */
+function unique(diagnostics: VaultDiagnostic[]): VaultDiagnostic[] {
+  const seen = new Set<string>()
+  return diagnostics.filter(({ message, path }) => {
+    const key = `${path ?? ''}\u0000${message}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/**
+ * Builds the snapshot from the cache alone; `fix` fixes the current session
+ * (a sync, a refresh, a choice).
+ */
+export async function snapshotFromCache(cache: FileCache, current: CurrentSession, fix: boolean): Promise<VaultSnapshot> {
+  try {
+    const files = await cache.list()
+    const extra = await storedDiagnostics(cache)
+    if (files.length === 0) return { ...EMPTY, diagnostics: extra }
+    const model = buildVaultModel(files)
+    const diagnostics = unique([...extra, ...model.diagnostics])
+    const { adventure } = model
+    current.show(adventure)
+    if (!adventure) return { ...EMPTY, cached: true, diagnostics }
+    const picked = current.pick(model, adventure)
+    const session = picked.session
+    if (fix && session) current.fix(adventure, session, picked.missing)
+    const proposed = proposedSession(model)?.number
+    const sessions = model.sessions
+      .filter((s) => s.hasPreparation)
+      .reverse()
+      .map((s) => ({ number: s.number, title: s.title, hasReport: s.hasReport, proposed: s.number === proposed }))
+    return {
+      cached: true,
+      preparation: session ? openPreparation(model, adventure, session) : null,
+      sessions,
+      missingSession: session ? picked.missing : null,
+      diagnostics,
+    }
+  } catch {
+    // No usable IndexedDB (private browsing, blocked storage): behave as an empty cache.
+    return EMPTY
+  }
+}

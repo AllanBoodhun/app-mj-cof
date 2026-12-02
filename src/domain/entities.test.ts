@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entityCard, entityCards, linkName, sceneId, sessionEntities, type EntityKind } from './entities'
+import { entityCards, linkName, sceneId, sessionEntities, type EntityKind } from './entities'
 import { inlineText, type Block } from './preparation'
 import { buildVaultModel, type VaultFile } from './vault'
 
@@ -259,11 +259,5 @@ describe('entityCards — one test per row of the matrix', () => {
     for (const target of ['Bandits', 'livre.pdf', 'Préparation', 'Grimoire/Le Chat Pito', 'Inconnu', '']) {
       expect(resolve(target)).toBeNull()
     }
-  })
-
-  it('entityCard gives one card, or null', () => {
-    const { model, session } = cards('# P\n## S\nRien.')
-    expect(entityCard(model, session, 'malandir')?.kind).toBe('pc')
-    expect(entityCard(model, session, 'bandits')).toBeNull()
   })
 })

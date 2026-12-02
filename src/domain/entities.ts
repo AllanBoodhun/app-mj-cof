@@ -201,7 +201,7 @@ export function sessionEntities(model: VaultModel, session: VaultSession): Sessi
   }
 }
 
-/** What the session panel shows of an entity when it is opened (lot 9). */
+/** What the session panel shows of an entity when it is opened. */
 export interface EntityCard {
   key: string
   name: string
@@ -279,9 +279,4 @@ export function entityCards(
       return cards.has(name.key) ? name.key : null
     },
   }
-}
-
-/** Card of one entity of a session, or null when the session can open none under this key. */
-export function entityCard(model: VaultModel, session: VaultSession, key: string): EntityCard | null {
-  return entityCards(model, session).cards.get(key) ?? null
 }

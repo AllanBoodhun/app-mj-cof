@@ -7,8 +7,8 @@ import { createLocalStorageState } from './adapters/browser-storage/localStorage
 import { createDriveVaultReader } from './adapters/drive/driveVaultReader'
 import { createGoogleAuth } from './adapters/google-auth/googleAuth'
 import { createIndexedDbFileCache } from './adapters/indexeddb/indexedDbFileCache'
-import { createTracer } from './app/tracer'
-import { TracerPage } from './ui/pages/TracerPage'
+import { createSessionApp } from './app/session'
+import { SessionPage } from './ui/pages/SessionPage'
 import './ui/styles/global.scss'
 
 // AD-8: the application shell is cached by a service worker so that it starts offline.
@@ -16,7 +16,7 @@ import './ui/styles/global.scss'
 registerSW({ immediate: true, onNeedRefresh: () => undefined })
 
 const auth = createGoogleAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '')
-const tracer = createTracer({
+const app = createSessionApp({
   auth,
   vault: createDriveVaultReader(auth),
   cache: createIndexedDbFileCache(),
@@ -27,6 +27,6 @@ const tracer = createTracer({
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <TracerPage tracer={tracer} />
+    <SessionPage app={app} />
   </StrictMode>,
 )

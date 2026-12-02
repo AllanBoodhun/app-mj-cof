@@ -28,7 +28,7 @@ export interface VaultChangePage {
 }
 
 /**
- * What changed in the vault since a page token (AD-8, lot 10), part of the
+ * What changed in the vault since a page token (AD-8), part of the
  * vault reader port. Failures are thrown as `VaultError`; a token the source
  * refuses (expired or unknown) is reported as `not-found`, after which the
  * caller syncs the whole scope and takes a new token.

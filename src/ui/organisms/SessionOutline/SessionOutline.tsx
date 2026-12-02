@@ -19,7 +19,7 @@ export interface OutlineSceneStatus {
   done: boolean
 }
 
-/** Background refresh state, shown on one discreet line at the bottom of the outline (lot 10). */
+/** Background refresh state, shown on one discreet line at the bottom of the outline. */
 export interface OutlineRefreshStatus {
   /** Time of the last successful refresh; nothing shown before the first one. */
   refreshedAt: Date | null
@@ -32,7 +32,7 @@ export interface OutlineRefreshStatus {
 export interface SessionOutlineProps {
   /** Session heading, e.g. `Séance 02 · La crypte`: the title of the outline, or its accessible name with a picker. */
   heading: string
-  /** Shown in place of the heading title, e.g. the session picker (lot 6); kept out of any `h2`. */
+  /** Shown in place of the heading title, e.g. the session picker; kept out of any `h2`. */
   picker?: ReactNode
   /** Notice under the heading, e.g. a kept session that left the vault (AD-10). */
   notice?: string

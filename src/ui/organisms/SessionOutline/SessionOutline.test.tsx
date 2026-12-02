@@ -51,7 +51,7 @@ describe('SessionOutline: scene read, scene played, scenes done', () => {
   })
 })
 
-describe('SessionOutline: background refresh line (lot 10)', () => {
+describe('SessionOutline: background refresh line', () => {
   const withRefresh = (refreshedAt: Date | null, paused: boolean) =>
     renderToStaticMarkup(
       <SessionOutline
@@ -79,7 +79,7 @@ describe('SessionOutline: background refresh line (lot 10)', () => {
   })
 })
 
-describe('SessionOutline: session heading and picker (lot 6)', () => {
+describe('SessionOutline: session heading and picker', () => {
   it('says under the heading that the kept session left and the proposed one is open', () => {
     const html = renderToStaticMarkup(
       <SessionOutline heading="Séance 06" notice={missingSessionLabel(5)} parts={[]} onSelectScene={() => undefined} />,

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { closesSheet, isTextField, openSheet, type OpenSheet } from './sheetState'
 
 /**
- * The card open in the session panel (lot 9). Never touches the reading:
+ * The card open in the session panel. Never touches the reading:
  * the focus moves with `preventScroll`, and the list keeps its own position.
  */
 export function useEntitySheet(cards: ReadonlyMap<string, unknown> | undefined) {
@@ -31,7 +31,7 @@ export function useEntitySheet(cards: ReadonlyMap<string, unknown> | undefined) 
     update(null)
   }, [])
 
-  /** Closes the card for another session (lot 6): the list starts at its top, the focus stays where it is. */
+  /** Closes the card for another session: the list starts at its top, the focus stays where it is. */
   const reset = useCallback(() => {
     returnFocus.current = null
     listScroll.current = 0
@@ -70,3 +70,5 @@ export function useEntitySheet(cards: ReadonlyMap<string, unknown> | undefined) 
 
   return { sheet, open, close, reset, listRef, backRef }
 }
+
+export type EntitySheet = ReturnType<typeof useEntitySheet>

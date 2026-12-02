@@ -1,6 +1,6 @@
 import { useCallback, useMemo, type RefObject } from 'react'
 import { sceneAt, sceneStatus, type SceneRef } from '../../../app/scenes'
-import type { OpenedPreparation, Tracer } from '../../../app/tracer'
+import type { OpenedPreparation, SessionApp } from '../../../app/session'
 import type { BannerScene } from '../../molecules/ReadingBanner'
 import { bannerRules } from './sceneRules'
 import { usePlayingScene } from './usePlayingScene'
@@ -13,14 +13,14 @@ const bannerScene = ({ number, key, partTitle }: SceneRef): BannerScene => ({ nu
  * « tu lis ailleurs » reminder show them (AD-10): one state for all three.
  */
 export function useSceneState(
-  tracer: Tracer,
+  app: SessionApp,
   preparation: OpenedPreparation | null | undefined,
   readingRef: RefObject<HTMLElement | null>,
 ) {
   const parts = preparation?.content.parts
   const session = preparation ? `${preparation.adventure}\u0000${preparation.sessionNumber}` : null
   const readingNumber = useReadingScene(readingRef, parts, session)
-  const { role, playing, play } = usePlayingScene(tracer, preparation)
+  const { role, playing, play } = usePlayingScene(app, preparation)
 
   const reading = useMemo(
     () => (parts && readingNumber !== null ? sceneAt(parts, readingNumber) : null),
@@ -50,3 +50,5 @@ export function useSceneState(
     },
   }
 }
+
+export type SceneState = ReturnType<typeof useSceneState>

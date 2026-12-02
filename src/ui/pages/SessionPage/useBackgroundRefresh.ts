@@ -1,0 +1,85 @@
+import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import type { SessionApp, VaultSnapshot } from '../../../app/session'
+
+/** Time between two background refreshes while the page is visible (AD-8). */
+const POLL_INTERVAL_MS = 30_000
+
+export interface BackgroundRefreshDeps {
+  app: SessionApp
+  /** Signed in and not paused by an expired token. */
+  enabled: boolean
+  /** Bumped at each choice of session. */
+  choices: RefObject<number>
+  /** The snapshot of a refresh, built again from the cache when Allan chose a session meanwhile. */
+  afterChoice: (seen: number, next: VaultSnapshot) => Promise<VaultSnapshot>
+  setSnapshot: Dispatch<SetStateAction<VaultSnapshot | null>>
+  setRefreshedAt: Dispatch<SetStateAction<Date | null>>
+  setPaused: Dispatch<SetStateAction<boolean>>
+}
+
+export function useBackgroundRefresh({
+  app,
+  enabled,
+  choices,
+  afterChoice,
+  setSnapshot,
+  setRefreshedAt,
+  setPaused,
+}: BackgroundRefreshDeps) {
+  const polling = useRef(false)
+
+  // Background refresh (AD-8): every 30 s while the page is visible, and at once when it
+  // shows again or the network returns. It never touches `syncing` nor `syncError`: nothing moves
+  // above the reading. Offline and rate-limited rounds are silent; an expired token pauses it.
+  useEffect(() => {
+    if (!enabled) return
+    let active = true
+    let timer: ReturnType<typeof setInterval> | undefined
+
+    const poll = async () => {
+      const root = app.savedRootFolder()
+      if (!active || polling.current || !root || document.visibilityState === 'hidden') return
+      polling.current = true
+      try {
+        const seen = choices.current
+        const result = await app.poll(root)
+        if (!active) return
+        // The diagnostics listed above the reading stay as they were until the next sync Allan asks for:
+        // a background refresh never changes the height of the reading header.
+        if (result.status === 'ok') {
+          const next = await afterChoice(seen, result.snapshot)
+          if (!active) return
+          setSnapshot((current) => ({ ...next, diagnostics: current?.diagnostics ?? next.diagnostics }))
+        }
+        if (result.status === 'ok' || result.status === 'unchanged') setRefreshedAt(new Date())
+        if (result.status === 'error' && result.kind === 'auth-expired') setPaused(true)
+      } finally {
+        polling.current = false
+      }
+    }
+    const start = () => {
+      clearInterval(timer)
+      timer = setInterval(() => void poll(), POLL_INTERVAL_MS)
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        clearInterval(timer)
+        timer = undefined
+        return
+      }
+      void poll()
+      start()
+    }
+    const onOnline = () => void poll()
+
+    if (document.visibilityState !== 'hidden') start()
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('online', onOnline)
+    return () => {
+      active = false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [app, enabled, choices, afterChoice, setSnapshot, setRefreshedAt, setPaused])
+}

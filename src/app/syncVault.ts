@@ -1,14 +1,12 @@
-import { ADVENTURE_FILE, ADVENTURES_DIR, GRIMOIRE_DIR, MARKDOWN_EXTENSION } from '../domain/glossary'
-import { sameName } from '../domain/names'
-import { chooseAdventure, isInScope, type VaultDiagnostic } from '../domain/vault'
+import type { VaultDiagnostic } from '../domain/vault'
 import {
   isVaultError,
   type CachedFile,
   type FileCache,
-  type VaultEntry,
   type VaultErrorKind,
   type VaultReader,
 } from '../ports'
+import { listScope, type ScopeFile } from './listScope'
 
 export interface SyncDeps {
   reader: VaultReader
@@ -19,12 +17,6 @@ export type SyncResult =
   | { status: 'ok'; read: number; removed: number; diagnostics: VaultDiagnostic[] }
   | { status: 'error'; kind: VaultErrorKind; detail?: string }
 
-interface ScopeFile {
-  id: string
-  path: string
-  checksum?: string
-}
-
 /** Drive calls (listings and reads) in flight at the same time, to stay well under Drive's rate limits. */
 const CONCURRENCY = 4
 /** Per-file failures after which the last valid version is kept (AD-6). */
@@ -34,7 +26,7 @@ export const SYNC_DIAGNOSTICS_KEY = 'sync-diagnostics'
 /**
  * `FileCache` meta key holding the IDs of the folders the last successful sync
  * listed (root, `Aventures/`, every adventure folder, every folder walked), as
- * JSON: a Drive change inside one of them may alter the scope (lot 10).
+ * JSON: a Drive change inside one of them may alter the scope.
  */
 export const SCOPE_FOLDERS_KEY = 'scope-folders'
 
@@ -56,54 +48,6 @@ function limitReader(reader: VaultReader, limit: number): VaultReader {
     listChildren: (id) => run(() => reader.listChildren(id)),
     readText: (id) => run(() => reader.readText(id)),
   }
-}
-
-const findFolder = (entries: VaultEntry[], name: string) => entries.find((e) => e.isFolder && sameName(e.name, name))
-
-/** Every `.md` file below the given entries; other files are never read. The folders walked go into `folderIds`. */
-async function walk(reader: VaultReader, entries: VaultEntry[], prefix: string, folderIds: string[]): Promise<ScopeFile[]> {
-  const files: ScopeFile[] = entries
-    .filter((entry) => !entry.isFolder && entry.name.toLowerCase().endsWith(MARKDOWN_EXTENSION))
-    .map((entry) => ({ id: entry.id, path: `${prefix}/${entry.name.normalize('NFC')}`, checksum: entry.checksum }))
-  const folders = entries.filter((entry) => entry.isFolder)
-  folderIds.push(...folders.map((folder) => folder.id))
-  const nested = await Promise.all(
-    folders.map(async (folder) =>
-      walk(reader, await reader.listChildren(folder.id), `${prefix}/${folder.name.normalize('NFC')}`, folderIds),
-    ),
-  )
-  return [...files, ...nested.flat()]
-}
-
-/** Lists the scope (AD-2): `.md` files of the single adventure and of `Grimoire/`, with checksums. */
-async function listScope(reader: VaultReader, rootId: string) {
-  const root = await reader.listChildren(rootId)
-  const adventuresDir = findFolder(root, ADVENTURES_DIR)
-  const grimoireDir = findFolder(root, GRIMOIRE_DIR)
-  const folderIds = [rootId]
-  if (adventuresDir) folderIds.push(adventuresDir.id)
-  if (grimoireDir) folderIds.push(grimoireDir.id)
-
-  const folders = adventuresDir ? (await reader.listChildren(adventuresDir.id)).filter((e) => e.isFolder) : []
-  // Every adventure folder: an `Aventure.md` added to another one changes the adventure chosen.
-  folderIds.push(...folders.map((folder) => folder.id))
-  const listings = await Promise.all(folders.map((folder) => reader.listChildren(folder.id)))
-  const { adventure, diagnostics } = chooseAdventure(
-    folders.map((folder, index) => ({
-      name: folder.name,
-      hasAdventureFile: listings[index].some((e) => !e.isFolder && sameName(e.name, ADVENTURE_FILE)),
-    })),
-  )
-
-  const chosen = folders.findIndex((folder) => adventure !== null && sameName(folder.name, adventure))
-  const [adventureFiles, grimoireFiles] = await Promise.all([
-    chosen >= 0
-      ? walk(reader, listings[chosen], `${ADVENTURES_DIR}/${folders[chosen].name.normalize('NFC')}`, folderIds)
-      : [],
-    grimoireDir ? reader.listChildren(grimoireDir.id).then((entries) => walk(reader, entries, GRIMOIRE_DIR, folderIds)) : [],
-  ])
-  const files = [...adventureFiles, ...grimoireFiles].filter((file) => isInScope(file.path, adventure))
-  return { files, diagnostics, folderIds }
 }
 
 /**

@@ -17,8 +17,10 @@ import {
   type VaultChanges,
   type VaultReader,
 } from '../ports'
+import { currentSessionKey } from './currentSession'
 import { playingSceneKey } from './sceneTracker'
-import { CHANGES_TOKEN_KEY, createTracer, currentSessionKey, type OpenedPreparation, type PlayingScene, type TabRole } from './tracer'
+import { createSessionApp, type OpenedPreparation, type PlayingScene, type TabRole } from './session'
+import { CHANGES_TOKEN_KEY } from './sessionSync'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
 const FOLDER_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz012345'
@@ -35,12 +37,12 @@ const failingVault = (error: VaultError): VaultReader & VaultChanges => {
   return { listChildren: fail, readText: fail, startPageToken: fail, listChanges: fail }
 }
 
-const tracerWith = (
+const appWith = (
   vault: VaultReader & Partial<VaultChanges>,
   cache: FileCache = createMemoryFileCache(),
   auth = fakeAuth(async () => {}),
 ) =>
-  createTracer({
+  createSessionApp({
     auth,
     vault: { ...noVaultChanges(), ...vault },
     cache,
@@ -79,32 +81,32 @@ const EXPECTED_SESSION = {
   resolveLink: expect.any(Function),
 }
 
-describe('createTracer: sign-in', () => {
+describe('createSessionApp: sign-in', () => {
   it('reports a refused or blocked Google sign-in as a typed error with its detail', async () => {
     const auth = fakeAuth(async () => {
       throw new VaultError('forbidden', 'access_denied')
     })
-    const tracer = tracerWith(failingVault(new VaultError('not-found')), undefined, auth)
-    expect(await tracer.signIn()).toEqual({ status: 'error', kind: 'forbidden', detail: 'access_denied' })
+    const app = appWith(failingVault(new VaultError('not-found')), undefined, auth)
+    expect(await app.signIn()).toEqual({ status: 'error', kind: 'forbidden', detail: 'access_denied' })
   })
 
   it('treats an unexpected sign-in failure as forbidden', async () => {
     const auth = fakeAuth(async () => {
       throw new Error('popup_closed')
     })
-    expect(await tracerWith(failingVault(new VaultError('not-found')), undefined, auth).signIn()).toMatchObject({
+    expect(await appWith(failingVault(new VaultError('not-found')), undefined, auth).signIn()).toMatchObject({
       status: 'error',
       kind: 'forbidden',
     })
   })
 })
 
-describe('createTracer: cache first, then sync', () => {
+describe('createSessionApp: cache first, then sync', () => {
   it('first load: syncs the example vault and shows session 02 (the proposed session)', async () => {
-    const tracer = tracerWith(localVaultReader(FIXTURE))
-    expect(await tracer.loadFromCache()).toEqual({ cached: false, preparation: null, sessions: [], missingSession: null, diagnostics: [] })
+    const app = appWith(localVaultReader(FIXTURE))
+    expect(await app.loadFromCache()).toEqual({ cached: false, preparation: null, sessions: [], missingSession: null, diagnostics: [] })
 
-    const result = await tracer.sync(LOCAL_ROOT_ID)
+    const result = await app.sync(LOCAL_ROOT_ID)
 
     expect(result).toEqual({
       status: 'ok',
@@ -122,8 +124,8 @@ describe('createTracer: cache first, then sync', () => {
   })
 
   it('gives the cards of the session and resolves its links, so that the UI never imports the domain (AD-1)', async () => {
-    const tracer = tracerWith(localVaultReader(FIXTURE))
-    const { snapshot } = await tracer.sync(LOCAL_ROOT_ID)
+    const app = appWith(localVaultReader(FIXTURE))
+    const { snapshot } = await app.sync(LOCAL_ROOT_ID)
     const preparation = snapshot.preparation
     expect(preparation?.cards.get('grimm forgeval')).toMatchObject({ name: 'Grimm Forgeval', kind: 'npc', hasSheet: true })
     expect(preparation?.cards.get('val-morne')).toMatchObject({ kind: 'mentioned', hasSheet: false })
@@ -134,26 +136,26 @@ describe('createTracer: cache first, then sync', () => {
 
   it('offline reload: shows the same session from the cache alone, without Drive or Google', async () => {
     const cache = createMemoryFileCache()
-    await tracerWith(localVaultReader(FIXTURE), cache).sync(LOCAL_ROOT_ID)
+    await appWith(localVaultReader(FIXTURE), cache).sync(LOCAL_ROOT_ID)
 
     const offline = failingVault(new VaultError('offline', 'Failed to fetch'))
     const auth = fakeAuth(async () => {
       throw new VaultError('offline')
     })
-    const tracer = tracerWith(offline, cache, auth)
+    const app = appWith(offline, cache, auth)
 
-    expect((await tracer.loadFromCache()).preparation).toEqual(EXPECTED_SESSION)
-    const failed = await tracer.sync(LOCAL_ROOT_ID)
+    expect((await app.loadFromCache()).preparation).toEqual(EXPECTED_SESSION)
+    const failed = await app.sync(LOCAL_ROOT_ID)
     expect(failed).toMatchObject({ status: 'error', kind: 'offline', snapshot: { preparation: EXPECTED_SESSION } })
   })
 
   it('keeps showing the cache and forgets the token when the token expired during the sync', async () => {
     const cache = createMemoryFileCache()
-    await tracerWith(localVaultReader(FIXTURE), cache).sync(LOCAL_ROOT_ID)
+    await appWith(localVaultReader(FIXTURE), cache).sync(LOCAL_ROOT_ID)
     const auth = fakeAuth(async () => {})
-    const tracer = tracerWith(failingVault(new VaultError('auth-expired')), cache, auth)
+    const app = appWith(failingVault(new VaultError('auth-expired')), cache, auth)
 
-    const result = await tracer.sync(LOCAL_ROOT_ID)
+    const result = await app.sync(LOCAL_ROOT_ID)
 
     expect(result).toMatchObject({ status: 'error', kind: 'auth-expired', snapshot: { preparation: EXPECTED_SESSION } })
     expect(auth.invalidate).toHaveBeenCalledOnce()
@@ -172,65 +174,65 @@ describe('createTracer: cache first, then sync', () => {
         })[id] ?? [],
       readText: async () => '',
     })
-    const synced = await tracerWith(tree(false), cache).sync(LOCAL_ROOT_ID)
+    const synced = await appWith(tree(false), cache).sync(LOCAL_ROOT_ID)
     expect(synced.snapshot.diagnostics).toEqual([
       { message: 'Aventure.md manquant', path: 'Aventures/A' },
       { message: 'Fichier vide dans Drive', path: 'Aventures/A/Séances/01 - Un/Préparation.md' },
     ])
-    const reloaded = await tracerWith(failingVault(new VaultError('offline')), cache).loadFromCache()
+    const reloaded = await appWith(failingVault(new VaultError('offline')), cache).loadFromCache()
     expect(reloaded.diagnostics).toEqual(synced.snapshot.diagnostics)
   })
 
   it('behaves as an empty cache when the storage cannot be read', async () => {
     const broken = { ...createMemoryFileCache(), list: async () => Promise.reject(new Error('blocked')) }
-    expect(await tracerWith(localVaultReader(FIXTURE), broken).loadFromCache()).toMatchObject({ cached: false })
+    expect(await appWith(localVaultReader(FIXTURE), broken).loadFromCache()).toMatchObject({ cached: false })
   })
 })
 
-describe('createTracer: root folder', () => {
+describe('createSessionApp: root folder', () => {
   it('remembers the root folder it synced', async () => {
-    const tracer = tracerWith(failingVault(new VaultError('not-found')))
-    await tracer.sync(`  ${FOLDER_ID}  `)
-    expect(tracer.savedRootFolder()).toBe(FOLDER_ID)
+    const app = appWith(failingVault(new VaultError('not-found')))
+    await app.sync(`  ${FOLDER_ID}  `)
+    expect(app.savedRootFolder()).toBe(FOLDER_ID)
   })
 
   it('saves only the parsed folder ID, and never invalid text', async () => {
-    const tracer = tracerWith(failingVault(new VaultError('not-found')))
-    await tracer.sync(`https://drive.google.com/drive/folders/${FOLDER_ID}?usp=sharing`)
-    expect(await tracer.sync('mon dossier')).toMatchObject({ status: 'error', kind: 'not-found' })
-    expect(tracer.savedRootFolder()).toBe(FOLDER_ID)
+    const app = appWith(failingVault(new VaultError('not-found')))
+    await app.sync(`https://drive.google.com/drive/folders/${FOLDER_ID}?usp=sharing`)
+    expect(await app.sync('mon dossier')).toMatchObject({ status: 'error', kind: 'not-found' })
+    expect(app.savedRootFolder()).toBe(FOLDER_ID)
   })
 })
 
-/** A tab of the app on the example vault: its own tracer over a storage and a lock shared with the other tabs. */
+/** A tab of the app on the example vault: its own session app over a storage and a lock shared with the other tabs. */
 async function openTab(state: LocalState, lock: TabLock, cache: FileCache) {
-  const tracer = createTracer({ auth: fakeAuth(async () => {}), vault: failingVault(new VaultError('offline')), cache, state, lock })
+  const app = createSessionApp({ auth: fakeAuth(async () => {}), vault: failingVault(new VaultError('offline')), cache, state, lock })
   const roles: TabRole[] = []
-  const release = tracer.lead((role) => roles.push(role))
-  const preparation = (await tracer.loadFromCache()).preparation as OpenedPreparation
+  const release = app.lead((role) => roles.push(role))
+  const preparation = (await app.loadFromCache()).preparation as OpenedPreparation
   const session = { adventure: preparation.adventure, sessionNumber: preparation.sessionNumber, parts: preparation.content.parts }
-  return { tracer, roles, release, session }
+  return { app, roles, release, session }
 }
 
 async function exampleCache() {
   const cache = createMemoryFileCache()
-  await tracerWith(localVaultReader(FIXTURE), cache).sync(LOCAL_ROOT_ID)
+  await appWith(localVaultReader(FIXTURE), cache).sync(LOCAL_ROOT_ID)
   return cache
 }
 
 const playing = (scene: PlayingScene) => (scene.status === 'playing' ? scene.scene.key : null)
 
-describe('createTracer: scene being played (AD-10)', () => {
+describe('createSessionApp: scene being played (AD-10)', () => {
   it('Marquer: marks scene 2 and keeps it after a reload', async () => {
     const cache = await exampleCache()
     const store = createMemoryLocalStore()
     const tab = await openTab(store.tab(), createMemoryTabLock(), cache)
-    expect(tab.tracer.playingScene(tab.session)).toEqual({ status: 'none' })
+    expect(tab.app.playingScene(tab.session)).toEqual({ status: 'none' })
 
-    expect(playing(tab.tracer.playScene(tab.session, 2)!)).toEqual({ part: 1, scene: 2, title: 'La porte scellée' })
+    expect(playing(tab.app.playScene(tab.session, 2)!)).toEqual({ part: 1, scene: 2, title: 'La porte scellée' })
 
     const reloaded = await openTab(store.tab(), createMemoryTabLock(), cache)
-    expect(reloaded.tracer.playingScene(reloaded.session)).toEqual({
+    expect(reloaded.app.playingScene(reloaded.session)).toEqual({
       status: 'playing',
       scene: { key: { part: 1, scene: 2, title: 'La porte scellée' }, number: 2, partTitle: "L'approche" },
     })
@@ -238,16 +240,16 @@ describe('createTracer: scene being played (AD-10)', () => {
 
   it('keeps the scene per session: another session or adventure has none', async () => {
     const tab = await openTab(createMemoryLocalState(), createMemoryTabLock(), await exampleCache())
-    tab.tracer.playScene(tab.session, 3)
-    expect(tab.tracer.playingScene({ ...tab.session, sessionNumber: 1 })).toEqual({ status: 'none' })
-    expect(tab.tracer.playingScene({ ...tab.session, adventure: 'Autre' })).toEqual({ status: 'none' })
+    tab.app.playScene(tab.session, 3)
+    expect(tab.app.playingScene({ ...tab.session, sessionNumber: 1 })).toEqual({ status: 'none' })
+    expect(tab.app.playingScene({ ...tab.session, adventure: 'Autre' })).toEqual({ status: 'none' })
   })
 
   it('Titre renommé: finds the scene by its rank, without rewriting what Allan marked', async () => {
     const state = createMemoryLocalState()
     const tab = await openTab(state, createMemoryTabLock(), await exampleCache())
     state.set(playingSceneKey(tab.session.adventure, 2), JSON.stringify({ part: 1, scene: 2, title: 'Ancien titre' }))
-    expect(playing(tab.tracer.playingScene(tab.session))).toEqual({ part: 1, scene: 2, title: 'La porte scellée' })
+    expect(playing(tab.app.playingScene(tab.session))).toEqual({ part: 1, scene: 2, title: 'La porte scellée' })
     expect(JSON.parse(state.get(playingSceneKey(tab.session.adventure, 2))!)).toMatchObject({ title: 'Ancien titre' })
   })
 
@@ -257,9 +259,9 @@ describe('createTracer: scene being played (AD-10)', () => {
     const stored = JSON.stringify({ part: 2, scene: 1, title: 'La salle du gardien' })
     state.set(playingSceneKey(tab.session.adventure, 2), stored)
     const withoutScene = { ...tab.session, parts: tab.session.parts.slice(0, 1) }
-    expect(tab.tracer.playingScene(withoutScene)).toEqual({ status: 'none' })
+    expect(tab.app.playingScene(withoutScene)).toEqual({ status: 'none' })
     expect(state.get(playingSceneKey(tab.session.adventure, 2))).toBe(stored)
-    expect(playing(tab.tracer.playingScene(tab.session))).toEqual({ part: 2, scene: 1, title: 'La salle du gardien' })
+    expect(playing(tab.app.playingScene(tab.session))).toEqual({ part: 2, scene: 1, title: 'La salle du gardien' })
   })
 
   it('Second onglet: reads only, follows the leading tab, and takes over when it closes', async () => {
@@ -272,29 +274,29 @@ describe('createTracer: scene being played (AD-10)', () => {
     expect(second.roles).toEqual(['follower'])
 
     const followed: PlayingScene[] = []
-    second.tracer.watchPlayingScene(second.session, (scene) => followed.push(scene))
-    expect(second.tracer.playScene(second.session, 1)).toBeNull()
-    first.tracer.playScene(first.session, 3)
+    second.app.watchPlayingScene(second.session, (scene) => followed.push(scene))
+    expect(second.app.playScene(second.session, 1)).toBeNull()
+    first.app.playScene(first.session, 3)
     expect(followed.map(playing)).toEqual([{ part: 2, scene: 1, title: 'La salle du gardien' }])
-    expect(playing(second.tracer.playingScene(second.session))).toEqual({ part: 2, scene: 1, title: 'La salle du gardien' })
+    expect(playing(second.app.playingScene(second.session))).toEqual({ part: 2, scene: 1, title: 'La salle du gardien' })
 
     first.release()
     expect(second.roles).toEqual(['follower', 'leader'])
-    expect(playing(second.tracer.playScene(second.session, 1)!)).toMatchObject({ scene: 1 })
+    expect(playing(second.app.playScene(second.session, 1)!)).toMatchObject({ scene: 1 })
   })
 })
 
 const ADV = "Aventures/La Crypte d'Essai"
 const PREP = `${ADV}/Séances/02 - La crypte/Préparation.md`
 
-describe('createTracer: background refresh (lot 10)', () => {
+describe('createSessionApp: background refresh', () => {
   let dir = ''
   afterEach(async () => {
     if (dir) await rm(dir, { recursive: true, force: true })
     dir = ''
   })
 
-  /** A copy of the example vault, its change feed, and a tracer synced on it that records Drive calls. */
+  /** A copy of the example vault, its change feed, and a session app synced on it that records Drive calls. */
   async function syncedTab() {
     dir = await mkdtemp(join(tmpdir(), 'vault-'))
     await cp(FIXTURE, dir, { recursive: true })
@@ -315,8 +317,8 @@ describe('createTracer: background refresh (lot 10)', () => {
     }
     const cache = createMemoryFileCache()
     const auth = fakeAuth(async () => {})
-    const tracer = createTracer({ auth, vault, cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
-    expect(await tracer.sync(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok' })
+    const app = createSessionApp({ auth, vault, cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
+    expect(await app.sync(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok' })
     const reset = () => {
       calls.listChildren = 0
       calls.reads = []
@@ -324,7 +326,7 @@ describe('createTracer: background refresh (lot 10)', () => {
       changes.calls.startPageToken = 0
     }
     reset()
-    return { tracer, changes, calls, cache, auth, reset, at: (path: string) => join(dir, path) }
+    return { app, changes, calls, cache, auth, reset, at: (path: string) => join(dir, path) }
   }
 
   it('Ligne ajoutée: reads again only the edited preparation and rebuilds the snapshot', async () => {
@@ -332,7 +334,7 @@ describe('createTracer: background refresh (lot 10)', () => {
     await writeFile(tab.at(PREP), '# Nouvelle partie\n## Nouvelle scène\n')
     tab.changes.push({ fileId: PREP, removed: false, parents: [`${ADV}/Séances/02 - La crypte`] })
 
-    const result = await tab.tracer.poll(LOCAL_ROOT_ID)
+    const result = await tab.app.poll(LOCAL_ROOT_ID)
 
     expect(result.status).toBe('ok')
     if (result.status !== 'ok') return
@@ -342,7 +344,7 @@ describe('createTracer: background refresh (lot 10)', () => {
 
   it('Aucun changement: polling for a while only lists changes, never lists nor reads the vault', async () => {
     const tab = await syncedTab()
-    for (let round = 0; round < 10; round += 1) expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    for (let round = 0; round < 10; round += 1) expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
     expect(tab.changes.calls).toEqual({ listChanges: 10, startPageToken: 0 })
     expect(tab.calls).toEqual({ listChildren: 0, reads: [] })
   })
@@ -350,10 +352,10 @@ describe('createTracer: background refresh (lot 10)', () => {
   it('Hors portée: a change in another folder lists nothing and reads nothing', async () => {
     const tab = await syncedTab()
     tab.changes.push({ fileId: 'Sources/Livre.md', removed: false, parents: ['Sources'] })
-    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
     expect(tab.calls).toEqual({ listChildren: 0, reads: [] })
     // The token moved on: the same change is not seen twice.
-    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
   })
 
   it('Fichier ajouté: a new sheet in Personnages/ shows in the panel', async () => {
@@ -362,7 +364,7 @@ describe('createTracer: background refresh (lot 10)', () => {
     await writeFile(tab.at(sheet), '---\ntype: personnage\nrole: pnj\nresume: Herboriste.\n---\n# Mère Ortie\n')
     tab.changes.push({ fileId: sheet, removed: false, parents: [`${ADV}/Personnages`] })
 
-    const result = await tab.tracer.poll(LOCAL_ROOT_ID)
+    const result = await tab.app.poll(LOCAL_ROOT_ID)
 
     expect(result.status === 'ok' && result.snapshot.preparation?.cards.get('mere ortie')).toMatchObject({ hasSheet: true })
     expect(tab.calls.reads).toEqual([sheet])
@@ -374,7 +376,7 @@ describe('createTracer: background refresh (lot 10)', () => {
     await rm(tab.at(sheet))
     tab.changes.push({ fileId: sheet, removed: true })
 
-    const result = await tab.tracer.poll(LOCAL_ROOT_ID)
+    const result = await tab.app.poll(LOCAL_ROOT_ID)
 
     expect(result.status === 'ok' && result.snapshot.preparation?.cards.get('grimm forgeval')).toMatchObject({ hasSheet: false })
     expect(await tab.cache.get(sheet)).toBeUndefined()
@@ -385,7 +387,7 @@ describe('createTracer: background refresh (lot 10)', () => {
     const before = await tab.cache.list()
     const token = await tab.cache.getMeta(CHANGES_TOKEN_KEY)
     const offline = failingVault(new VaultError('offline', 'Failed to fetch'))
-    const cut = createTracer({ auth: tab.auth, vault: offline, cache: tab.cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
+    const cut = createSessionApp({ auth: tab.auth, vault: offline, cache: tab.cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
 
     expect(await cut.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'error', kind: 'offline' })
     expect(await tab.cache.list()).toEqual(before)
@@ -393,7 +395,7 @@ describe('createTracer: background refresh (lot 10)', () => {
 
     await writeFile(tab.at(PREP), '# Retour\n## Scène\n')
     tab.changes.push({ fileId: PREP, removed: false })
-    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok' })
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok' })
   })
 
   it('Jeton de page refusé: syncs everything, then starts again from a new token', async () => {
@@ -401,19 +403,19 @@ describe('createTracer: background refresh (lot 10)', () => {
     await writeFile(tab.at(PREP), '# Pendant\n## Scène\n')
     tab.changes.expireTokens()
 
-    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok' })
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok' })
     expect(tab.calls.reads).toEqual([PREP])
     expect(tab.changes.calls.startPageToken).toBe(1)
 
     tab.reset()
-    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
     expect(tab.calls).toEqual({ listChildren: 0, reads: [] })
   })
 
   it('Sans jeton: syncs everything and takes a token, without rebuilding when nothing changed', async () => {
     const tab = await syncedTab()
     await tab.cache.setMeta(CHANGES_TOKEN_KEY, '')
-    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
     expect(tab.calls.listChildren).toBeGreaterThan(0)
     expect(tab.calls.reads).toEqual([])
     expect(await tab.cache.getMeta(CHANGES_TOKEN_KEY)).toBeTruthy()
@@ -422,22 +424,22 @@ describe('createTracer: background refresh (lot 10)', () => {
   it('Jeton expiré: reports auth-expired and forgets the Google token', async () => {
     const tab = await syncedTab()
     const expired = failingVault(new VaultError('auth-expired'))
-    const cut = createTracer({ auth: tab.auth, vault: expired, cache: tab.cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
+    const cut = createSessionApp({ auth: tab.auth, vault: expired, cache: tab.cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
     expect(await cut.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'error', kind: 'auth-expired' })
     expect(tab.auth.invalidate).toHaveBeenCalledOnce()
   })
 
   it('never overlaps a sync: a refresh asked during one is skipped', async () => {
     const tab = await syncedTab()
-    const syncing = tab.tracer.sync(LOCAL_ROOT_ID)
-    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'busy' })
+    const syncing = tab.app.sync(LOCAL_ROOT_ID)
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'busy' })
     await syncing
-    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
   })
 })
 
 
-describe('createTracer: current session (AD-10, lot 6)', () => {
+describe('createSessionApp: current session (AD-10)', () => {
   const PU = 'Aventures/Port Ulysse'
   /** A vault in memory: each path is a file, the folders come from the paths. */
   function memoryVault(paths: Record<string, string>) {
@@ -469,9 +471,9 @@ describe('createTracer: current session (AD-10, lot 6)', () => {
   const ALLAN = { [`${PU}/Aventure.md`]: 'a', ...session(1), ...session(2), ...session(3), ...session(4), ...session(5, true) }
   /** A tab that asks to lead: it leads unless another tab holds the same lock. */
   const tab = (reader: VaultReader, state: LocalState, cache: FileCache, lock: TabLock = createMemoryTabLock()) => {
-    const tracer = createTracer({ auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache, state, lock })
-    tracer.lead(() => undefined)
-    return tracer
+    const app = createSessionApp({ auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache, state, lock })
+    app.lead(() => undefined)
+    return app
   }
   const shown = (snapshot: { preparation: OpenedPreparation | null }) => snapshot.preparation?.sessionNumber
 
@@ -491,10 +493,10 @@ describe('createTracer: current session (AD-10, lot 6)', () => {
     const { reader } = memoryVault({ ...ALLAN, ...session(6) })
     const store = createMemoryLocalStore()
     const cache = createMemoryFileCache()
-    const tracer = tab(reader, store.tab(), cache)
-    expect(shown((await tracer.sync(LOCAL_ROOT_ID)).snapshot)).toBe(6)
+    const app = tab(reader, store.tab(), cache)
+    expect(shown((await app.sync(LOCAL_ROOT_ID)).snapshot)).toBe(6)
 
-    expect(shown(await tracer.chooseSession(5))).toBe(5)
+    expect(shown(await app.chooseSession(5))).toBe(5)
     expect(store.tab().get(currentSessionKey('Port Ulysse'))).toBe('5')
 
     const reloaded = tab(reader, store.tab(), cache)
@@ -505,19 +507,19 @@ describe('createTracer: current session (AD-10, lot 6)', () => {
   it('Nouvelle préparation pendant la partie: 05 stays on screen, 06 shows in the picker', async () => {
     const vault = memoryVault(ALLAN)
     const changes = createMemoryVaultChanges()
-    const tracer = createTracer({
+    const app = createSessionApp({
       auth: fakeAuth(async () => {}),
       vault: { ...vault.reader, startPageToken: changes.startPageToken, listChanges: changes.listChanges },
       cache: createMemoryFileCache(),
       state: createMemoryLocalState(),
       lock: createMemoryTabLock(),
     })
-    expect(shown((await tracer.sync(LOCAL_ROOT_ID)).snapshot)).toBe(5)
+    expect(shown((await app.sync(LOCAL_ROOT_ID)).snapshot)).toBe(5)
 
     // On the desktop: 05 gets no report yet, 06 is prepared.
     for (const [path, text] of Object.entries(session(6))) vault.files.set(path, text)
     changes.push({ fileId: `${PU}/Séances/06 - S6`, removed: false, parents: [`${PU}/Séances`] })
-    const result = await tracer.poll(LOCAL_ROOT_ID)
+    const result = await app.poll(LOCAL_ROOT_ID)
 
     expect(result.status).toBe('ok')
     if (result.status !== 'ok') return
@@ -530,17 +532,17 @@ describe('createTracer: current session (AD-10, lot 6)', () => {
     const state = createMemoryLocalState()
     state.set(currentSessionKey('Port Ulysse'), '6')
     const cache = createMemoryFileCache()
-    const tracer = tab(vault.reader, state, cache)
-    expect(shown((await tracer.sync(LOCAL_ROOT_ID)).snapshot)).toBe(6)
+    const app = tab(vault.reader, state, cache)
+    expect(shown((await app.sync(LOCAL_ROOT_ID)).snapshot)).toBe(6)
 
     for (const path of Object.keys(session(6))) vault.files.delete(path)
-    const { snapshot } = await tracer.sync(LOCAL_ROOT_ID)
+    const { snapshot } = await app.sync(LOCAL_ROOT_ID)
     expect(shown(snapshot)).toBe(5)
     expect(snapshot.missingSession).toBe(6)
     // The proposed session is kept: the notice does not come back after a reload.
     expect(state.get(currentSessionKey('Port Ulysse'))).toBe('5')
     expect(await tab(vault.reader, state, cache).loadFromCache()).toMatchObject({ missingSession: null })
-    expect((await tracer.chooseSession(4)).missingSession).toBeNull()
+    expect((await app.chooseSession(4)).missingSession).toBeNull()
   })
 
   it('Rechargement pendant la partie: the session fixed at the first sync is kept, a newer one waits in the picker', async () => {
@@ -585,7 +587,7 @@ describe('createTracer: current session (AD-10, lot 6)', () => {
     const { reader } = memoryVault(ALLAN)
     const state = createMemoryLocalState()
     state.set(currentSessionKey('Port Ulysse'), '3')
-    const pending = createTracer({ auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache: createMemoryFileCache(), state, lock: createMemoryTabLock() })
+    const pending = createSessionApp({ auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache: createMemoryFileCache(), state, lock: createMemoryTabLock() })
     await pending.sync(LOCAL_ROOT_ID)
     expect(shown(await pending.chooseSession(2))).toBe(2)
     expect(state.get(currentSessionKey('Port Ulysse'))).toBe('3')
