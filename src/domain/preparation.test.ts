@@ -115,7 +115,10 @@ describe('analyzePreparation — matrix', () => {
     const lire = callouts(s1.blocks)[0]
     expect(inlineText(lire.title)).toBe('À voix haute')
     expect(lire.blocks).toEqual([{ type: 'paragraph', children: [{ type: 'text', value: 'Texte lu.' }] }])
-    expect(s1.npcs).toEqual([{ name: 'Élise Marbre', key: 'elise marbre', summary: 'Aubergiste méfiante.', line: 11 }])
+    expect(s1.npcs).toEqual([
+      { name: 'Élise Marbre', key: 'elise marbre', summary: 'Aubergiste méfiante.', blocks: callouts(s1.blocks)[1].blocks, line: 11 },
+    ])
+    expect(s1.npcs[0].blocks).not.toHaveLength(0)
     expect(preparation.npcs).toEqual(s1.npcs)
   })
 
@@ -337,6 +340,7 @@ describe('analyzePreparation — example vault', () => {
         name: 'Grimm Forgeval',
         key: 'grimm forgeval',
         summary: 'Forgeron bourru qui a fabriqué une clé étrange.',
+        blocks: callouts(auberge.blocks)[1].blocks,
         line: 19,
       },
     ])

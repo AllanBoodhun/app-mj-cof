@@ -12,7 +12,11 @@
   background: none;
   color: var(--color-ink);
   text-align: left;
-  // No pointer nor hover effect: the row has no action until lot 9 opens the sheet.
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-reading-highlight);
+  }
 }
 
 .text {

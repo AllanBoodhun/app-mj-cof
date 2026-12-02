@@ -1,7 +1,12 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { entityCards } from '../../../domain/entities'
 import { analyzePreparation } from '../../../domain/preparation'
+import { buildVaultModel } from '../../../domain/vault'
+import { EntityLinksContext, type EntityLinks } from '../../entityLinks'
 import { BlockList } from '../BlockList'
 import { SessionOutline } from '../SessionOutline'
 import { ReadingColumn } from './ReadingColumn'
@@ -11,10 +16,28 @@ const SESSION_02 = new URL(
   import.meta.url,
 )
 
-function renderReading(markdown: string): string {
+const VAULT = fileURLToPath(new URL('../../../../fixtures/vault-exemple', import.meta.url))
+
+/** Links of session 02 of the example vault, as the page gives them. */
+function session02Links(): EntityLinks {
+  const files = readdirSync(VAULT, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => {
+      const path = join(entry.parentPath, entry.name)
+      return { path: relative(VAULT, path).split('\\').join('/'), text: readFileSync(path, 'utf8') }
+    })
+  const model = buildVaultModel(files)
+  const session = model.sessions.find((s) => s.number === 2)
+  if (!session) throw new Error('session 02 missing from the example vault')
+  return { resolve: entityCards(model, session).resolve, open: () => undefined }
+}
+
+function renderReading(markdown: string, links: EntityLinks | null = null): string {
   const { preparation } = analyzePreparation(markdown)
   return renderToStaticMarkup(
-    <ReadingColumn preparation={preparation} renderBlocks={(blocks) => <BlockList blocks={blocks} />} />,
+    <EntityLinksContext value={links}>
+      <ReadingColumn preparation={preparation} renderBlocks={(blocks) => <BlockList blocks={blocks} />} />
+    </EntityLinksContext>,
   )
 }
 
@@ -41,7 +64,7 @@ function text(html: string): string {
 }
 
 describe('ReadingColumn on session 02 of the example vault', () => {
-  const html = renderReading(readFileSync(SESSION_02, 'utf8'))
+  const html = renderReading(readFileSync(SESSION_02, 'utf8'), session02Links())
   const content = text(html)
 
   it('shows the alias of each aliased link and never its hidden target', () => {
@@ -51,10 +74,22 @@ describe('ReadingColumn on session 02 of the example vault', () => {
     expect(content).not.toContain('Combe-Grise')
   })
 
-  it('shows links without alias by their target, embeds included, as focusable buttons', () => {
-    for (const target of ['Crypte oubliée', 'Veilleurs gris', 'Plan du cimetière', 'Attaque surprise']) {
+  it('shows links that open a card by their target, embeds included, as focusable buttons', () => {
+    for (const target of ['Crypte oubliée', 'Veilleurs gris', 'Plan du cimetière']) {
       expect(html).toMatch(new RegExp(`<button type="button"[^>]*>${target}</button>`))
     }
+    expect(html).toMatch(/<button type="button"[^>]*data-target="Combe-Grise"[^>]*>notre village<\/button>/)
+  })
+
+  it('keeps a link to a rule as plain text, without a button', () => {
+    expect(html).toContain('<span data-target="Attaque surprise">Attaque surprise</span>')
+    expect(html).not.toMatch(/<button[^>]*>Attaque surprise</)
+  })
+
+  it('keeps every link as plain text outside a session', () => {
+    const alone = renderReading(readFileSync(SESSION_02, 'utf8'))
+    expect(alone).not.toMatch(/<button[^>]*data-target=/)
+    expect(text(alone)).toContain('Crypte oubliée')
   })
 
   it('gives each callout its badge and its default state, the Obsidian sign included', () => {

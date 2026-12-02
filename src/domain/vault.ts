@@ -10,12 +10,17 @@ import {
   PREPARATION_FILE,
   REPORT_FILE,
   SESSIONS_DIR,
+  SHEET_META_KEYS,
+  type SheetMetaKey,
 } from './glossary'
 import { entityKey, nameKey, sameName } from './names'
 import {
   analyzePreparation,
   analyzePreparationWithOutline,
-  readSheetProperties,
+  analyzeSheet,
+  propertyInlines,
+  type Block,
+  type Inline,
   type Npc,
   type Outline,
   type PreparationAnalysis,
@@ -68,7 +73,17 @@ export interface EntitySheet {
   kind: SheetKind
   /** The `resume` property, when it is a non-empty text. */
   summary?: string
+  /** `statut`, `faction` and `lieu`, in that order, when they are not blank; their links kept. */
+  meta: SheetMeta[]
+  /** Body of the sheet, without its properties nor its `#` title. */
+  blocks: Block[]
   path: string
+}
+
+/** A property of a sheet shown under its summary. */
+export interface SheetMeta {
+  key: SheetMetaKey
+  value: Inline[]
 }
 
 /** The single vault model (AD-6), rebuilt from raw texts at every load. */
@@ -162,11 +177,14 @@ function readSheet(segments: string[], path: string, text: string): EntitySheet 
   if (segments.length !== 4) return null
   const kindOf = SHEET_DIRS.find(([dir]) => sameName(segments[2], dir))?.[1]
   if (!kindOf) return null
-  const properties = readSheetProperties(text)
+  const { properties, blocks } = analyzeSheet(text)
   const name = baseName(segments[3])
   const resume = properties.resume
   const summary = typeof resume === 'string' && resume.trim() ? resume.replace(/\s+/g, ' ').trim() : undefined
-  return { key: entityKey(name), name, kind: kindOf(properties), ...(summary ? { summary } : {}), path }
+  const meta = SHEET_META_KEYS.map((key) => ({ key, value: propertyInlines(properties[key]) })).filter(
+    (m) => m.value.length > 0,
+  )
+  return { key: entityKey(name), name, kind: kindOf(properties), ...(summary ? { summary } : {}), meta, blocks, path }
 }
 
 /** One diagnostic per entity key held by several sheets (AD-6: homonyms). */

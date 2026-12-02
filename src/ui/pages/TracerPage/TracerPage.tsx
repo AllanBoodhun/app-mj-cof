@@ -1,8 +1,12 @@
+import { useMemo } from 'react'
 import type { Tracer } from '../../../app/tracer'
+import type { Block } from '../../../domain/preparation'
 import { Message } from '../../atoms/Message'
+import { EntityLinksContext, type EntityLinks } from '../../entityLinks'
 import { FolderForm } from '../../molecules/FolderForm'
 import { StatusNotice } from '../../molecules/StatusNotice'
 import { BlockList } from '../../organisms/BlockList'
+import { EntitySheetView } from '../../organisms/EntitySheetView'
 import { ReadingColumn } from '../../organisms/ReadingColumn'
 import { SessionOutline } from '../../organisms/SessionOutline'
 import { SessionPanel } from '../../organisms/SessionPanel'
@@ -22,6 +26,8 @@ import {
   REFRESHING,
   SIGN_IN_ERRORS,
 } from './messages'
+import styles from './TracerPage.module.scss'
+import { useEntitySheet } from './useEntitySheet'
 import { useSceneScroll } from './useSceneScroll'
 import { useVault } from './useVault'
 
@@ -36,6 +42,12 @@ export function TracerPage({ tracer }: TracerPageProps) {
   const vault = useVault(tracer)
   const { readingRef, scrollToScene } = useSceneScroll()
   const { snapshot, signedIn, signingIn, signInError, syncError } = vault
+  const entitySheet = useEntitySheet(snapshot?.preparation?.cards)
+  const resolveLink = snapshot?.preparation?.resolveLink
+  const links = useMemo<EntityLinks | null>(
+    () => (resolveLink ? { resolve: resolveLink, open: entitySheet.open } : null),
+    [resolveLink, entitySheet.open],
+  )
 
   if (!snapshot) {
     return (
@@ -105,28 +117,51 @@ export function TracerPage({ tracer }: TracerPageProps) {
     </>
   )
 
+  const card = preparation && entitySheet.sheet ? preparation.cards.get(entitySheet.sheet.key) : undefined
+  const renderBlocks = (blocks: readonly Block[]) => <BlockList blocks={blocks} />
+
   return (
-    <ThreeColumns
-      title={TITLE}
-      readingRef={readingRef}
-      outline={
-        preparation && (
-          <SessionOutline
-            heading={sessionHeading(preparation.sessionNumber, preparation.sessionTitle)}
-            meta={`${preparation.adventure} · Préparation.md`}
-            parts={preparation.content.parts}
-            onSelectScene={scrollToScene}
-          />
-        )
-      }
-      readingHeader={notices}
-      reading={
-        preparation && (
-          <ReadingColumn preparation={preparation.content} renderBlocks={(blocks) => <BlockList blocks={blocks} />} />
-        )
-      }
-      panel={preparation && <SessionPanel groups={preparation.entities.groups} />}
-    />
+    <EntityLinksContext value={links}>
+      <ThreeColumns
+        title={TITLE}
+        readingRef={readingRef}
+        outline={
+          preparation && (
+            <SessionOutline
+              heading={sessionHeading(preparation.sessionNumber, preparation.sessionTitle)}
+              meta={`${preparation.adventure} · Préparation.md`}
+              parts={preparation.content.parts}
+              onSelectScene={scrollToScene}
+            />
+          )
+        }
+        readingHeader={notices}
+        reading={
+          preparation && (
+            <ReadingColumn preparation={preparation.content} renderBlocks={renderBlocks} />
+          )
+        }
+        panel={
+          preparation && (
+            <>
+              <div ref={entitySheet.listRef} className={styles.panelView} hidden={card !== undefined}>
+                <SessionPanel groups={preparation.entities.groups} onOpen={entitySheet.open} />
+              </div>
+              {card && (
+                <div key={card.key} className={styles.panelView}>
+                  <EntitySheetView
+                    card={card}
+                    onClose={entitySheet.close}
+                    backRef={entitySheet.backRef}
+                    renderBlocks={renderBlocks}
+                  />
+                </div>
+              )}
+            </>
+          )
+        }
+      />
+    </EntityLinksContext>
   )
 }
 

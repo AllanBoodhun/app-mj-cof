@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildVaultModel, chooseAdventure, defaultSession, isInScope, latestPreparedSession } from './vault'
+import { inlineText } from './preparation'
 
 const A = 'Aventures/La Crypte'
 const file = (path: string, text = '') => ({ path, text })
@@ -128,6 +129,35 @@ describe('sheets, rules and reports', () => {
       ['malandir', 'Malandir', 'pc', undefined],
       ['zephine', 'Zéphine', 'npc', 'Aubergiste du port'],
     ])
+  })
+
+  it('reads the body of each sheet without its properties nor its # title, and statut/faction/lieu as text with links', () => {
+    const [sheet] = buildVaultModel([
+      file(`${A}/Aventure.md`),
+      file(
+        `${A}/Personnages/Brom.md`,
+        '---\nrole: pnj\nstatut: [blessé, ivre]\nfaction: "[[Guilde]] et [[Docks|les docks]]"\nlieu:\n---\nAvant.\n# Brom\n## Passé\nDocker.',
+      ),
+    ]).sheets
+    expect(sheet.blocks.map((b) => b.type)).toEqual(['paragraph', 'subheading', 'paragraph'])
+    expect(sheet.meta.map((m) => [m.key, inlineText(m.value)])).toEqual([
+      ['statut', 'blessé, ivre'],
+      ['faction', 'Guilde et les docks'],
+    ])
+    expect(sheet.meta[1].value.filter((i) => i.type === 'wikiLink').map((l) => l.type === 'wikiLink' && l.target)).toEqual([
+      'Guilde',
+      'Docks',
+    ])
+  })
+
+  it('keeps %% in a property: only the body of a sheet has comments', () => {
+    const [sheet] = buildVaultModel([
+      file(`${A}/Aventure.md`),
+      file(`${A}/Personnages/Brom.md`, '---\nrole: pnj\nresume: 50%% de chances\nstatut: ivre\n---\n# Brom\nDocker %%caché%% bougon.'),
+    ]).sheets
+    expect(sheet.summary).toBe('50%% de chances')
+    expect(sheet.meta.map((m) => inlineText(m.value))).toEqual(['ivre'])
+    expect(sheet.blocks.map((b) => (b.type === 'paragraph' ? inlineText(b.children) : b.type))).toEqual(['Docker  bougon.'])
   })
 
   it('reports homonym sheets', () => {

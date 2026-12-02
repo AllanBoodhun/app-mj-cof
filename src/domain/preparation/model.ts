@@ -124,6 +124,8 @@ export interface Npc {
   key: string
   /** First line of the callout content, as plain text. */
   summary: string
+  /** Content of the callout, shown as the card of a character without sheet. */
+  blocks: Block[]
   line?: number
 }
 

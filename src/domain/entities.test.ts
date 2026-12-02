@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { linkName, sceneId, sessionEntities, type EntityKind } from './entities'
+import { entityCard, entityCards, linkName, sceneId, sessionEntities, type EntityKind } from './entities'
+import { inlineText, type Block } from './preparation'
 import { buildVaultModel, type VaultFile } from './vault'
 
 const A = 'Aventures/Port Ulysse'
@@ -169,5 +170,100 @@ describe('linkName', () => {
     expect(linkName('Version 1.2')?.name).toBe('Version 1.2')
     expect(linkName('Dr.No')).toMatchObject({ name: 'Dr.No', attachment: false })
     expect(linkName('livre.PDF')?.attachment).toBe(true)
+  })
+})
+
+const ZEPHINE = [
+  '---',
+  'type: personnage',
+  'role: pnj',
+  'resume: Aubergiste du Chat Pito',
+  'statut: vivante',
+  'faction: "[[Les Honnêtes Charpentiers]]"',
+  'lieu: [[Le Chat Pito]]',
+  '---',
+  '',
+  '%% secret du MJ %%',
+  '# Zéphine Cordelâche',
+  '',
+  'Elle tient le [[Le Chat Pito]].',
+  '',
+  '## Secrets',
+  '',
+  '> [!secret] Dette',
+  '> Elle doit de l\'argent.',
+].join('\n')
+
+/** Cards of session 05, with a full sheet for Zéphine. */
+function cards(preparation: string) {
+  const files = BASE.map((f) => (f.path.endsWith('Zéphine Cordelâche.md') ? file(f.path, ZEPHINE) : f))
+  const model = buildVaultModel([...files, file(`${S}/Préparation.md`, preparation)])
+  return { model, session: model.sessions[0], ...entityCards(model, model.sessions[0]) }
+}
+
+const plain = (blocks: readonly Block[]) =>
+  blocks.map((b) => (b.type === 'paragraph' || b.type === 'subheading' ? `${b.type}:${inlineText(b.children)}` : b.type))
+
+describe('entityCards — one test per row of the matrix', () => {
+  it('sheet row: name, summary, statut/faction/lieu with their links, body without title, properties nor comments', () => {
+    const card = cards('# P\n## S\nOn croise [[Zéphine Cordelâche]].').cards.get('zephine cordelache')
+    expect(card).toMatchObject({ name: 'Zéphine Cordelâche', kind: 'npc', hasSheet: true, summary: 'Aubergiste du Chat Pito' })
+    expect(card?.meta.map((m) => [m.key, inlineText(m.value), m.value.filter((i) => i.type === 'wikiLink').length])).toEqual([
+      ['statut', 'vivante', 0],
+      ['faction', 'Les Honnêtes Charpentiers', 1],
+      ['lieu', 'Le Chat Pito', 1],
+    ])
+    expect(plain(card?.blocks ?? [])).toEqual(['paragraph:Elle tient le Le Chat Pito.', 'subheading:Secrets', 'callout'])
+  })
+
+  it('link with alias: resolves to the same card', () => {
+    const { resolve } = cards("# P\n## S\n[[Zéphine Cordelâche|l'aubergiste]]")
+    expect(resolve('Zéphine Cordelâche')).toBe('zephine cordelache')
+    expect(resolve('Aventures/Port Ulysse/Personnages/zephine cordelache.md#Secrets')).toBe('zephine cordelache')
+  })
+
+  it('pnj callout without sheet: its name and the content of the callout', () => {
+    const card = cards('# P\n## S\n> [!pnj] Brom\n> Docker bougon.\n> Il boit trop.').cards.get('brom')
+    expect(card).toMatchObject({ name: 'Brom', kind: 'npc', hasSheet: false, meta: [], sceneTitles: ['S'] })
+    expect(card?.summary).toBeUndefined()
+    expect(plain(card?.blocks ?? [])).toEqual(['paragraph:Docker bougon.\nIl boit trop.'])
+  })
+
+  it('pnj callout with a title only: its scenes, since it has no content', () => {
+    const card = cards('# P\n## Le quai\n> [!pnj] Brom\n\n## La halle\nRien.').cards.get('brom')
+    expect(card).toMatchObject({ name: 'Brom', hasSheet: false, blocks: [], sceneTitles: ['Le quai'] })
+  })
+
+  it('link in a sheet: a sheet of the adventure opens, cited in the session or not', () => {
+    const { resolve, cards: all } = cards('# P\n## S\n[[Zéphine Cordelâche]]')
+    expect(resolve('Le Chat Pito')).toBe('le chat pito')
+    expect(all.get('le chat pito')).toMatchObject({ name: 'Le Chat Pito', kind: 'place', hasSheet: true })
+  })
+
+  it('name without sheet: a minimal card with the titles of the scenes that cite it', () => {
+    const { cards: all, resolve } = cards('# P\n## Le quai\n[[Quarnelle]]\n## Le pont\nRien.\n## La halle\n[[Quarnelle]]')
+    expect(all.get('quarnelle')).toEqual({
+      key: 'quarnelle',
+      name: 'Quarnelle',
+      kind: 'mentioned',
+      hasSheet: false,
+      meta: [],
+      blocks: [],
+      sceneTitles: ['Le quai', 'La halle'],
+    })
+    expect(resolve('Quarnelle')).toBe('quarnelle')
+  })
+
+  it('inert links: rule, attachment, session file, path into Grimoire, name cited nowhere', () => {
+    const { resolve } = cards('# P\n## S\n[[Bandits]] [[livre.pdf]]')
+    for (const target of ['Bandits', 'livre.pdf', 'Préparation', 'Grimoire/Le Chat Pito', 'Inconnu', '']) {
+      expect(resolve(target)).toBeNull()
+    }
+  })
+
+  it('entityCard gives one card, or null', () => {
+    const { model, session } = cards('# P\n## S\nRien.')
+    expect(entityCard(model, session, 'malandir')?.kind).toBe('pc')
+    expect(entityCard(model, session, 'bandits')).toBeNull()
   })
 })

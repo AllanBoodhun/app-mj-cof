@@ -1,4 +1,4 @@
-import { sessionEntities, type SessionEntities } from '../domain/entities'
+import { entityCards, sessionEntities, type EntityCard, type SessionEntities } from '../domain/entities'
 import { parseFolderRef } from '../domain/folderRef'
 import type { Outline, Preparation } from '../domain/preparation'
 import { buildVaultModel, latestPreparedSession, type VaultDiagnostic } from '../domain/vault'
@@ -21,6 +21,10 @@ export interface OpenedPreparation {
   content: Preparation
   /** PJ, PNJ, places, factions and names of the session, for the session panel (AD-6). */
   entities: SessionEntities
+  /** Every card the panel can open, by entity key: the session entities and every sheet of the adventure. */
+  cards: ReadonlyMap<string, EntityCard>
+  /** Key of the card a `[[…]]` target opens, or null when the link names none (AD-1: the UI calls the domain through here). */
+  resolveLink: (target: string) => string | null
 }
 
 /** What the device knows of the vault, built from the cache alone. */
@@ -79,18 +83,22 @@ export function createTracer({ auth, vault, cache, state, isOnline = () => true 
       if (files.length === 0) return { ...EMPTY, diagnostics: extra }
       const model = buildVaultModel(files)
       const session = latestPreparedSession(model)
-      const preparation =
-        model.adventure && session?.outline && session.preparation
-          ? {
-              adventure: model.adventure,
-              sessionNumber: session.number,
-              sessionTitle: session.title,
-              sessionFolder: session.folder,
-              outline: session.outline,
-              content: session.preparation.preparation,
-              entities: sessionEntities(model, session),
-            }
-          : null
+      let preparation: OpenedPreparation | null = null
+      if (model.adventure && session?.outline && session.preparation) {
+        const entities = sessionEntities(model, session)
+        const { cards, resolve } = entityCards(model, session, entities)
+        preparation = {
+          adventure: model.adventure,
+          sessionNumber: session.number,
+          sessionTitle: session.title,
+          sessionFolder: session.folder,
+          outline: session.outline,
+          content: session.preparation.preparation,
+          entities,
+          cards,
+          resolveLink: resolve,
+        }
+      }
       return { cached: true, preparation, diagnostics: unique([...extra, ...model.diagnostics]) }
     } catch {
       // No usable IndexedDB (private browsing, blocked storage): behave as an empty cache.

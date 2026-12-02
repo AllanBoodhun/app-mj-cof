@@ -57,6 +57,8 @@ const EXPECTED_SESSION = {
       expect.objectContaining({ kind: 'mentioned', entities: ['Plan du cimetière', 'Rat géant', 'Val-Morne'].map((name) => expect.objectContaining({ name })) }),
     ],
   }),
+  cards: expect.any(Map),
+  resolveLink: expect.any(Function),
 }
 
 describe('createTracer: sign-in', () => {
@@ -87,6 +89,17 @@ describe('createTracer: cache first, then sync', () => {
     const result = await tracer.sync(LOCAL_ROOT_ID)
 
     expect(result).toEqual({ status: 'ok', snapshot: { cached: true, preparation: EXPECTED_SESSION, diagnostics: [] } })
+  })
+
+  it('gives the cards of the session and resolves its links, so that the UI never imports the domain (AD-1)', async () => {
+    const tracer = tracerWith(localVaultReader(FIXTURE))
+    const { snapshot } = await tracer.sync(LOCAL_ROOT_ID)
+    const preparation = snapshot.preparation
+    expect(preparation?.cards.get('grimm forgeval')).toMatchObject({ name: 'Grimm Forgeval', kind: 'npc', hasSheet: true })
+    expect(preparation?.cards.get('val-morne')).toMatchObject({ kind: 'mentioned', hasSheet: false })
+    expect(preparation?.resolveLink("Aventures/La Crypte d'Essai/Personnages/Grimm Forgeval")).toBe('grimm forgeval')
+    expect(preparation?.resolveLink('Attaque surprise')).toBeNull()
+    expect(preparation?.resolveLink('Carte de la lande.pdf')).toBeNull()
   })
 
   it('offline reload: shows the same session from the cache alone, without Drive or Google', async () => {

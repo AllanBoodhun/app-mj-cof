@@ -32,6 +32,10 @@ export const JOURNAL_FILE = 'Journal.md'
 /** Files of a session or adventure: a link to one of them is never an entity (AD-6). */
 export const SESSION_FILES = [PREPARATION_FILE, REPORT_FILE, JOURNAL_FILE, ADVENTURE_FILE] as const
 
+/** Properties of a sheet shown under its summary, in this order (lot 9). */
+export const SHEET_META_KEYS = ['statut', 'faction', 'lieu'] as const
+export type SheetMetaKey = (typeof SHEET_META_KEYS)[number]
+
 /** `role` of a player character sheet (AD-5); any other value is a non-player character. */
 export const PC_ROLE = 'pj'
 

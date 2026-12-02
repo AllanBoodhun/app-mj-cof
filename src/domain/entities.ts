@@ -2,7 +2,7 @@ import { ATTACHMENT_EXTENSIONS, GRIMOIRE_DIR, MARKDOWN_EXTENSION, SESSION_FILES 
 import { entityKey, sameName } from './names'
 import { inlineText, type Block, type Npc, type Scene, type WikiLink } from './preparation'
 import { inlineLinks } from './preparation/inline'
-import type { EntitySheet, VaultModel, VaultSession } from './vault'
+import type { EntitySheet, SheetMeta, VaultModel, VaultSession } from './vault'
 
 /** Kind of an entity of the session panel, in the order of its groups. */
 export type EntityKind = 'pc' | 'npc' | 'place' | 'faction' | 'mentioned'
@@ -199,4 +199,89 @@ export function sessionEntities(model: VaultModel, session: VaultSession): Sessi
     groups: ENTITY_KINDS.map((kind) => ({ kind, entities: all.filter((e) => e.kind === kind).sort(byName) })),
     scenes,
   }
+}
+
+/** What the session panel shows of an entity when it is opened (lot 9). */
+export interface EntityCard {
+  key: string
+  name: string
+  kind: EntityKind
+  /** True when the entity has a sheet in the adventure. */
+  hasSheet: boolean
+  /** The sheet `resume`; absent for a `pnj` callout, whose content is the body. */
+  summary?: string
+  /** `statut`, `faction` and `lieu` of the sheet. */
+  meta: SheetMeta[]
+  /** Body of the sheet, else content of the first `pnj` callout of the session, else empty. */
+  blocks: Block[]
+  /** For an entity without sheet: titles of the scenes that cite it, in reading order. */
+  sceneTitles: string[]
+}
+
+/** Cards of a session by entity key, and how a `[[…]]` link reaches one of them. */
+export interface EntityCards {
+  cards: Map<string, EntityCard>
+  /** Key of the card a link target opens, or null when it names none (rule, attachment, session file…). */
+  resolve: (target: string) => string | null
+}
+
+/**
+ * Every card a session can open (AD-6): its entities, as the panel lists
+ * them, and every sheet of the adventure, cited in the session or not.
+ */
+export function entityCards(
+  model: VaultModel,
+  session: VaultSession,
+  entities: SessionEntities = sessionEntities(model, session),
+): EntityCards {
+  const sheets = new Map<string, EntitySheet>()
+  for (const sheet of model.sheets) if (!sheets.has(sheet.key)) sheets.set(sheet.key, sheet)
+  const npcs = new Map<string, Npc>()
+  for (const npc of [...(session.preparation?.preparation.npcs ?? []), ...(session.report?.npcs ?? [])]) {
+    if (!npcs.has(npc.key)) npcs.set(npc.key, npc)
+  }
+  const sceneTitles = new Map(entities.scenes.map((scene) => [scene.id, scene.key.title]))
+
+  const cards = new Map<string, EntityCard>()
+  const fromSheet = (sheet: EntitySheet, kind: EntityKind = sheet.kind): EntityCard => ({
+    key: sheet.key,
+    name: sheet.name,
+    kind,
+    hasSheet: true,
+    ...(sheet.summary ? { summary: sheet.summary } : {}),
+    meta: sheet.meta,
+    blocks: sheet.blocks,
+    sceneTitles: [],
+  })
+  for (const entity of entities.groups.flatMap((group) => group.entities)) {
+    const sheet = sheets.get(entity.key)
+    const npc = npcs.get(entity.key)
+    if (sheet) cards.set(entity.key, fromSheet(sheet, entity.kind))
+    else {
+      cards.set(entity.key, {
+        key: entity.key,
+        name: entity.name,
+        kind: entity.kind,
+        hasSheet: false,
+        meta: [],
+        blocks: npc?.blocks ?? [],
+        sceneTitles: entity.sceneKeys.flatMap((id) => sceneTitles.get(id) ?? []),
+      })
+    }
+  }
+  for (const sheet of sheets.values()) if (!cards.has(sheet.key)) cards.set(sheet.key, fromSheet(sheet))
+
+  return {
+    cards,
+    resolve(target) {
+      const name = linkName(target)
+      if (!name || name.inGrimoire) return null
+      return cards.has(name.key) ? name.key : null
+    },
+  }
+}
+
+/** Card of one entity of a session, or null when the session can open none under this key. */
+export function entityCard(model: VaultModel, session: VaultSession, key: string): EntityCard | null {
+  return entityCards(model, session).cards.get(key) ?? null
 }

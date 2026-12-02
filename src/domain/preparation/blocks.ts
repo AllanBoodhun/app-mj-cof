@@ -167,7 +167,7 @@ export function blockNpcs(blocks: readonly Block[], report: Report): Npc[] {
           report({ message: 'Encadré pnj sans nom', line: block.line })
           return []
         }
-        return [{ name, key: entityKey(name), summary: firstLine(block.blocks), line: block.line }]
+        return [{ name, key: entityKey(name), summary: firstLine(block.blocks), blocks: block.blocks, line: block.line }]
       }
       default:
         return []

@@ -1,5 +1,6 @@
 import type { Inline } from '../../../domain/preparation'
 import { WikiLink } from '../../atoms/WikiLink'
+import { useEntityLinks } from '../../entityLinks'
 import styles from './InlineContent.module.scss'
 
 export interface InlineContentProps {
@@ -13,6 +14,7 @@ const SAFE_HREF = /^(https:|mailto:)/i
 
 /** Renders the inline nodes of the domain model, never HTML (AD-6). */
 export function InlineContent({ inlines, interactive = true }: InlineContentProps) {
+  const links = useEntityLinks()
   return inlines.map((node, index) => {
     switch (node.type) {
       case 'text':
@@ -51,7 +53,16 @@ export function InlineContent({ inlines, interactive = true }: InlineContentProp
           </a>
         )
       case 'wikiLink':
-        return <WikiLink key={index} label={node.alias || node.target} target={node.target} interactive={interactive} />
+        return (
+          <WikiLink
+            key={index}
+            label={node.alias || node.target}
+            target={node.target}
+            entityKey={links?.resolve(node.target)}
+            onOpen={links?.open}
+            interactive={interactive}
+          />
+        )
       default:
         return null
     }

@@ -1,0 +1,6 @@
+// The list and the card each scroll on their own inside the panel column:
+// opening a card keeps the position of the list, and never moves the reading.
+.panelView {
+  height: 100%;
+  overflow-y: auto;
+}

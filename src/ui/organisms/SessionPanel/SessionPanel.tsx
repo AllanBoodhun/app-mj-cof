@@ -6,13 +6,15 @@ import styles from './SessionPanel.module.scss'
 export interface SessionPanelProps {
   /** Groups of the session, in display order (PJ, PNJ, lieux, factions, aussi cités). */
   groups: readonly EntityGroup[]
+  /** Opens the card of an entity; `opener` is its row. */
+  onOpen?: (key: string, opener: HTMLElement) => void
 }
 
 /**
  * Right-hand column of the session screen: the entities of the session, by
  * group. An empty group is hidden, except PNJ, which says so.
  */
-export function SessionPanel({ groups }: SessionPanelProps) {
+export function SessionPanel({ groups, onOpen }: SessionPanelProps) {
   return (
     <aside className={styles.panel} aria-label="Panneau de séance">
       {groups.map(({ kind, entities }) => {
@@ -28,7 +30,13 @@ export function SessionPanel({ groups }: SessionPanelProps) {
             ) : (
               <ul className={styles.list}>
                 {entities.map((entity) => (
-                  <EntityRow key={entity.key} name={entity.name} kind={entity.kind} summary={entity.summary} />
+                  <EntityRow
+                    key={entity.key}
+                    name={entity.name}
+                    kind={entity.kind}
+                    summary={entity.summary}
+                    onOpen={onOpen && ((opener) => onOpen(entity.key, opener))}
+                  />
                 ))}
               </ul>
             )}
