@@ -1,75 +1,152 @@
-import type { Heading, Root } from 'mdast'
-import { toString } from 'mdast-util-to-string'
+import type { Root, RootContent, Yaml } from 'mdast'
 import remarkFrontmatter from 'remark-frontmatter'
+import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { IMPLICIT_PART_TITLE } from './glossary'
+import { blockLinks, blockNpcs, toBlocks, type Report } from './preparation/blocks'
+import { stripComments } from './preparation/comments'
+import { inlineLinks, inlineText, toInlines } from './preparation/inline'
+import type { Diagnostic, Part, Preparation, PreparationAnalysis, Scene, WikiLink } from './preparation/model'
+import { readProperties } from './preparation/properties'
 
-export interface Part {
+export type * from './preparation/model'
+/** Plain text of inlines: a wikilink shows its alias, otherwise its target. */
+export { inlineText } from './preparation/inline'
+
+/** Outline of a preparation: what the session screen of the first lot shows. */
+export interface OutlinePart {
   title: string
   /** True for the part created for `##` scenes found before any `#`. */
   implicit: boolean
   scenes: string[]
 }
 
-export interface Diagnostic {
-  message: string
-  line?: number
-}
-
 export interface Outline {
-  parts: Part[]
+  parts: OutlinePart[]
   diagnostics: Diagnostic[]
 }
 
-const parser = unified().use(remarkParse).use(remarkFrontmatter, ['yaml'])
+const parser = unified().use(remarkParse).use(remarkFrontmatter, ['yaml']).use(remarkGfm)
 
-/** `[[Name]]` -> `Name`, `[[Name|alias]]` -> `alias`, `![[x]]` -> `x`. */
-function stripWikilinks(text: string): string {
-  return text.replace(/!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_m, target: string, alias?: string) =>
-    (alias ?? target).trim(),
-  )
+interface Analysis extends PreparationAnalysis {
+  /** Diagnostics about the `#` / `##` structure only. */
+  outlineDiagnostics: Diagnostic[]
 }
 
-function headingText(heading: Heading): string {
-  // Raw HTML and Obsidian `%%…%%` comments are never displayed (AD-4).
-  const visible = heading.children.filter((child) => child.type !== 'html')
-  const text = toString(visible).replace(/%%[\s\S]*?%%/g, '')
-  return stripWikilinks(text).replace(/\s+/g, ' ').trim()
+function emptyPreparation(): Preparation {
+  return { properties: {}, preamble: [], parts: [], links: [], npcs: [] }
+}
+
+function analyze(markdown: string): Analysis {
+  const outlineDiagnostics: Diagnostic[] = []
+  const otherDiagnostics: Diagnostic[] = []
+  const reportOutline: Report = (d) => outlineDiagnostics.push(d)
+  const report: Report = (d) => otherDiagnostics.push(d)
+
+  const tree: Root = parser.parse(stripComments(markdown))
+  const nodes = tree.children
+  const yaml = nodes.find((node): node is Yaml => node.type === 'yaml')
+  const properties = readProperties(yaml, report)
+
+  // Group top-level nodes by `#` and `##` headings (AD-4).
+  const preambleNodes: RootContent[] = []
+  const parts: Part[] = []
+  let target: RootContent[] = preambleNodes
+  const sceneNodes = new Map<Scene, RootContent[]>()
+  const partNodes = new Map<Part, RootContent[]>()
+  const partTitleLinks = new Map<Part, WikiLink[]>()
+
+  for (const node of nodes) {
+    if (node.type !== 'heading' || node.depth > 2) {
+      target.push(node)
+      continue
+    }
+    const title = inlineText(toInlines(node.children)).replace(/\s+/g, ' ').trim()
+    const line = node.position?.start.line
+    if (node.depth === 1) {
+      if (!title) reportOutline({ message: 'Partie sans titre', line })
+      const part: Part = { title, implicit: false, line, blocks: [], scenes: [] }
+      parts.push(part)
+      partTitleLinks.set(part, inlineLinks(toInlines(node.children)))
+      target = []
+      partNodes.set(part, target)
+      continue
+    }
+    if (parts.length === 0) {
+      const implicit: Part = { title: IMPLICIT_PART_TITLE, implicit: true, blocks: [], scenes: [] }
+      parts.push(implicit)
+      partNodes.set(implicit, [])
+    }
+    const part = parts[parts.length - 1]
+    if (!title) reportOutline({ message: 'Scène sans titre', line })
+    else if (part.scenes.some((scene) => scene.title === title)) {
+      reportOutline({ message: `Scène en double dans la partie : ${title}`, line })
+    }
+    // Links written in the scene title belong to the scene.
+    const scene: Scene = { title, line, blocks: [], links: inlineLinks(toInlines(node.children)), npcs: [] }
+    part.scenes.push(scene)
+    target = []
+    sceneNodes.set(scene, target)
+  }
+  if (parts.length === 0) reportOutline({ message: 'Aucune partie ni scène (titres # ou ##)' })
+
+  // Convert contents in reading order so that diagnostics follow the file.
+  const preparation: Preparation = { ...emptyPreparation(), properties }
+  preparation.preamble = toBlocks(preambleNodes, report)
+  preparation.links.push(...blockLinks(preparation.preamble))
+  preparation.npcs.push(...blockNpcs(preparation.preamble, report))
+  for (const part of parts) {
+    preparation.links.push(...(partTitleLinks.get(part) ?? []))
+    part.blocks = toBlocks(partNodes.get(part) ?? [], report)
+    preparation.links.push(...blockLinks(part.blocks))
+    preparation.npcs.push(...blockNpcs(part.blocks, report))
+    for (const scene of part.scenes) {
+      scene.blocks = toBlocks(sceneNodes.get(scene) ?? [], report)
+      scene.links.push(...blockLinks(scene.blocks))
+      scene.npcs = blockNpcs(scene.blocks, report)
+      preparation.links.push(...scene.links)
+      preparation.npcs.push(...scene.npcs)
+    }
+  }
+  preparation.parts = parts
+
+  const diagnostics = [...outlineDiagnostics, ...otherDiagnostics].sort(
+    (a, b) => (a.line ?? 0) - (b.line ?? 0),
+  )
+  return { preparation, diagnostics, outlineDiagnostics }
+}
+
+function safeAnalyze(markdown: string): Analysis {
+  try {
+    return analyze(typeof markdown === 'string' ? markdown : '')
+  } catch {
+    const diagnostic = { message: 'Analyse impossible : Markdown illisible' }
+    return { preparation: emptyPreparation(), diagnostics: [diagnostic], outlineDiagnostics: [diagnostic] }
+  }
 }
 
 /**
- * Extracts the outline of a preparation (AD-4): `#` = part, `##` = scene.
- * Total function: never throws, problems are reported as diagnostics.
+ * Analyses a `Préparation.md` into the domain model (AD-4, AD-5, AD-6).
+ * Total function: never throws, every problem becomes a diagnostic in French.
+ */
+export function analyzePreparation(markdown: string): PreparationAnalysis {
+  const { preparation, diagnostics } = safeAnalyze(markdown)
+  return { preparation, diagnostics }
+}
+
+/**
+ * Outline of a preparation (AD-4): `#` = part, `##` = scene, with the
+ * diagnostics about that structure only. A projection of `analyzePreparation`.
  */
 export function extractOutline(markdown: string): Outline {
-  const diagnostics: Diagnostic[] = []
-  let tree: Root
-  try {
-    tree = parser.parse(markdown)
-  } catch (error) {
-    return { parts: [], diagnostics: [{ message: `Markdown illisible : ${String(error)}` }] }
+  const { preparation, outlineDiagnostics } = safeAnalyze(markdown)
+  return {
+    parts: preparation.parts.map((part) => ({
+      title: part.title,
+      implicit: part.implicit,
+      scenes: part.scenes.map((scene) => scene.title),
+    })),
+    diagnostics: outlineDiagnostics,
   }
-
-  const parts: Part[] = []
-  for (const node of tree.children) {
-    if (node.type !== 'heading' || node.depth > 2) continue
-    const title = headingText(node)
-    const line = node.position?.start.line
-    if (node.depth === 1) {
-      if (!title) diagnostics.push({ message: 'Partie sans titre', line })
-      parts.push({ title, implicit: false, scenes: [] })
-      continue
-    }
-    if (parts.length === 0) parts.push({ title: IMPLICIT_PART_TITLE, implicit: true, scenes: [] })
-    const part = parts[parts.length - 1]
-    if (!title) diagnostics.push({ message: 'Scène sans titre', line })
-    else if (part.scenes.includes(title)) {
-      diagnostics.push({ message: `Scène en double dans la partie : ${title}`, line })
-    }
-    part.scenes.push(title)
-  }
-
-  if (parts.length === 0) diagnostics.push({ message: 'Aucune partie ni scène (titres # ou ##)' })
-  return { parts, diagnostics }
 }

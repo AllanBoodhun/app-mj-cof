@@ -1,4 +1,6 @@
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
 import { VaultError, type VaultEntry, type VaultReader } from '../ports'
 import { openLatestPreparation } from './openLatestPreparation'
 
@@ -87,6 +89,29 @@ describe('openLatestPreparation', () => {
       status: 'error',
       kind: 'auth-expired',
       detail: 'Invalid Credentials',
+    })
+  })
+})
+
+describe('openLatestPreparation on the example vault', () => {
+  it('opens session 02 and gives its scenes', async () => {
+    const vault = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
+    const result = await openLatestPreparation(localVaultReader(vault), LOCAL_ROOT_ID)
+    expect(result).toEqual({
+      status: 'ok',
+      preparation: {
+        adventure: "La Crypte d'Essai",
+        sessionNumber: 2,
+        sessionTitle: 'La crypte',
+        sessionFolder: '02 - La crypte',
+        outline: {
+          parts: [
+            { title: "L'approche", implicit: false, scenes: ['Le cimetière sous la lune', 'La porte scellée'] },
+            { title: 'La crypte', implicit: false, scenes: ['La salle du gardien'] },
+          ],
+          diagnostics: [],
+        },
+      },
     })
   })
 })

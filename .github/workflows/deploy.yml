@@ -22,13 +22,7 @@ jobs:
 
       # AD-12: the public repository holds code only (no vault, no PDF).
       - name: Guard against private data
-        run: |
-          found=$(git ls-files | grep -Ei '\.(md|pdf)$' | grep -Ev '^(README\.md|fixtures/.*\.md)$' || true)
-          if [ -n "$found" ]; then
-            echo "::error::Fichiers interdits dans le dépôt public :"
-            echo "$found"
-            exit 1
-          fi
+        run: bash scripts/check-private-data.sh
 
       - uses: actions/setup-node@v7
         with:
