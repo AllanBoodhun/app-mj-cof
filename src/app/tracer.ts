@@ -8,11 +8,14 @@ import {
   type FileCache,
   type LocalState,
   type TabLock,
+  type VaultChange,
+  type VaultChanges,
   type VaultErrorKind,
   type VaultReader,
 } from '../ports'
+import { changeTouchesScope } from './changes'
 import { createSceneTracker } from './sceneTracker'
-import { SYNC_DIAGNOSTICS_KEY, syncVault } from './syncVault'
+import { SCOPE_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, syncVault } from './syncVault'
 
 export type { VaultErrorKind } from '../ports'
 export type { VaultDiagnostic } from '../domain/vault'
@@ -51,9 +54,22 @@ export type SyncState =
   | { status: 'ok'; snapshot: VaultSnapshot }
   | { status: 'error'; kind: VaultErrorKind; detail?: string; snapshot: VaultSnapshot }
 
+/**
+ * Result of a background refresh (lot 10). `unchanged`: nothing on screen to
+ * rebuild; `ok`: files were read again or removed; `busy`: a sync or another
+ * refresh was already running, nothing was asked of Drive. No snapshot on an
+ * error: the screen keeps what it shows.
+ */
+export type PollState =
+  | { status: 'unchanged' }
+  | { status: 'busy' }
+  | { status: 'ok'; snapshot: VaultSnapshot }
+  | { status: 'error'; kind: VaultErrorKind; detail?: string }
+
 export interface TracerDeps {
   auth: AuthSession
-  vault: VaultReader
+  /** The vault and its change feed (AD-1: both through the vault reader port). */
+  vault: VaultReader & VaultChanges
   cache: FileCache
   state: LocalState
   /** Lock that lets one tab lead the session (AD-10). */
@@ -63,6 +79,8 @@ export interface TracerDeps {
 }
 
 const ROOT_FOLDER_KEY = 'vault-root'
+/** `FileCache` meta key holding the Drive page token the next refresh lists changes from (lot 10). */
+export const CHANGES_TOKEN_KEY = 'changes-token'
 const EMPTY: VaultSnapshot = { cached: false, preparation: null, diagnostics: [] }
 
 /** Diagnostics of the last successful sync, kept in the cache (empty when absent or unreadable). */
@@ -72,6 +90,16 @@ async function storedDiagnostics(cache: FileCache): Promise<VaultDiagnostic[]> {
     return Array.isArray(parsed) ? (parsed as VaultDiagnostic[]) : []
   } catch {
     return []
+  }
+}
+
+/** IDs of the scope folders kept by the last sync, or null when absent or unreadable. */
+async function storedScopeFolders(cache: FileCache): Promise<Set<string> | null> {
+  try {
+    const parsed: unknown = JSON.parse((await cache.getMeta(SCOPE_FOLDERS_KEY)) ?? 'null')
+    return Array.isArray(parsed) ? new Set(parsed.filter((id): id is string => typeof id === 'string')) : null
+  } catch {
+    return null
   }
 }
 
@@ -121,6 +149,70 @@ export function createTracer({ auth, vault, cache, state, lock, isOnline = () =>
     }
   }
 
+  // Syncs and refreshes never overlap: each waits for the one running (a refresh skips instead).
+  let running: Promise<unknown> = Promise.resolve()
+  let pending = 0
+  function exclusive<T>(task: () => Promise<T>): Promise<T> {
+    pending += 1
+    const next = running.then(task).finally(() => {
+      pending -= 1
+    })
+    running = next.catch(() => undefined)
+    return next
+  }
+
+  /** Whether one of the changes may alter the cache; null when the cache lacks what it takes to tell. */
+  async function changesTouchScope(changes: VaultChange[]): Promise<boolean | null> {
+    const scopeFolders = await storedScopeFolders(cache)
+    if (!scopeFolders) return null
+    if (changes.length === 0) return false
+    const cachedIds = new Set((await cache.list()).map((file) => file.id))
+    return changes.some((change) => changeTouchesScope(change, cachedIds, scopeFolders))
+  }
+
+  /** Lists the changes since the stored token; null when a full sync is needed instead. */
+  async function pendingChanges(rootId: string): Promise<{ touched: boolean; newToken: string } | null> {
+    if ((await cache.getRootId()) !== rootId) return null
+    const token = await cache.getMeta(CHANGES_TOKEN_KEY)
+    if (!token) return null
+    let page
+    try {
+      page = await vault.listChanges(token)
+    } catch (error) {
+      // A token Drive refuses (expired, unknown): sync everything, then start from a new one.
+      if (isVaultError(error) && error.kind === 'not-found') return null
+      throw error
+    }
+    const touched = await changesTouchScope(page.changes)
+    return touched === null ? null : { touched, newToken: page.newToken }
+  }
+
+  async function refresh(rootId: string): Promise<PollState> {
+    try {
+      const changes = await pendingChanges(rootId)
+      if (changes && !changes.touched) {
+        await cache.setMeta(CHANGES_TOKEN_KEY, changes.newToken)
+        return { status: 'unchanged' }
+      }
+      // Taken before the full sync, so that a change made during it is seen at the next refresh.
+      const newToken = changes?.newToken ?? (await vault.startPageToken())
+      const result = await syncVault({ reader: vault, cache }, rootId)
+      if (result.status === 'error') {
+        if (result.kind === 'auth-expired') auth.invalidate()
+        return result
+      }
+      await cache.setMeta(CHANGES_TOKEN_KEY, newToken)
+      if (result.read + result.removed === 0) return { status: 'unchanged' }
+      return { status: 'ok', snapshot: await loadFromCache() }
+    } catch (error) {
+      if (isVaultError(error)) {
+        if (error.kind === 'auth-expired') auth.invalidate()
+        return { status: 'error', kind: error.kind, detail: error.detail }
+      }
+      return { status: 'error', kind: 'offline', detail: String(error) }
+    }
+  }
+
   return {
     /** Scene being played and leading tab (AD-10). */
     ...createSceneTracker({ state, lock }),
@@ -148,10 +240,29 @@ export function createTracer({ auth, vault, cache, state, lock, isOnline = () =>
       const rootId = parseFolderRef(rootRef)
       if (!rootId) return { status: 'error', kind: 'not-found', snapshot: await loadFromCache() }
       state.set(ROOT_FOLDER_KEY, rootId)
-      const result = await syncVault({ reader: vault, cache }, rootId)
-      if (result.status === 'ok') return { status: 'ok', snapshot: await loadFromCache() }
-      if (result.kind === 'auth-expired') auth.invalidate()
-      return { ...result, snapshot: await loadFromCache() }
+      return exclusive(async (): Promise<SyncState> => {
+        // The page token the next refresh starts from; without one, that refresh syncs everything.
+        const token = await vault.startPageToken().catch(() => null)
+        const result = await syncVault({ reader: vault, cache }, rootId)
+        if (result.status === 'ok') {
+          if (token) await cache.setMeta(CHANGES_TOKEN_KEY, token).catch(() => undefined)
+          return { status: 'ok', snapshot: await loadFromCache() }
+        }
+        if (result.kind === 'auth-expired') auth.invalidate()
+        return { ...result, snapshot: await loadFromCache() }
+      })
+    },
+
+    /**
+     * Background refresh (AD-8, lot 10): lists the Drive changes since the
+     * stored page token and syncs only when one touches the scope. Without a
+     * token, or with one Drive refuses, syncs everything and takes a new one.
+     */
+    async poll(rootRef: string): Promise<PollState> {
+      const rootId = parseFolderRef(rootRef)
+      if (!rootId) return { status: 'error', kind: 'not-found' }
+      if (pending > 0) return { status: 'busy' }
+      return exclusive(() => refresh(rootId))
     },
   }
 }

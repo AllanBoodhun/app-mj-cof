@@ -131,6 +131,7 @@ export function TracerPage({ tracer }: TracerPageProps) {
       {signedIn && (
         <FolderForm value={vault.folder} onChange={vault.setFolder} onSubmit={vault.sync} busy={vault.syncing} />
       )}
+      {/* Only for a sync Allan asked for or the first one: a background refresh never shows here (lot 10). */}
       {vault.syncing && <Message>{snapshot.cached ? REFRESHING : LOADING}</Message>}
       {snapshot.diagnostics.length > 0 && (
         <StatusNotice items={snapshot.diagnostics.map((d) => (d.path ? `${d.path} : ${d.message}` : d.message))}>
@@ -158,6 +159,7 @@ export function TracerPage({ tracer }: TracerPageProps) {
               onSelectScene={scrollToScene}
               statusOf={scenes.statusOf}
               playingRank={scenes.playingRank}
+              refresh={signedIn ? { ...vault.refresh, onReconnect: vault.signIn, reconnecting: signingIn } : undefined}
             />
           )
         }

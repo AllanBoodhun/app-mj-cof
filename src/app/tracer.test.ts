@@ -1,12 +1,24 @@
+import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
 import { createMemoryLocalState, createMemoryLocalStore } from '../adapters/memory/memoryLocalState'
 import { createMemoryTabLock } from '../adapters/memory/memoryTabLock'
-import { VaultError, type AuthSession, type FileCache, type LocalState, type TabLock, type VaultReader } from '../ports'
+import { createMemoryVaultChanges, noVaultChanges } from '../adapters/memory/memoryVaultChanges'
+import {
+  VaultError,
+  type AuthSession,
+  type FileCache,
+  type LocalState,
+  type TabLock,
+  type VaultChanges,
+  type VaultReader,
+} from '../ports'
 import { playingSceneKey } from './sceneTracker'
-import { createTracer, type OpenedPreparation, type PlayingScene, type TabRole } from './tracer'
+import { CHANGES_TOKEN_KEY, createTracer, type OpenedPreparation, type PlayingScene, type TabRole } from './tracer'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
 const FOLDER_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz012345'
@@ -16,17 +28,25 @@ function fakeAuth(signIn: () => Promise<void>) {
   return auth satisfies AuthSession
 }
 
-const failingVault = (error: VaultError): VaultReader => ({
-  listChildren: async () => {
+const failingVault = (error: VaultError): VaultReader & VaultChanges => {
+  const fail = async (): Promise<never> => {
     throw error
-  },
-  readText: async () => {
-    throw error
-  },
-})
+  }
+  return { listChildren: fail, readText: fail, startPageToken: fail, listChanges: fail }
+}
 
-const tracerWith = (vault: VaultReader, cache: FileCache = createMemoryFileCache(), auth = fakeAuth(async () => {})) =>
-  createTracer({ auth, vault, cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
+const tracerWith = (
+  vault: VaultReader & Partial<VaultChanges>,
+  cache: FileCache = createMemoryFileCache(),
+  auth = fakeAuth(async () => {}),
+) =>
+  createTracer({
+    auth,
+    vault: { ...noVaultChanges(), ...vault },
+    cache,
+    state: createMemoryLocalState(),
+    lock: createMemoryTabLock(),
+  })
 
 const EXPECTED_SESSION = {
   adventure: "La Crypte d'Essai",
@@ -251,3 +271,156 @@ describe('createTracer: scene being played (AD-10)', () => {
     expect(playing(second.tracer.playScene(second.session, 1)!)).toMatchObject({ scene: 1 })
   })
 })
+
+const ADV = "Aventures/La Crypte d'Essai"
+const PREP = `${ADV}/Séances/02 - La crypte/Préparation.md`
+
+describe('createTracer: background refresh (lot 10)', () => {
+  let dir = ''
+  afterEach(async () => {
+    if (dir) await rm(dir, { recursive: true, force: true })
+    dir = ''
+  })
+
+  /** A copy of the example vault, its change feed, and a tracer synced on it that records Drive calls. */
+  async function syncedTab() {
+    dir = await mkdtemp(join(tmpdir(), 'vault-'))
+    await cp(FIXTURE, dir, { recursive: true })
+    const local = localVaultReader(dir)
+    const changes = createMemoryVaultChanges()
+    const calls = { listChildren: 0, reads: [] as string[] }
+    const vault: VaultReader & VaultChanges = {
+      listChildren: (id) => {
+        calls.listChildren += 1
+        return local.listChildren(id)
+      },
+      readText: (id) => {
+        calls.reads.push(id)
+        return local.readText(id)
+      },
+      startPageToken: changes.startPageToken,
+      listChanges: changes.listChanges,
+    }
+    const cache = createMemoryFileCache()
+    const auth = fakeAuth(async () => {})
+    const tracer = createTracer({ auth, vault, cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
+    expect(await tracer.sync(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok' })
+    const reset = () => {
+      calls.listChildren = 0
+      calls.reads = []
+      changes.calls.listChanges = 0
+      changes.calls.startPageToken = 0
+    }
+    reset()
+    return { tracer, changes, calls, cache, auth, reset, at: (path: string) => join(dir, path) }
+  }
+
+  it('Ligne ajoutée: reads again only the edited preparation and rebuilds the snapshot', async () => {
+    const tab = await syncedTab()
+    await writeFile(tab.at(PREP), '# Nouvelle partie\n## Nouvelle scène\n')
+    tab.changes.push({ fileId: PREP, removed: false, parents: [`${ADV}/Séances/02 - La crypte`] })
+
+    const result = await tab.tracer.poll(LOCAL_ROOT_ID)
+
+    expect(result.status).toBe('ok')
+    if (result.status !== 'ok') return
+    expect(result.snapshot.preparation?.outline.parts).toEqual([{ title: 'Nouvelle partie', implicit: false, scenes: ['Nouvelle scène'] }])
+    expect(tab.calls.reads).toEqual([PREP])
+  })
+
+  it('Aucun changement: polling for a while only lists changes, never lists nor reads the vault', async () => {
+    const tab = await syncedTab()
+    for (let round = 0; round < 10; round += 1) expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    expect(tab.changes.calls).toEqual({ listChanges: 10, startPageToken: 0 })
+    expect(tab.calls).toEqual({ listChildren: 0, reads: [] })
+  })
+
+  it('Hors portée: a change in another folder lists nothing and reads nothing', async () => {
+    const tab = await syncedTab()
+    tab.changes.push({ fileId: 'Sources/Livre.md', removed: false, parents: ['Sources'] })
+    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    expect(tab.calls).toEqual({ listChildren: 0, reads: [] })
+    // The token moved on: the same change is not seen twice.
+    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+  })
+
+  it('Fichier ajouté: a new sheet in Personnages/ shows in the panel', async () => {
+    const tab = await syncedTab()
+    const sheet = `${ADV}/Personnages/Mère Ortie.md`
+    await writeFile(tab.at(sheet), '---\ntype: personnage\nrole: pnj\nresume: Herboriste.\n---\n# Mère Ortie\n')
+    tab.changes.push({ fileId: sheet, removed: false, parents: [`${ADV}/Personnages`] })
+
+    const result = await tab.tracer.poll(LOCAL_ROOT_ID)
+
+    expect(result.status === 'ok' && result.snapshot.preparation?.cards.get('mere ortie')).toMatchObject({ hasSheet: true })
+    expect(tab.calls.reads).toEqual([sheet])
+  })
+
+  it('Supprimé: a trashed sheet leaves the cache and the snapshot', async () => {
+    const tab = await syncedTab()
+    const sheet = `${ADV}/Personnages/Grimm Forgeval.md`
+    await rm(tab.at(sheet))
+    tab.changes.push({ fileId: sheet, removed: true })
+
+    const result = await tab.tracer.poll(LOCAL_ROOT_ID)
+
+    expect(result.status === 'ok' && result.snapshot.preparation?.cards.get('grimm forgeval')).toMatchObject({ hasSheet: false })
+    expect(await tab.cache.get(sheet)).toBeUndefined()
+  })
+
+  it('Réseau coupé: reports offline, keeps the cache and the token, and catches up at the next round', async () => {
+    const tab = await syncedTab()
+    const before = await tab.cache.list()
+    const token = await tab.cache.getMeta(CHANGES_TOKEN_KEY)
+    const offline = failingVault(new VaultError('offline', 'Failed to fetch'))
+    const cut = createTracer({ auth: tab.auth, vault: offline, cache: tab.cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
+
+    expect(await cut.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'error', kind: 'offline' })
+    expect(await tab.cache.list()).toEqual(before)
+    expect(await tab.cache.getMeta(CHANGES_TOKEN_KEY)).toBe(token)
+
+    await writeFile(tab.at(PREP), '# Retour\n## Scène\n')
+    tab.changes.push({ fileId: PREP, removed: false })
+    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok' })
+  })
+
+  it('Jeton de page refusé: syncs everything, then starts again from a new token', async () => {
+    const tab = await syncedTab()
+    await writeFile(tab.at(PREP), '# Pendant\n## Scène\n')
+    tab.changes.expireTokens()
+
+    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok' })
+    expect(tab.calls.reads).toEqual([PREP])
+    expect(tab.changes.calls.startPageToken).toBe(1)
+
+    tab.reset()
+    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    expect(tab.calls).toEqual({ listChildren: 0, reads: [] })
+  })
+
+  it('Sans jeton: syncs everything and takes a token, without rebuilding when nothing changed', async () => {
+    const tab = await syncedTab()
+    await tab.cache.setMeta(CHANGES_TOKEN_KEY, '')
+    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    expect(tab.calls.listChildren).toBeGreaterThan(0)
+    expect(tab.calls.reads).toEqual([])
+    expect(await tab.cache.getMeta(CHANGES_TOKEN_KEY)).toBeTruthy()
+  })
+
+  it('Jeton expiré: reports auth-expired and forgets the Google token', async () => {
+    const tab = await syncedTab()
+    const expired = failingVault(new VaultError('auth-expired'))
+    const cut = createTracer({ auth: tab.auth, vault: expired, cache: tab.cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
+    expect(await cut.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'error', kind: 'auth-expired' })
+    expect(tab.auth.invalidate).toHaveBeenCalledOnce()
+  })
+
+  it('never overlaps a sync: a refresh asked during one is skipped', async () => {
+    const tab = await syncedTab()
+    const syncing = tab.tracer.sync(LOCAL_ROOT_ID)
+    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'busy' })
+    await syncing
+    expect(await tab.tracer.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+  })
+})
+

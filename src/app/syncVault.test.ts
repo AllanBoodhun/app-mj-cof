@@ -8,7 +8,7 @@ import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultRea
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
 import { buildVaultModel, latestPreparedSession } from '../domain/vault'
 import { VaultError, type FileCache, type VaultEntry, type VaultReader } from '../ports'
-import { SYNC_DIAGNOSTICS_KEY, syncVault } from './syncVault'
+import { SCOPE_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, syncVault } from './syncVault'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
 const ADV = "Aventures/La Crypte d'Essai"
@@ -312,5 +312,22 @@ describe('syncVault', () => {
     await syncVault({ reader: memoryVault(vaultTree()).reader, cache }, ROOT)
     expect(await cache.get('other')).toBeUndefined()
     expect(await cache.getRootId()).toBe(ROOT)
+  })
+
+  it('keeps the IDs of the folders of the scope in the cache, never those outside it', async () => {
+    const cache = createMemoryFileCache()
+    await syncVault({ reader: memoryVault(vaultTree()).reader, cache }, ROOT)
+    const folders: string[] = JSON.parse((await cache.getMeta(SCOPE_FOLDERS_KEY))!)
+    expect(folders.sort()).toEqual(
+      [
+        ROOT,
+        'root/Aventures',
+        'root/Aventures/A',
+        'root/Aventures/A/Lieux',
+        'root/Aventures/A/Séances',
+        'root/Aventures/A/Séances/01 - Un',
+        'root/Grimoire',
+      ].sort(),
+    )
   })
 })

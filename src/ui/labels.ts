@@ -63,3 +63,11 @@ export const AWAY_SCENE_ARTICLE = 'la '
 export const READING_PREAMBLE_LABEL = 'le début de la préparation'
 /** Between the place read and the scene played in the reminder. */
 export const AWAY_PLAYING_LABEL = ' · scène en cours : '
+
+/** Bottom line of the outline after a successful refresh from Drive (lot 10), e.g. « Actualisé à 21:07 ». */
+export const refreshedAtLabel = (date: Date) =>
+  `Actualisé à ${date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+/** Bottom line of the outline once the Google token expired: refreshing waits for a new sign-in. */
+export const REFRESH_PAUSED_LABEL = 'Actualisation en pause'
+/** Button next to « Actualisation en pause ». */
+export const RECONNECT_LABEL = 'Se reconnecter'

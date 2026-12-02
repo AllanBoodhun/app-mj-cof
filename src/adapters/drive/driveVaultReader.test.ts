@@ -84,4 +84,61 @@ describe('driveVaultReader', () => {
     await createDriveVaultReader(session, reply(401, {}) as typeof fetch).readText('x').catch(() => undefined)
     expect(session.invalidated).toBe(true)
   })
+
+  it('takes a start page token', async () => {
+    const urls: string[] = []
+    const fetchFn = (async (url: string) => {
+      urls.push(url)
+      return new Response(JSON.stringify({ startPageToken: '42' }))
+    }) as typeof fetch
+    expect(await createDriveVaultReader(auth(), fetchFn).startPageToken()).toBe('42')
+    expect(new URL(urls[0]).pathname).toBe('/drive/v3/changes/startPageToken')
+  })
+
+  it('lists changes across pages, removed and trashed files included, with reduced fields', async () => {
+    const urls: string[] = []
+    const pages = [
+      {
+        nextPageToken: 'p2',
+        changes: [
+          { fileId: 'a', removed: false, file: { parents: ['folder'], trashed: false } },
+          { fileId: 'b', removed: true },
+        ],
+      },
+      { newStartPageToken: 'next', changes: [{ fileId: 'c', removed: false, file: { parents: ['x'], trashed: true } }, { removed: false }] },
+    ]
+    const fetchFn = (async (url: string) => {
+      urls.push(url)
+      return new Response(JSON.stringify(pages[urls.length - 1]))
+    }) as typeof fetch
+    const page = await createDriveVaultReader(auth(), fetchFn).listChanges('start')
+    expect(page).toEqual({
+      changes: [
+        { fileId: 'a', removed: false, parents: ['folder'] },
+        { fileId: 'b', removed: true },
+        { fileId: 'c', removed: true, parents: ['x'] },
+      ],
+      newToken: 'next',
+    })
+    const first = new URL(urls[0]).searchParams
+    expect(first.get('pageToken')).toBe('start')
+    expect(first.get('includeRemoved')).toBe('true')
+    expect(first.get('fields')).toBe('nextPageToken,newStartPageToken,changes(fileId,removed,file(parents,trashed))')
+    expect(new URL(urls[1]).searchParams.get('pageToken')).toBe('p2')
+  })
+
+  it('reports a page token Drive refuses (404, 410, or 400 on pageToken) as not-found', async () => {
+    const onToken = { error: { message: 'Invalid Value', errors: [{ reason: 'invalid', location: 'pageToken' }] } }
+    for (const [status, body] of [[404, onToken], [410, onToken], [400, onToken]] as const) {
+      const reader = createDriveVaultReader(auth(), reply(status, body) as typeof fetch)
+      await expect(reader.listChanges('old')).rejects.toMatchObject({ kind: 'not-found', detail: 'Invalid Value' })
+    }
+    const badFields = { error: { message: 'Invalid field selection', errors: [{ reason: 'invalidParameter', location: 'fields' }] } }
+    const other = createDriveVaultReader(auth(), reply(400, badFields) as typeof fetch)
+    await expect(other.listChanges('old')).rejects.toMatchObject({ kind: 'forbidden', detail: 'Invalid field selection' })
+    const bare = createDriveVaultReader(auth(), reply(400, { error: { message: 'Bad Request' } }) as typeof fetch)
+    await expect(bare.listChanges('old')).rejects.toMatchObject({ kind: 'forbidden' })
+    const expired = createDriveVaultReader(auth(), reply(401, {}) as typeof fetch)
+    await expect(expired.listChanges('old')).rejects.toMatchObject({ kind: 'auth-expired' })
+  })
 })

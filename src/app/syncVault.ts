@@ -31,6 +31,12 @@ const CONCURRENCY = 4
 const UNREADABLE: ReadonlySet<VaultErrorKind> = new Set(['not-found', 'forbidden'])
 /** `FileCache` meta key holding the last successful sync's diagnostics, as JSON. */
 export const SYNC_DIAGNOSTICS_KEY = 'sync-diagnostics'
+/**
+ * `FileCache` meta key holding the IDs of the folders the last successful sync
+ * listed (root, `Aventures/`, every adventure folder, every folder walked), as
+ * JSON: a Drive change inside one of them may alter the scope (lot 10).
+ */
+export const SCOPE_FOLDERS_KEY = 'scope-folders'
 
 /** Wraps a reader so that at most `limit` of its calls run at once. */
 function limitReader(reader: VaultReader, limit: number): VaultReader {
@@ -54,15 +60,16 @@ function limitReader(reader: VaultReader, limit: number): VaultReader {
 
 const findFolder = (entries: VaultEntry[], name: string) => entries.find((e) => e.isFolder && sameName(e.name, name))
 
-/** Every `.md` file below the given entries; other files are never read. */
-async function walk(reader: VaultReader, entries: VaultEntry[], prefix: string): Promise<ScopeFile[]> {
+/** Every `.md` file below the given entries; other files are never read. The folders walked go into `folderIds`. */
+async function walk(reader: VaultReader, entries: VaultEntry[], prefix: string, folderIds: string[]): Promise<ScopeFile[]> {
   const files: ScopeFile[] = entries
     .filter((entry) => !entry.isFolder && entry.name.toLowerCase().endsWith(MARKDOWN_EXTENSION))
     .map((entry) => ({ id: entry.id, path: `${prefix}/${entry.name.normalize('NFC')}`, checksum: entry.checksum }))
   const folders = entries.filter((entry) => entry.isFolder)
+  folderIds.push(...folders.map((folder) => folder.id))
   const nested = await Promise.all(
     folders.map(async (folder) =>
-      walk(reader, await reader.listChildren(folder.id), `${prefix}/${folder.name.normalize('NFC')}`),
+      walk(reader, await reader.listChildren(folder.id), `${prefix}/${folder.name.normalize('NFC')}`, folderIds),
     ),
   )
   return [...files, ...nested.flat()]
@@ -73,8 +80,13 @@ async function listScope(reader: VaultReader, rootId: string) {
   const root = await reader.listChildren(rootId)
   const adventuresDir = findFolder(root, ADVENTURES_DIR)
   const grimoireDir = findFolder(root, GRIMOIRE_DIR)
+  const folderIds = [rootId]
+  if (adventuresDir) folderIds.push(adventuresDir.id)
+  if (grimoireDir) folderIds.push(grimoireDir.id)
 
   const folders = adventuresDir ? (await reader.listChildren(adventuresDir.id)).filter((e) => e.isFolder) : []
+  // Every adventure folder: an `Aventure.md` added to another one changes the adventure chosen.
+  folderIds.push(...folders.map((folder) => folder.id))
   const listings = await Promise.all(folders.map((folder) => reader.listChildren(folder.id)))
   const { adventure, diagnostics } = chooseAdventure(
     folders.map((folder, index) => ({
@@ -85,11 +97,13 @@ async function listScope(reader: VaultReader, rootId: string) {
 
   const chosen = folders.findIndex((folder) => adventure !== null && sameName(folder.name, adventure))
   const [adventureFiles, grimoireFiles] = await Promise.all([
-    chosen >= 0 ? walk(reader, listings[chosen], `${ADVENTURES_DIR}/${folders[chosen].name.normalize('NFC')}`) : [],
-    grimoireDir ? reader.listChildren(grimoireDir.id).then((entries) => walk(reader, entries, GRIMOIRE_DIR)) : [],
+    chosen >= 0
+      ? walk(reader, listings[chosen], `${ADVENTURES_DIR}/${folders[chosen].name.normalize('NFC')}`, folderIds)
+      : [],
+    grimoireDir ? reader.listChildren(grimoireDir.id).then((entries) => walk(reader, entries, GRIMOIRE_DIR, folderIds)) : [],
   ])
   const files = [...adventureFiles, ...grimoireFiles].filter((file) => isInScope(file.path, adventure))
-  return { files, diagnostics }
+  return { files, diagnostics, folderIds }
 }
 
 /**
@@ -135,7 +149,7 @@ async function refresh(
 export async function syncVault({ reader, cache }: SyncDeps, rootId: string): Promise<SyncResult> {
   try {
     const limited = limitReader(reader, CONCURRENCY)
-    const { files, diagnostics } = await listScope(limited, rootId)
+    const { files, diagnostics, folderIds } = await listScope(limited, rootId)
 
     const rootChanged = (await cache.getRootId()) !== rootId
     const cached = new Map(rootChanged ? [] : (await cache.list()).map((file) => [file.id, file]))
@@ -154,6 +168,7 @@ export async function syncVault({ reader, cache }: SyncDeps, rootId: string): Pr
     for (const entry of writes) if (entry) await cache.put(entry)
     for (const id of gone) await cache.delete(id)
     await cache.setMeta(SYNC_DIAGNOSTICS_KEY, JSON.stringify(diagnostics))
+    await cache.setMeta(SCOPE_FOLDERS_KEY, JSON.stringify(folderIds))
 
     return { status: 'ok', read: changed.length, removed: gone.length, diagnostics }
   } catch (error) {

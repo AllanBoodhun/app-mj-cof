@@ -49,3 +49,31 @@ describe('SessionOutline: scene read, scene played, scenes done', () => {
     expect(html).not.toContain('✔')
   })
 })
+
+describe('SessionOutline: background refresh line (lot 10)', () => {
+  const withRefresh = (refreshedAt: Date | null, paused: boolean) =>
+    renderToStaticMarkup(
+      <SessionOutline
+        heading="Séance 06"
+        parts={parts}
+        onSelectScene={() => undefined}
+        refresh={{ refreshedAt, paused, onReconnect: () => undefined }}
+      />,
+    )
+  const text = (html: string) => html.replace(/<[^>]+>/g, '')
+
+  it('shows the time of the last refresh at the bottom of the outline, after the scenes', () => {
+    const html = withRefresh(new Date(2026, 11, 2, 21, 7), false)
+    expect(text(html)).toMatch(/Le mage dans sa grotteActualisé à 21:07$/)
+  })
+
+  it('shows the pause and the reconnect button once the token expired', () => {
+    const html = withRefresh(new Date(2026, 11, 2, 21, 7), true)
+    expect(text(html)).toMatch(/Actualisation en pauseSe reconnecter$/)
+    expect(text(html)).not.toContain('Actualisé à')
+  })
+
+  it('shows nothing before the first refresh', () => {
+    expect(text(withRefresh(null, false))).toMatch(/Le mage dans sa grotte$/)
+  })
+})
