@@ -26,3 +26,13 @@ export const LOADING = 'On feuillette le grimoire…'
 
 /** Failures after which only a new sign-in can help. */
 export const NEEDS_SIGN_IN: ReadonlySet<VaultErrorKind> = new Set(['auth-expired', 'forbidden'])
+
+/** Non-blocking offline signal (EXPERIENCE.md, State Patterns: Hors ligne). */
+export const OFFLINE = 'Hors ligne : tu lis la version du grimoire gardée sur cet appareil.'
+export const OFFLINE_EMPTY = 'Hors ligne, et rien n’est encore gardé sur cet appareil : reconnecte-toi au réseau pour ouvrir ton vault.'
+export const CACHED_NEEDS_SIGN_IN = 'Tu lis la version gardée sur cet appareil. Connecte-toi pour l’actualiser depuis Drive.'
+/** Added after a read error when the cached version stays on screen. */
+export const CACHE_KEPT = 'En attendant, tu lis la version gardée sur cet appareil.'
+export const REFRESHING = 'On feuillette le grimoire pour voir ce qui a changé…'
+/** Heading of the list of vault diagnostics (files kept from an older version, several adventures…). */
+export const DIAGNOSTICS = 'Points à vérifier dans le vault :'

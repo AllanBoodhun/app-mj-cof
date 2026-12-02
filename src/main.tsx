@@ -1,18 +1,26 @@
 // Composition root: the only place where adapters are wired (AD-1).
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { registerSW } from 'virtual:pwa-register'
 import { createLocalStorageState } from './adapters/browser-storage/localStorageState'
 import { createDriveVaultReader } from './adapters/drive/driveVaultReader'
 import { createGoogleAuth } from './adapters/google-auth/googleAuth'
+import { createIndexedDbFileCache } from './adapters/indexeddb/indexedDbFileCache'
 import { createTracer } from './app/tracer'
 import { TracerPage } from './ui/pages/TracerPage'
 import './ui/styles/global.scss'
+
+// AD-8: the application shell is cached by a service worker so that it starts offline.
+// No reload when a new version is waiting: it applies at the next natural reload.
+registerSW({ immediate: true, onNeedRefresh: () => undefined })
 
 const auth = createGoogleAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '')
 const tracer = createTracer({
   auth,
   vault: createDriveVaultReader(auth),
+  cache: createIndexedDbFileCache(),
   state: createLocalStorageState(),
+  isOnline: () => navigator.onLine,
 })
 
 createRoot(document.getElementById('root')!).render(

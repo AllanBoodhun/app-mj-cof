@@ -1,93 +1,106 @@
-import { useState } from 'react'
-import type { PreparationState, SignInResult, Tracer } from '../../../app/tracer'
-import { Button } from '../../atoms/Button'
+import type { Tracer } from '../../../app/tracer'
 import { Message } from '../../atoms/Message'
 import { FolderForm } from '../../molecules/FolderForm'
+import { StatusNotice } from '../../molecules/StatusNotice'
 import { Outline } from '../../organisms/Outline'
 import { SignInPanel } from '../../organisms/SignInPanel'
 import { SingleColumn } from '../../templates/SingleColumn'
-import { LOADING, NEEDS_SIGN_IN, NO_PREPARATION, READ_ERRORS, SIGN_IN_ERRORS } from './messages'
-import styles from './TracerPage.module.scss'
-
-type SignInError = Extract<SignInResult, { status: 'error' }>
+import {
+  CACHE_KEPT,
+  CACHED_NEEDS_SIGN_IN,
+  DIAGNOSTICS,
+  LOADING,
+  NEEDS_SIGN_IN,
+  NO_PREPARATION,
+  OFFLINE,
+  OFFLINE_EMPTY,
+  READ_ERRORS,
+  REFRESHING,
+  SIGN_IN_ERRORS,
+} from './messages'
+import { useVault } from './useVault'
 
 export interface TracerPageProps {
   tracer: Tracer
 }
 
-/** First-slice screen: sign in, paste the vault folder, see the latest preparation's outline. */
+const TITLE = 'Journal de quête'
+
+/** Reading screen of the first slices: the cached session first, then a refresh from Drive. */
 export function TracerPage({ tracer }: TracerPageProps) {
-  const [signedIn, setSignedIn] = useState(tracer.isSignedIn())
-  const [signingIn, setSigningIn] = useState(false)
-  const [signInError, setSignInError] = useState<SignInError | null>(null)
-  const [folder, setFolder] = useState(tracer.savedRootFolder)
-  const [loading, setLoading] = useState(false)
-  const [result, setResult] = useState<PreparationState | null>(null)
+  const vault = useVault(tracer)
+  const { snapshot, signedIn, signingIn, signInError, syncError } = vault
 
-  const open = async (ref: string) => {
-    setLoading(true)
-    setResult(await tracer.openLatestPreparation(ref))
-    setLoading(false)
-  }
-
-  const signIn = async () => {
-    setSigningIn(true)
-    const outcome = await tracer.signIn()
-    setSigningIn(false)
-    if (outcome.status === 'error') {
-      setSignInError(outcome)
-      setSignedIn(false)
-      return
-    }
-    setSignInError(null)
-    setSignedIn(true)
-    if (folder.trim()) await open(folder)
-  }
-
-  if (!signedIn) {
+  if (!snapshot) {
     return (
-      <SingleColumn title="Journal de quête">
-        <SignInPanel
-          onSignIn={signIn}
-          busy={signingIn}
-          label={signInError ? 'Se reconnecter' : undefined}
-        >
-          {signInError && (
-            <Message tone="warning" detail={signInError.detail}>
-              {SIGN_IN_ERRORS[signInError.kind]}
-            </Message>
-          )}
+      <SingleColumn title={TITLE}>
+        <Message>{LOADING}</Message>
+      </SingleColumn>
+    )
+  }
+
+  const signInLabel = signInError || syncError ? 'Se reconnecter' : undefined
+  const signInNotice = signInError && (
+    <Message tone="warning" detail={signInError.detail}>
+      {SIGN_IN_ERRORS[signInError.kind]}
+    </Message>
+  )
+
+  // Nothing on this device yet: signing in comes first, as in the first slice.
+  if (!snapshot.cached && !signedIn) {
+    return (
+      <SingleColumn title={TITLE}>
+        {!vault.online && <StatusNotice>{OFFLINE_EMPTY}</StatusNotice>}
+        <SignInPanel onSignIn={vault.signIn} busy={signingIn} label={signInLabel}>
+          {signInNotice}
         </SignInPanel>
       </SingleColumn>
     )
   }
 
+  const reconnect = { label: 'Se reconnecter', onClick: vault.signIn, disabled: signingIn }
+  const retry = { label: 'Réessayer', onClick: vault.sync, disabled: vault.syncing }
+  const kept = snapshot.preparation ? ` ${CACHE_KEPT}` : ''
+
   return (
-    <SingleColumn title="Journal de quête">
-      <FolderForm value={folder} onChange={setFolder} onSubmit={() => open(folder)} busy={loading} />
-      {loading && <Message>{LOADING}</Message>}
-      {!loading && result?.status === 'none' && <Message>{NO_PREPARATION}</Message>}
-      {!loading && result?.status === 'error' && (
-        <div className={styles.error}>
-          <Message tone="warning" detail={result.detail}>
-            {READ_ERRORS[result.kind]}
-          </Message>
-          {NEEDS_SIGN_IN.has(result.kind) && (
-            <div>
-              <Button variant="secondary" onClick={signIn} disabled={signingIn}>
-                Se reconnecter
-              </Button>
-            </div>
-          )}
-        </div>
+    <SingleColumn title={TITLE}>
+      {!vault.online ? (
+        <StatusNotice>{snapshot.cached ? OFFLINE : OFFLINE_EMPTY}</StatusNotice>
+      ) : syncError ? (
+        <StatusNotice
+          tone="warning"
+          detail={syncError.detail}
+          action={NEEDS_SIGN_IN.has(syncError.kind) ? reconnect : retry}
+        >
+          {READ_ERRORS[syncError.kind] + kept}
+        </StatusNotice>
+      ) : (
+        !signedIn && (
+          <StatusNotice
+            action={{ label: signingIn ? 'Connexion…' : 'Se connecter pour actualiser', onClick: vault.signIn, disabled: signingIn }}
+          >
+            {CACHED_NEEDS_SIGN_IN}
+          </StatusNotice>
+        )
       )}
-      {!loading && result?.status === 'ok' && (
+      {signInNotice}
+      {signedIn && (
+        <FolderForm value={vault.folder} onChange={vault.setFolder} onSubmit={vault.sync} busy={vault.syncing} />
+      )}
+      {vault.syncing && <Message>{snapshot.cached ? REFRESHING : LOADING}</Message>}
+      {snapshot.preparation && (
         <Outline
-          heading={sessionHeading(result.preparation.sessionNumber, result.preparation.sessionTitle)}
-          meta={`${result.preparation.adventure} · Préparation.md`}
-          outline={result.preparation.outline}
+          heading={sessionHeading(snapshot.preparation.sessionNumber, snapshot.preparation.sessionTitle)}
+          meta={`${snapshot.preparation.adventure} · Préparation.md`}
+          outline={snapshot.preparation.outline}
         />
       )}
+      {snapshot.diagnostics.length > 0 && (
+        <StatusNotice items={snapshot.diagnostics.map((d) => (d.path ? `${d.path} : ${d.message}` : d.message))}>
+          {DIAGNOSTICS}
+        </StatusNotice>
+      )}
+      {!snapshot.preparation && !vault.syncing && (snapshot.cached || vault.synced) && <Message>{NO_PREPARATION}</Message>}
     </SingleColumn>
   )
 }

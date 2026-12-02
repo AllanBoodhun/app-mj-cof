@@ -1,24 +1,99 @@
-import { isVaultError, type AuthSession, type LocalState, type VaultErrorKind, type VaultReader } from '../ports'
 import { parseFolderRef } from '../domain/folderRef'
-import { openLatestPreparation, type PreparationState } from './openLatestPreparation'
+import type { Outline } from '../domain/preparation'
+import { buildVaultModel, latestPreparedSession, type VaultDiagnostic } from '../domain/vault'
+import { isVaultError, type AuthSession, type FileCache, type LocalState, type VaultErrorKind, type VaultReader } from '../ports'
+import { SYNC_DIAGNOSTICS_KEY, syncVault } from './syncVault'
 
-export type { OpenedPreparation, PreparationState } from './openLatestPreparation'
 export type { VaultErrorKind } from '../ports'
+export type { VaultDiagnostic } from '../domain/vault'
 
 export type SignInResult = { status: 'ok' } | { status: 'error'; kind: VaultErrorKind; detail?: string }
+
+export interface OpenedPreparation {
+  adventure: string
+  sessionNumber: number
+  sessionTitle: string
+  /** Name of the session folder, e.g. `02 - Le pont`. */
+  sessionFolder: string
+  outline: Outline
+}
+
+/** What the device knows of the vault, built from the cache alone. */
+export interface VaultSnapshot {
+  /** False when nothing has been cached yet on this device. */
+  cached: boolean
+  /** Session to show, or null when the vault has no preparation. */
+  preparation: OpenedPreparation | null
+  diagnostics: VaultDiagnostic[]
+}
+
+/** Result of a sync: the snapshot is always there, rebuilt from the cache even after a failure. */
+export type SyncState =
+  | { status: 'ok'; snapshot: VaultSnapshot }
+  | { status: 'error'; kind: VaultErrorKind; detail?: string; snapshot: VaultSnapshot }
 
 export interface TracerDeps {
   auth: AuthSession
   vault: VaultReader
+  cache: FileCache
   state: LocalState
+  /** Network status as the browser sees it; assumed online when absent. */
+  isOnline?: () => boolean
 }
 
 const ROOT_FOLDER_KEY = 'vault-root'
+const EMPTY: VaultSnapshot = { cached: false, preparation: null, diagnostics: [] }
 
-/** Use cases of the first slice: sign in, remember the root folder, open the latest preparation. */
-export function createTracer({ auth, vault, state }: TracerDeps) {
+/** Diagnostics of the last successful sync, kept in the cache (empty when absent or unreadable). */
+async function storedDiagnostics(cache: FileCache): Promise<VaultDiagnostic[]> {
+  try {
+    const parsed: unknown = JSON.parse((await cache.getMeta(SYNC_DIAGNOSTICS_KEY)) ?? '[]')
+    return Array.isArray(parsed) ? (parsed as VaultDiagnostic[]) : []
+  } catch {
+    return []
+  }
+}
+
+/** Each diagnostic once: the sync and the model both report the adventure choice. */
+function unique(diagnostics: VaultDiagnostic[]): VaultDiagnostic[] {
+  const seen = new Set<string>()
+  return diagnostics.filter(({ message, path }) => {
+    const key = `${path ?? ''}\u0000${message}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/** Use cases of the reading slice: sign in, show the cached vault, then sync it with Drive (AD-8). */
+export function createTracer({ auth, vault, cache, state, isOnline = () => true }: TracerDeps) {
+  async function loadFromCache(): Promise<VaultSnapshot> {
+    try {
+      const files = await cache.list()
+      const extra = await storedDiagnostics(cache)
+      if (files.length === 0) return { ...EMPTY, diagnostics: extra }
+      const model = buildVaultModel(files)
+      const session = latestPreparedSession(model)
+      const preparation =
+        model.adventure && session?.outline
+          ? {
+              adventure: model.adventure,
+              sessionNumber: session.number,
+              sessionTitle: session.title,
+              sessionFolder: session.folder,
+              outline: session.outline,
+            }
+          : null
+      return { cached: true, preparation, diagnostics: unique([...extra, ...model.diagnostics]) }
+    } catch {
+      // No usable IndexedDB (private browsing, blocked storage): behave as an empty cache.
+      return EMPTY
+    }
+  }
+
   return {
     isSignedIn: () => auth.isSignedIn(),
+    isOnline,
 
     async signIn(): Promise<SignInResult> {
       try {
@@ -32,12 +107,18 @@ export function createTracer({ auth, vault, state }: TracerDeps) {
 
     savedRootFolder: (): string => state.get(ROOT_FOLDER_KEY) ?? '',
 
-    async openLatestPreparation(rootRef: string): Promise<PreparationState> {
+    /** Shows what the device already has, without waiting for Drive or Google. */
+    loadFromCache,
+
+    /** Lists the scope in Drive, reads what changed, then rebuilds the model from the cache. */
+    async sync(rootRef: string): Promise<SyncState> {
       const rootId = parseFolderRef(rootRef)
-      if (rootId) state.set(ROOT_FOLDER_KEY, rootId)
-      const result = await openLatestPreparation(vault, rootRef)
-      if (result.status === 'error' && result.kind === 'auth-expired') auth.invalidate()
-      return result
+      if (!rootId) return { status: 'error', kind: 'not-found', snapshot: await loadFromCache() }
+      state.set(ROOT_FOLDER_KEY, rootId)
+      const result = await syncVault({ reader: vault, cache }, rootId)
+      if (result.status === 'ok') return { status: 'ok', snapshot: await loadFromCache() }
+      if (result.kind === 'auth-expired') auth.invalidate()
+      return { ...result, snapshot: await loadFromCache() }
     },
   }
 }

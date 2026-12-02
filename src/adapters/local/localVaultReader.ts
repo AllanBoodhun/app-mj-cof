@@ -1,12 +1,13 @@
 // Test-only adapter (AD-12, conventions: Tests). It uses `node:fs` and must
 // never be imported by code shipped to the browser.
+import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { isAbsolute, join, normalize, sep } from 'node:path'
 import { VaultError, type VaultEntry, type VaultReader } from '../../ports'
 
 /**
  * ID of the vault root. It has the shape of a Drive folder ID so that
- * `openLatestPreparation` accepts it; every other ID is a path relative to the root.
+ * `tracer.sync` accepts it; every other ID is a path relative to the root.
  */
 export const LOCAL_ROOT_ID = 'local-vault-root'
 
@@ -30,13 +31,16 @@ export function localVaultReader(rootDir: string): VaultReader {
       try {
         const dirents = await readdir(resolve(folderId), { withFileTypes: true })
         const base = folderId === LOCAL_ROOT_ID ? '' : folderId
-        return dirents
-          .map((d): VaultEntry => ({
-            id: base ? `${base}/${d.name}` : d.name,
-            name: d.name.normalize('NFC'),
-            isFolder: d.isDirectory(),
-          }))
-          .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+        const entries = await Promise.all(
+          dirents.map(async (d): Promise<VaultEntry> => {
+            const id = base ? `${base}/${d.name}` : d.name
+            const entry: VaultEntry = { id, name: d.name.normalize('NFC'), isFolder: d.isDirectory() }
+            // Like Drive's md5Checksum: lets tests check that only changed files are read again.
+            if (!entry.isFolder) entry.checksum = createHash('md5').update(await readFile(resolve(id))).digest('hex')
+            return entry
+          }),
+        )
+        return entries.sort((a, b) => a.name.localeCompare(b.name, 'fr'))
       } catch (error) {
         throw toVaultError(error, folderId)
       }

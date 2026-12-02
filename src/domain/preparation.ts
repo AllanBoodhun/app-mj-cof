@@ -135,12 +135,7 @@ export function analyzePreparation(markdown: string): PreparationAnalysis {
   return { preparation, diagnostics }
 }
 
-/**
- * Outline of a preparation (AD-4): `#` = part, `##` = scene, with the
- * diagnostics about that structure only. A projection of `analyzePreparation`.
- */
-export function extractOutline(markdown: string): Outline {
-  const { preparation, outlineDiagnostics } = safeAnalyze(markdown)
+function toOutline({ preparation, outlineDiagnostics }: Analysis): Outline {
   return {
     parts: preparation.parts.map((part) => ({
       title: part.title,
@@ -149,4 +144,18 @@ export function extractOutline(markdown: string): Outline {
     })),
     diagnostics: outlineDiagnostics,
   }
+}
+
+/**
+ * Outline of a preparation (AD-4): `#` = part, `##` = scene, with the
+ * diagnostics about that structure only. A projection of `analyzePreparation`.
+ */
+export function extractOutline(markdown: string): Outline {
+  return toOutline(safeAnalyze(markdown))
+}
+
+/** `analyzePreparation` and `extractOutline` from a single parse. */
+export function analyzePreparationWithOutline(markdown: string): { analysis: PreparationAnalysis; outline: Outline } {
+  const result = safeAnalyze(markdown)
+  return { analysis: { preparation: result.preparation, diagnostics: result.diagnostics }, outline: toOutline(result) }
 }

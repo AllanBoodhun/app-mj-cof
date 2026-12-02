@@ -1,6 +1,12 @@
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
-import { VaultError, type AuthSession, type LocalState, type VaultReader } from '../ports'
+import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
+import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
+import { VaultError, type AuthSession, type FileCache, type LocalState, type VaultReader } from '../ports'
 import { createTracer } from './tracer'
+
+const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
+const FOLDER_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz012345'
 
 function fakeAuth(signIn: () => Promise<void>) {
   const auth = { getToken: async () => 'token', signIn, isSignedIn: () => false, invalidate: vi.fn<() => void>() }
@@ -21,54 +27,119 @@ const failingVault = (error: VaultError): VaultReader => ({
   },
 })
 
-describe('createTracer', () => {
+const tracerWith = (vault: VaultReader, cache: FileCache = createMemoryFileCache(), auth = fakeAuth(async () => {})) =>
+  createTracer({ auth, vault, cache, state: memoryState() })
+
+const EXPECTED_SESSION = {
+  adventure: "La Crypte d'Essai",
+  sessionNumber: 2,
+  sessionTitle: 'La crypte',
+  sessionFolder: '02 - La crypte',
+  outline: {
+    parts: [
+      { title: "L'approche", implicit: false, scenes: ['Le cimetière sous la lune', 'La porte scellée'] },
+      { title: 'La crypte', implicit: false, scenes: ['La salle du gardien'] },
+    ],
+    diagnostics: [],
+  },
+}
+
+describe('createTracer: sign-in', () => {
   it('reports a refused or blocked Google sign-in as a typed error with its detail', async () => {
     const auth = fakeAuth(async () => {
       throw new VaultError('forbidden', 'access_denied')
     })
-    const tracer = createTracer({ auth, vault: failingVault(new VaultError('not-found')), state: memoryState() })
-
+    const tracer = tracerWith(failingVault(new VaultError('not-found')), undefined, auth)
     expect(await tracer.signIn()).toEqual({ status: 'error', kind: 'forbidden', detail: 'access_denied' })
   })
 
   it('treats an unexpected sign-in failure as forbidden', async () => {
-    const tracer = createTracer({
-      auth: fakeAuth(async () => {
-        throw new Error('popup_closed')
-      }),
-      vault: failingVault(new VaultError('not-found')),
-      state: memoryState(),
+    const auth = fakeAuth(async () => {
+      throw new Error('popup_closed')
     })
+    expect(await tracerWith(failingVault(new VaultError('not-found')), undefined, auth).signIn()).toMatchObject({
+      status: 'error',
+      kind: 'forbidden',
+    })
+  })
+})
 
-    expect(await tracer.signIn()).toMatchObject({ status: 'error', kind: 'forbidden' })
+describe('createTracer: cache first, then sync', () => {
+  it('first load: syncs the example vault and shows session 02 (highest NN with a preparation)', async () => {
+    const tracer = tracerWith(localVaultReader(FIXTURE))
+    expect(await tracer.loadFromCache()).toEqual({ cached: false, preparation: null, diagnostics: [] })
+
+    const result = await tracer.sync(LOCAL_ROOT_ID)
+
+    expect(result).toEqual({ status: 'ok', snapshot: { cached: true, preparation: EXPECTED_SESSION, diagnostics: [] } })
   })
 
-  it('forgets the token and reports auth-expired when the token expired', async () => {
+  it('offline reload: shows the same session from the cache alone, without Drive or Google', async () => {
+    const cache = createMemoryFileCache()
+    await tracerWith(localVaultReader(FIXTURE), cache).sync(LOCAL_ROOT_ID)
+
+    const offline = failingVault(new VaultError('offline', 'Failed to fetch'))
+    const auth = fakeAuth(async () => {
+      throw new VaultError('offline')
+    })
+    const tracer = tracerWith(offline, cache, auth)
+
+    expect((await tracer.loadFromCache()).preparation).toEqual(EXPECTED_SESSION)
+    const failed = await tracer.sync(LOCAL_ROOT_ID)
+    expect(failed).toMatchObject({ status: 'error', kind: 'offline', snapshot: { preparation: EXPECTED_SESSION } })
+  })
+
+  it('keeps showing the cache and forgets the token when the token expired during the sync', async () => {
+    const cache = createMemoryFileCache()
+    await tracerWith(localVaultReader(FIXTURE), cache).sync(LOCAL_ROOT_ID)
     const auth = fakeAuth(async () => {})
-    const tracer = createTracer({ auth, vault: failingVault(new VaultError('auth-expired')), state: memoryState() })
+    const tracer = tracerWith(failingVault(new VaultError('auth-expired')), cache, auth)
 
-    const result = await tracer.openLatestPreparation('1AbCdEfGhIjKlMnOpQrStUvWxYz012345')
+    const result = await tracer.sync(LOCAL_ROOT_ID)
 
-    expect(result).toMatchObject({ status: 'error', kind: 'auth-expired' })
+    expect(result).toMatchObject({ status: 'error', kind: 'auth-expired', snapshot: { preparation: EXPECTED_SESSION } })
     expect(auth.invalidate).toHaveBeenCalledOnce()
   })
 
-  it('remembers the root folder it opened', async () => {
-    const state = memoryState()
-    const tracer = createTracer({ auth: fakeAuth(async () => {}), vault: failingVault(new VaultError('not-found')), state })
+  it('shows the last sync diagnostics after a reload, each once', async () => {
+    const cache = createMemoryFileCache()
+    const tree = (adventureFile: boolean): VaultReader => ({
+      listChildren: async (id) =>
+        ({
+          [LOCAL_ROOT_ID]: [{ id: 'adv', name: 'Aventures', isFolder: true }],
+          adv: [{ id: 'a', name: 'A', isFolder: true }],
+          a: adventureFile ? [{ id: 'f', name: 'Aventure.md', isFolder: false, checksum: '1' }] : [{ id: 's', name: 'Séances', isFolder: true }],
+          s: [{ id: 'one', name: '01 - Un', isFolder: true }],
+          one: [{ id: 'p', name: 'Préparation.md', isFolder: false, checksum: '1' }],
+        })[id] ?? [],
+      readText: async () => '',
+    })
+    const synced = await tracerWith(tree(false), cache).sync(LOCAL_ROOT_ID)
+    expect(synced.snapshot.diagnostics).toEqual([
+      { message: 'Aventure.md manquant', path: 'Aventures/A' },
+      { message: 'Fichier vide dans Drive', path: 'Aventures/A/Séances/01 - Un/Préparation.md' },
+    ])
+    const reloaded = await tracerWith(failingVault(new VaultError('offline')), cache).loadFromCache()
+    expect(reloaded.diagnostics).toEqual(synced.snapshot.diagnostics)
+  })
 
-    await tracer.openLatestPreparation('  1AbCdEfGhIjKlMnOpQrStUvWxYz012345  ')
+  it('behaves as an empty cache when the storage cannot be read', async () => {
+    const broken = { ...createMemoryFileCache(), list: async () => Promise.reject(new Error('blocked')) }
+    expect(await tracerWith(localVaultReader(FIXTURE), broken).loadFromCache()).toMatchObject({ cached: false })
+  })
+})
 
-    expect(tracer.savedRootFolder()).toBe('1AbCdEfGhIjKlMnOpQrStUvWxYz012345')
+describe('createTracer: root folder', () => {
+  it('remembers the root folder it synced', async () => {
+    const tracer = tracerWith(failingVault(new VaultError('not-found')))
+    await tracer.sync(`  ${FOLDER_ID}  `)
+    expect(tracer.savedRootFolder()).toBe(FOLDER_ID)
   })
 
   it('saves only the parsed folder ID, and never invalid text', async () => {
-    const state = memoryState()
-    const tracer = createTracer({ auth: fakeAuth(async () => {}), vault: failingVault(new VaultError('not-found')), state })
-
-    await tracer.openLatestPreparation('https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345?usp=sharing')
-    await tracer.openLatestPreparation('mon dossier')
-
-    expect(tracer.savedRootFolder()).toBe('1AbCdEfGhIjKlMnOpQrStUvWxYz012345')
+    const tracer = tracerWith(failingVault(new VaultError('not-found')))
+    await tracer.sync(`https://drive.google.com/drive/folders/${FOLDER_ID}?usp=sharing`)
+    expect(await tracer.sync('mon dossier')).toMatchObject({ status: 'error', kind: 'not-found' })
+    expect(tracer.savedRootFolder()).toBe(FOLDER_ID)
   })
 })

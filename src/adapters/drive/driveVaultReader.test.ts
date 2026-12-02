@@ -52,7 +52,7 @@ describe('driveVaultReader', () => {
     const urls: string[] = []
     const pages = [
       { nextPageToken: 'p2', files: [{ id: 'a', name: 'Aventures', mimeType: 'application/vnd.google-apps.folder' }] },
-      { files: [{ id: 'b', name: 'CLAUDE.md', mimeType: 'text/markdown' }] },
+      { files: [{ id: 'b', name: 'CLAUDE.md', mimeType: 'text/markdown', md5Checksum: 'd41d8c' }] },
     ]
     const fetchFn = (async (url: string) => {
       urls.push(url)
@@ -61,9 +61,22 @@ describe('driveVaultReader', () => {
     const entries = await createDriveVaultReader(auth(), fetchFn).listChildren('root')
     expect(entries).toEqual([
       { id: 'a', name: 'Aventures', isFolder: true },
-      { id: 'b', name: 'CLAUDE.md', isFolder: false },
+      { id: 'b', name: 'CLAUDE.md', isFolder: false, checksum: 'd41d8c' },
     ])
     expect(urls[1]).toContain('pageToken=p2')
+    expect(new URL(urls[0]).searchParams.get('fields')).toContain('md5Checksum')
+  })
+
+  it('only sends GET requests', async () => {
+    const methods: string[] = []
+    const fetchFn = (async (_url: string, init?: RequestInit) => {
+      methods.push(init?.method ?? 'GET')
+      return new Response(JSON.stringify({ files: [] }))
+    }) as typeof fetch
+    const reader = createDriveVaultReader(auth(), fetchFn)
+    await reader.listChildren('root')
+    await reader.readText('file')
+    expect(methods).toEqual(['GET', 'GET'])
   })
 
   it('forgets the token after a 401', async () => {

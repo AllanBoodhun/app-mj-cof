@@ -58,7 +58,7 @@ export function createDriveVaultReader(auth: AuthSession, fetchFn: typeof fetch 
       do {
         const params = new URLSearchParams({
           q: `'${folderId.replace(/[\\']/g, '\\$&')}' in parents and trashed=false`,
-          fields: 'nextPageToken,files(id,name,mimeType)',
+          fields: 'nextPageToken,files(id,name,mimeType,md5Checksum)',
           pageSize: '1000',
           supportsAllDrives: 'true',
           includeItemsFromAllDrives: 'true',
@@ -66,10 +66,12 @@ export function createDriveVaultReader(auth: AuthSession, fetchFn: typeof fetch 
         if (pageToken) params.set('pageToken', pageToken)
         const data = (await (await get(`${API}?${params}`)).json()) as {
           nextPageToken?: string
-          files?: Array<{ id: string; name: string; mimeType: string }>
+          files?: Array<{ id: string; name: string; mimeType: string; md5Checksum?: string }>
         }
         for (const file of data.files ?? []) {
-          entries.push({ id: file.id, name: file.name, isFolder: file.mimeType === FOLDER_MIME })
+          const entry: VaultEntry = { id: file.id, name: file.name, isFolder: file.mimeType === FOLDER_MIME }
+          if (file.md5Checksum) entry.checksum = file.md5Checksum
+          entries.push(entry)
         }
         pageToken = data.nextPageToken
       } while (pageToken)

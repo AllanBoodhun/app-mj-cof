@@ -15,3 +15,10 @@ export type CalloutKind = (typeof CALLOUT_KINDS)[number]
 
 /** Kind given to a callout whose type is not in `CALLOUT_KINDS`; its original type stays visible. */
 export const GENERIC_CALLOUT_KIND = 'generique'
+
+export const ADVENTURE_FILE = 'Aventure.md'
+export const REPORT_FILE = 'Compte-rendu.md'
+/** Rules shared by every adventure (AD-2). */
+export const GRIMOIRE_DIR = 'Grimoire'
+/** Only Markdown files of the scope are ever read (AD-2: `Sources/` and PDF never). */
+export const MARKDOWN_EXTENSION = '.md'
