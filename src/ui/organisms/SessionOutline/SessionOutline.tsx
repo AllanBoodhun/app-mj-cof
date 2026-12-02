@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Part } from '../../../domain/preparation'
 import { Button } from '../../atoms/Button'
 import { ProgressBar } from '../../atoms/ProgressBar'
@@ -29,8 +30,12 @@ export interface OutlineRefreshStatus {
 }
 
 export interface SessionOutlineProps {
-  /** Session heading, e.g. `Séance 02 · La crypte`. */
+  /** Session heading, e.g. `Séance 02 · La crypte`: the title of the outline, or its accessible name with a picker. */
   heading: string
+  /** Shown in place of the heading title, e.g. the session picker (lot 6); kept out of any `h2`. */
+  picker?: ReactNode
+  /** Notice under the heading, e.g. a kept session that left the vault (AD-10). */
+  notice?: string
   /** Secondary line, e.g. the adventure name. */
   meta?: string
   parts: readonly Part[]
@@ -46,6 +51,8 @@ export interface SessionOutlineProps {
 /** Outline of the session: parts as labels, scenes as buttons that scroll the reading column. */
 export function SessionOutline({
   heading,
+  picker,
+  notice,
   meta,
   parts,
   onSelectScene,
@@ -55,11 +62,22 @@ export function SessionOutline({
 }: SessionOutlineProps) {
   const total = parts.reduce((count, part) => count + part.scenes.length, 0)
   return (
-    <nav className={styles.outline} aria-labelledby="session-outline-title">
+    <nav
+      className={styles.outline}
+      aria-labelledby={picker ? undefined : 'session-outline-title'}
+      aria-label={picker ? heading : undefined}
+    >
       <header className={styles.header}>
-        <h2 id="session-outline-title" className={styles.heading}>
-          {heading}
-        </h2>
+        {picker ?? (
+          <h2 id="session-outline-title" className={styles.heading}>
+            {heading}
+          </h2>
+        )}
+        {notice && (
+          <p role="status" className={styles.notice}>
+            {notice}
+          </p>
+        )}
         {meta && <p className={styles.meta}>{meta}</p>}
         {total > 0 && <ProgressBar value={playingRank} max={total} label={SCENE_PROGRESS_LABEL} />}
       </header>

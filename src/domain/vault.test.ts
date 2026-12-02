@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildVaultModel, chooseAdventure, defaultSession, isInScope, latestPreparedSession } from './vault'
+import { buildVaultModel, chooseAdventure, isInScope, proposedSession } from './vault'
 import { inlineText } from './preparation'
 
 const A = 'Aventures/La Crypte'
@@ -51,31 +51,38 @@ describe('buildVaultModel', () => {
   })
 })
 
-describe('session choice (sessions 04 and 05, 05 with a report)', () => {
-  const model = buildVaultModel([
-    file(`${A}/Aventure.md`),
-    file(`${A}/Séances/04 - Quatre/Préparation.md`, '# 4'),
-    file(`${A}/Séances/05 - Cinq/Préparation.md`, '# 5'),
-    file(`${A}/Séances/05 - Cinq/Compte-rendu.md`, 'fini'),
-  ])
+describe('proposedSession (AD-10)', () => {
+  /** A vault whose sessions have a preparation (P) and/or a report (R), e.g. `[1, 'PR']`. */
+  const vaultOf = (...sessions: [number, string][]) =>
+    buildVaultModel([
+      file(`${A}/Aventure.md`),
+      ...sessions.flatMap(([n, files]) => [
+        ...(files.includes('P') ? [file(`${A}/Séances/${String(n).padStart(2, '0')} - S${n}/Préparation.md`, `# ${n}`)] : []),
+        ...(files.includes('R') ? [file(`${A}/Séances/${String(n).padStart(2, '0')} - S${n}/Compte-rendu.md`, 'fini')] : []),
+        ...(files === '' ? [file(`${A}/Séances/${String(n).padStart(2, '0')} - S${n}/Journal.md`)] : []),
+      ]),
+    ])
+  const proposed = (...sessions: [number, string][]) => proposedSession(vaultOf(...sessions))?.number
 
-  it('shows 05 on screen: the highest NN with a preparation', () => {
-    expect(latestPreparedSession(model)?.number).toBe(5)
+  it('ticket: 05 with a report, 06 without: proposes 06', () => {
+    expect(proposed([5, 'PR'], [6, 'P'])).toBe(6)
   })
 
-  it('proposes 04 as default session (AD-10): the highest NN without a report', () => {
-    expect(defaultSession(model)?.number).toBe(4)
+  it("Allan's vault: 01 to 05 prepared, only 05 with a report: proposes 05, the last prepared", () => {
+    expect(proposed([1, 'P'], [2, 'P'], [3, 'P'], [4, 'P'], [5, 'PR'])).toBe(5)
   })
 
-  it('finds nothing in an empty model', () => {
-    const empty = buildVaultModel([])
-    expect(defaultSession(empty)).toBeUndefined()
-    expect(latestPreparedSession(empty)).toBeUndefined()
+  it('no report: proposes the last prepared session', () => {
+    expect(proposed([1, 'P'], [2, 'P'], [3, 'P'])).toBe(3)
   })
 
-  it('skips a newer session folder that has no preparation yet', () => {
-    const withDraft = buildVaultModel([file(`${A}/Aventure.md`), file(`${A}/Séances/01 - a/Préparation.md`, '#'), file(`${A}/Séances/02 - b/Journal.md`)])
-    expect(latestPreparedSession(withDraft)?.number).toBe(1)
+  it('never proposes a session without a preparation', () => {
+    expect(proposed([1, 'PR'], [2, 'P'], [3, 'R'], [4, ''])).toBe(2)
+    expect(proposed([1, 'R'], [2, ''])).toBeUndefined()
+  })
+
+  it('no preparation: proposes nothing', () => {
+    expect(proposedSession(buildVaultModel([]))).toBeUndefined()
   })
 })
 

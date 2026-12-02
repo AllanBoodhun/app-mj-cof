@@ -1,0 +1,67 @@
+@use '../../styles/mixins' as *;
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+// DESIGN.md: button-secondary, the heading text kept at the size of a section title.
+.button {
+  @include text-section-title;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: left;
+}
+
+.label {
+  min-width: 0;
+}
+
+// In the flow of the outline, flat (DESIGN.md: only the Ctrl+K search bar has a shadow).
+.list {
+  @include focus-ring;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.option {
+  @include text-body;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+// The same light highlight as the scene read in the outline.
+.active {
+  background: var(--color-reading-highlight);
+}
+
+.current .optionLabel {
+  font-weight: var(--font-weight-bold);
+}
+
+.tag {
+  @include text-kind-badge;
+  padding: 0 var(--space-2);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-full);
+  color: var(--color-ink-muted);
+  text-transform: none;
+}

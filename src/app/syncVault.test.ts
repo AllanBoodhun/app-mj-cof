@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
-import { buildVaultModel, latestPreparedSession } from '../domain/vault'
+import { buildVaultModel, proposedSession } from '../domain/vault'
 import { VaultError, type FileCache, type VaultEntry, type VaultReader } from '../ports'
 import { SCOPE_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, syncVault } from './syncVault'
 
@@ -105,7 +105,7 @@ describe('syncVault on the example vault', () => {
     const files = await cache.list()
     expect(files.every((file) => file.checksum && file.text && file.path === file.id)).toBe(true)
     expect(await cache.getRootId()).toBe(LOCAL_ROOT_ID)
-    const session = latestPreparedSession(await modelOf(cache))
+    const session = proposedSession(await modelOf(cache))
     expect(session).toMatchObject({ number: 2, title: 'La crypte', hasReport: true })
   })
 
@@ -124,7 +124,7 @@ describe('syncVault on the example vault', () => {
     const changed = spy(localVaultReader(dir))
     expect(await syncVault({ reader: changed.reader, cache }, LOCAL_ROOT_ID)).toMatchObject({ read: 1 })
     expect(changed.reads).toEqual([prep])
-    expect(latestPreparedSession(await modelOf(cache))?.outline?.parts[0].scenes).toEqual(['Nouvelle scène'])
+    expect(proposedSession(await modelOf(cache))?.outline?.parts[0].scenes).toEqual(['Nouvelle scène'])
   })
 })
 
@@ -178,7 +178,7 @@ describe('syncVault', () => {
       diagnostics: [{ message: expect.stringContaining('vide'), path: 'Aventures/A/Séances/01 - Un/Préparation.md' }],
     })
     expect((await cache.get('p1'))?.text).toBe('# Partie\n## Scène')
-    expect(latestPreparedSession(await modelOf(cache))?.outline?.parts[0].scenes).toEqual(['Scène'])
+    expect(proposedSession(await modelOf(cache))?.outline?.parts[0].scenes).toEqual(['Scène'])
   })
 
   it('stores an empty file seen for the first time, with a diagnostic', async () => {

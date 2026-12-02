@@ -71,3 +71,18 @@ export const refreshedAtLabel = (date: Date) =>
 export const REFRESH_PAUSED_LABEL = 'Actualisation en pause'
 /** Button next to « Actualisation en pause ». */
 export const RECONNECT_LABEL = 'Se reconnecter'
+
+/** Name of a session, e.g. « Séance 05 · Le pont » (AD-10: the integer `NN`, shown on two digits). */
+export const sessionLabel = (number: number, title: string) => {
+  const label = `Séance ${String(number).padStart(2, '0')}`
+  return title ? `${label}${STATUS_SEPARATOR}${title}` : label
+}
+/** Accessible name of the list of sessions of the picker (lot 6). */
+export const SESSION_PICKER_LABEL = 'Choisir la séance à ouvrir'
+/** Mark of the session the application proposes in the picker (AD-10). */
+export const PROPOSED_SESSION_TAG = 'proposée'
+/** Mark of a session that has a `Compte-rendu.md` in the picker. */
+export const PLAYED_SESSION_TAG = 'jouée'
+/** Shown under the session heading when the kept session left the vault (AD-10). */
+export const missingSessionLabel = (number: number) =>
+  `Séance ${String(number).padStart(2, '0')} introuvable : séance proposée ouverte`

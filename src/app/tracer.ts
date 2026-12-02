@@ -1,7 +1,7 @@
 import { entityCards, sessionEntities, type EntityCard, type SessionEntities } from '../domain/entities'
 import { parseFolderRef } from '../domain/folderRef'
 import type { Outline, Preparation } from '../domain/preparation'
-import { buildVaultModel, latestPreparedSession, type VaultDiagnostic } from '../domain/vault'
+import { buildVaultModel, proposedSession, type VaultDiagnostic, type VaultModel, type VaultSession } from '../domain/vault'
 import {
   isVaultError,
   type AuthSession,
@@ -40,12 +40,26 @@ export interface OpenedPreparation {
   resolveLink: (target: string) => string | null
 }
 
+/** A session the picker offers: one that has a preparation (AD-10). */
+export interface SessionChoice {
+  number: number
+  title: string
+  /** True when the session has a `Compte-rendu.md` (« jouée »). */
+  hasReport: boolean
+  /** True for the session the application proposes (AD-10). */
+  proposed: boolean
+}
+
 /** What the device knows of the vault, built from the cache alone. */
 export interface VaultSnapshot {
   /** False when nothing has been cached yet on this device. */
   cached: boolean
-  /** Session to show, or null when the vault has no preparation. */
+  /** Current session (AD-10), or null when the vault has no preparation. */
   preparation: OpenedPreparation | null
+  /** Sessions that have a preparation, from the highest `NN` to the lowest. */
+  sessions: SessionChoice[]
+  /** `NN` of the kept session that left the vault, replaced by the proposed one; null otherwise. */
+  missingSession: number | null
   diagnostics: VaultDiagnostic[]
 }
 
@@ -81,7 +95,32 @@ export interface TracerDeps {
 const ROOT_FOLDER_KEY = 'vault-root'
 /** `FileCache` meta key holding the Drive page token the next refresh lists changes from (lot 10). */
 export const CHANGES_TOKEN_KEY = 'changes-token'
-const EMPTY: VaultSnapshot = { cached: false, preparation: null, diagnostics: [] }
+const EMPTY: VaultSnapshot = { cached: false, preparation: null, sessions: [], missingSession: null, diagnostics: [] }
+
+/** `LocalState` key of the current session of an adventure (AD-10), holding its integer `NN`. */
+export const currentSessionKey = (adventure: string) => `current-session:${adventure}`
+
+/** The integer `NN` of a stored value, or null when there is none or it is not one. */
+function storedNumber(value: string | null): number | null {
+  return value !== null && /^\d+$/.test(value) ? Number.parseInt(value, 10) : null
+}
+
+function openPreparation(model: VaultModel, adventure: string, session: VaultSession): OpenedPreparation | null {
+  if (!session.outline || !session.preparation) return null
+  const entities = sessionEntities(model, session)
+  const { cards, resolve } = entityCards(model, session, entities)
+  return {
+    adventure,
+    sessionNumber: session.number,
+    sessionTitle: session.title,
+    sessionFolder: session.folder,
+    outline: session.outline,
+    content: session.preparation.preparation,
+    entities,
+    cards,
+    resolveLink: resolve,
+  }
+}
 
 /** Diagnostics of the last successful sync, kept in the cache (empty when absent or unreadable). */
 async function storedDiagnostics(cache: FileCache): Promise<VaultDiagnostic[]> {
@@ -119,35 +158,76 @@ function unique(diagnostics: VaultDiagnostic[]): VaultDiagnostic[] {
  * with Drive (AD-8), and keep the scene being played (AD-10).
  */
 export function createTracer({ auth, vault, cache, state, lock, isOnline = () => true }: TracerDeps) {
-  async function loadFromCache(): Promise<VaultSnapshot> {
+  const sceneTracker = createSceneTracker({ state, lock })
+
+  /**
+   * Current session of this tab (AD-10). Until it is fixed, it follows the kept
+   * session, else the proposed one; it is fixed by Allan's choice or once the
+   * screen is built from Drive, and from then on a refresh never changes it.
+   * The leading tab keeps the fixed session in `LocalState`; a read-only tab never writes it.
+   */
+  let current: { adventure: string; number: number } | null = null
+  let fixed = false
+  /** Kept session that left the vault, shown until Allan chooses a session. */
+  let missing: number | null = null
+  /** Adventure of the last snapshot built, which a choice of session applies to. */
+  let shownAdventure: string | null = null
+
+  /** The session to open in the model, and the kept one it replaces when that one left the vault. */
+  function currentSession(model: VaultModel, adventure: string): { session?: VaultSession; missing: number | null } {
+    const prepared = model.sessions.filter((session) => session.hasPreparation)
+    const proposed = proposedSession(model)
+    const pinned = fixed && current?.adventure === adventure ? current.number : null
+    const wanted = pinned ?? storedNumber(state.get(currentSessionKey(adventure)))
+    if (wanted === null) return { session: proposed, missing: null }
+    const found = prepared.find((session) => session.number === wanted)
+    const kept = pinned === null ? null : missing
+    if (found) return { session: found, missing: kept }
+    if (!proposed) return { session: undefined, missing: kept }
+    return { session: proposed, missing: wanted }
+  }
+
+  /** Builds the snapshot from the cache; `fix` fixes the current session (a sync, a refresh, a choice). */
+  async function snapshotFromCache(fix: boolean): Promise<VaultSnapshot> {
     try {
       const files = await cache.list()
       const extra = await storedDiagnostics(cache)
       if (files.length === 0) return { ...EMPTY, diagnostics: extra }
       const model = buildVaultModel(files)
-      const session = latestPreparedSession(model)
-      let preparation: OpenedPreparation | null = null
-      if (model.adventure && session?.outline && session.preparation) {
-        const entities = sessionEntities(model, session)
-        const { cards, resolve } = entityCards(model, session, entities)
-        preparation = {
-          adventure: model.adventure,
-          sessionNumber: session.number,
-          sessionTitle: session.title,
-          sessionFolder: session.folder,
-          outline: session.outline,
-          content: session.preparation.preparation,
-          entities,
-          cards,
-          resolveLink: resolve,
+      const diagnostics = unique([...extra, ...model.diagnostics])
+      const { adventure } = model
+      shownAdventure = adventure
+      if (!adventure) return { ...EMPTY, cached: true, diagnostics }
+      const picked = currentSession(model, adventure)
+      const session = picked.session
+      if (fix && session) {
+        current = { adventure, number: session.number }
+        fixed = true
+        missing = picked.missing
+        const key = currentSessionKey(adventure)
+        if (sceneTracker.role() === 'leader' && state.get(key) !== String(session.number)) {
+          state.set(key, String(session.number))
         }
       }
-      return { cached: true, preparation, diagnostics: unique([...extra, ...model.diagnostics]) }
+      const proposed = proposedSession(model)?.number
+      const sessions = model.sessions
+        .filter((s) => s.hasPreparation)
+        .reverse()
+        .map((s) => ({ number: s.number, title: s.title, hasReport: s.hasReport, proposed: s.number === proposed }))
+      return {
+        cached: true,
+        preparation: session ? openPreparation(model, adventure, session) : null,
+        sessions,
+        missingSession: session ? picked.missing : null,
+        diagnostics,
+      }
     } catch {
       // No usable IndexedDB (private browsing, blocked storage): behave as an empty cache.
       return EMPTY
     }
   }
+
+  const loadFromCache = () => snapshotFromCache(false)
 
   // Syncs and refreshes never overlap: each waits for the one running (a refresh skips instead).
   let running: Promise<unknown> = Promise.resolve()
@@ -203,7 +283,7 @@ export function createTracer({ auth, vault, cache, state, lock, isOnline = () =>
       }
       await cache.setMeta(CHANGES_TOKEN_KEY, newToken)
       if (result.read + result.removed === 0) return { status: 'unchanged' }
-      return { status: 'ok', snapshot: await loadFromCache() }
+      return { status: 'ok', snapshot: await snapshotFromCache(true) }
     } catch (error) {
       if (isVaultError(error)) {
         if (error.kind === 'auth-expired') auth.invalidate()
@@ -215,7 +295,7 @@ export function createTracer({ auth, vault, cache, state, lock, isOnline = () =>
 
   return {
     /** Scene being played and leading tab (AD-10). */
-    ...createSceneTracker({ state, lock }),
+    ...sceneTracker,
 
     isSignedIn: () => auth.isSignedIn(),
     isOnline,
@@ -232,8 +312,26 @@ export function createTracer({ auth, vault, cache, state, lock, isOnline = () =>
 
     savedRootFolder: (): string => state.get(ROOT_FOLDER_KEY) ?? '',
 
-    /** Shows what the device already has, without waiting for Drive or Google. */
+    /**
+     * Shows what the device already has, without waiting for Drive or Google:
+     * the kept session, else the proposed one. Not fixed yet: the first sync
+     * fixes it (and keeps it, in the leading tab).
+     */
     loadFromCache,
+
+    /**
+     * Opens session `number` of the open adventure and fixes it (AD-10), from
+     * the cache alone. The leading tab keeps it on the device; a read-only (or
+     * not yet leading) tab only changes what it shows.
+     */
+    async chooseSession(number: number): Promise<VaultSnapshot> {
+      const adventure = shownAdventure
+      if (!adventure) return snapshotFromCache(false)
+      current = { adventure, number }
+      fixed = true
+      missing = null
+      return snapshotFromCache(true)
+    },
 
     /** Lists the scope in Drive, reads what changed, then rebuilds the model from the cache. */
     async sync(rootRef: string): Promise<SyncState> {
@@ -246,10 +344,10 @@ export function createTracer({ auth, vault, cache, state, lock, isOnline = () =>
         const result = await syncVault({ reader: vault, cache }, rootId)
         if (result.status === 'ok') {
           if (token) await cache.setMeta(CHANGES_TOKEN_KEY, token).catch(() => undefined)
-          return { status: 'ok', snapshot: await loadFromCache() }
+          return { status: 'ok', snapshot: await snapshotFromCache(true) }
         }
         if (result.kind === 'auth-expired') auth.invalidate()
-        return { ...result, snapshot: await loadFromCache() }
+        return { ...result, snapshot: await snapshotFromCache(true) }
       })
     },
 

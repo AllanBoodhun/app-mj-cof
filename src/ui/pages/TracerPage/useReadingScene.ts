@@ -61,12 +61,19 @@ function anchorBlock(column: HTMLElement, parts: readonly Part[], anchor: Anchor
 /**
  * Scene being read, measured at most once per frame while Allan scrolls, and
  * the reading anchor: when a refresh changes the content, the first visible
- * block is put back where it was. Never scrolls on its own otherwise.
+ * block is put back where it was. Another session (`session` changes) starts
+ * at its top instead, without the anchor of the previous one. Never scrolls on
+ * its own otherwise.
  */
-export function useReadingScene(readingRef: RefObject<HTMLElement | null>, parts: readonly Part[] | undefined) {
+export function useReadingScene(
+  readingRef: RefObject<HTMLElement | null>,
+  parts: readonly Part[] | undefined,
+  session: string | null,
+) {
   const [reading, setReading] = useState<number | null>(null)
   const anchor = useRef<Anchor | null>(null)
   const shownParts = useRef<readonly Part[] | undefined>(undefined)
+  const shownSession = useRef(session)
 
   const measure = useCallback(() => {
     const column = readingRef.current
@@ -81,18 +88,22 @@ export function useReadingScene(readingRef: RefObject<HTMLElement | null>, parts
   useLayoutEffect(() => {
     const previous = shownParts.current
     shownParts.current = parts
+    const otherSession = shownSession.current !== session
+    shownSession.current = session
+    if (otherSession) anchor.current = null
     const column = readingRef.current
     if (!column || !parts) {
       setReading(null)
       return
     }
     const kept = anchor.current
-    if (previous && previous !== parts && kept) {
+    if (otherSession) column.scrollTop = 0
+    else if (previous && previous !== parts && kept) {
       const block = anchorBlock(column, parts, kept)
       if (block) column.scrollTop += block.getBoundingClientRect().top - column.getBoundingClientRect().top + kept.offset
     }
     measure()
-  }, [parts, readingRef, measure])
+  }, [parts, session, readingRef, measure])
 
   const hasContent = parts !== undefined
   useEffect(() => {

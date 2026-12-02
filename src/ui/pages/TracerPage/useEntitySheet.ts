@@ -31,6 +31,14 @@ export function useEntitySheet(cards: ReadonlyMap<string, unknown> | undefined) 
     update(null)
   }, [])
 
+  /** Closes the card for another session (lot 6): the list starts at its top, the focus stays where it is. */
+  const reset = useCallback(() => {
+    returnFocus.current = null
+    listScroll.current = 0
+    if (listRef.current) listRef.current.scrollTop = 0
+    update(null)
+  }, [])
+
   // Before paint: the list comes back at its own position, the focus where the card was opened.
   useLayoutEffect(() => {
     if (sheet) {
@@ -60,5 +68,5 @@ export function useEntitySheet(cards: ReadonlyMap<string, unknown> | undefined) 
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [sheet, close])
 
-  return { sheet, open, close, listRef, backRef }
+  return { sheet, open, close, reset, listRef, backRef }
 }

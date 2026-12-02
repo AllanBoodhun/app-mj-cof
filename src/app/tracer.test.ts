@@ -18,7 +18,7 @@ import {
   type VaultReader,
 } from '../ports'
 import { playingSceneKey } from './sceneTracker'
-import { CHANGES_TOKEN_KEY, createTracer, type OpenedPreparation, type PlayingScene, type TabRole } from './tracer'
+import { CHANGES_TOKEN_KEY, createTracer, currentSessionKey, type OpenedPreparation, type PlayingScene, type TabRole } from './tracer'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
 const FOLDER_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz012345'
@@ -100,13 +100,25 @@ describe('createTracer: sign-in', () => {
 })
 
 describe('createTracer: cache first, then sync', () => {
-  it('first load: syncs the example vault and shows session 02 (highest NN with a preparation)', async () => {
+  it('first load: syncs the example vault and shows session 02 (the proposed session)', async () => {
     const tracer = tracerWith(localVaultReader(FIXTURE))
-    expect(await tracer.loadFromCache()).toEqual({ cached: false, preparation: null, diagnostics: [] })
+    expect(await tracer.loadFromCache()).toEqual({ cached: false, preparation: null, sessions: [], missingSession: null, diagnostics: [] })
 
     const result = await tracer.sync(LOCAL_ROOT_ID)
 
-    expect(result).toEqual({ status: 'ok', snapshot: { cached: true, preparation: EXPECTED_SESSION, diagnostics: [] } })
+    expect(result).toEqual({
+      status: 'ok',
+      snapshot: {
+        cached: true,
+        preparation: EXPECTED_SESSION,
+        sessions: [
+          { number: 2, title: 'La crypte', hasReport: true, proposed: true },
+          { number: 1, title: expect.any(String), hasReport: false, proposed: false },
+        ],
+        missingSession: null,
+        diagnostics: [],
+      },
+    })
   })
 
   it('gives the cards of the session and resolves its links, so that the UI never imports the domain (AD-1)', async () => {
@@ -424,3 +436,158 @@ describe('createTracer: background refresh (lot 10)', () => {
   })
 })
 
+
+describe('createTracer: current session (AD-10, lot 6)', () => {
+  const PU = 'Aventures/Port Ulysse'
+  /** A vault in memory: each path is a file, the folders come from the paths. */
+  function memoryVault(paths: Record<string, string>) {
+    const files = new Map(Object.entries(paths))
+    const reader: VaultReader = {
+      listChildren: async (id) => {
+        const prefix = id === LOCAL_ROOT_ID ? '' : `${id}/`
+        const names = new Map<string, boolean>()
+        for (const path of files.keys()) {
+          if (!path.startsWith(prefix)) continue
+          const [name, ...rest] = path.slice(prefix.length).split('/')
+          names.set(name, rest.length > 0)
+        }
+        return [...names].map(([name, isFolder]) => ({
+          id: `${prefix}${name}`,
+          name,
+          isFolder,
+          ...(isFolder ? {} : { checksum: String(files.get(`${prefix}${name}`)?.length) + (files.get(`${prefix}${name}`) ?? '') }),
+        }))
+      },
+      readText: async (id) => files.get(id) ?? '',
+    }
+    return { reader, files }
+  }
+  const session = (n: number, report = false) => ({
+    [`${PU}/Séances/0${n} - S${n}/Préparation.md`]: `# Partie ${n}\n## Scène ${n}\n`,
+    ...(report ? { [`${PU}/Séances/0${n} - S${n}/Compte-rendu.md`]: 'fini' } : {}),
+  })
+  const ALLAN = { [`${PU}/Aventure.md`]: 'a', ...session(1), ...session(2), ...session(3), ...session(4), ...session(5, true) }
+  /** A tab that asks to lead: it leads unless another tab holds the same lock. */
+  const tab = (reader: VaultReader, state: LocalState, cache: FileCache, lock: TabLock = createMemoryTabLock()) => {
+    const tracer = createTracer({ auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache, state, lock })
+    tracer.lead(() => undefined)
+    return tracer
+  }
+  const shown = (snapshot: { preparation: OpenedPreparation | null }) => snapshot.preparation?.sessionNumber
+
+  it("Vault d'Allan: proposes and opens 05; the picker lists 05 to 01, 05 proposed and played", async () => {
+    const { snapshot } = await tab(memoryVault(ALLAN).reader, createMemoryLocalState(), createMemoryFileCache()).sync(LOCAL_ROOT_ID)
+    expect(shown(snapshot)).toBe(5)
+    expect(snapshot.sessions.map((s) => [s.number, s.proposed, s.hasReport])).toEqual([
+      [5, true, true],
+      [4, false, false],
+      [3, false, false],
+      [2, false, false],
+      [1, false, false],
+    ])
+  })
+
+  it('Ticket: 05 played, 06 prepared: opens 06; choosing 05 opens it and keeps it after a reload', async () => {
+    const { reader } = memoryVault({ ...ALLAN, ...session(6) })
+    const store = createMemoryLocalStore()
+    const cache = createMemoryFileCache()
+    const tracer = tab(reader, store.tab(), cache)
+    expect(shown((await tracer.sync(LOCAL_ROOT_ID)).snapshot)).toBe(6)
+
+    expect(shown(await tracer.chooseSession(5))).toBe(5)
+    expect(store.tab().get(currentSessionKey('Port Ulysse'))).toBe('5')
+
+    const reloaded = tab(reader, store.tab(), cache)
+    expect(shown(await reloaded.loadFromCache())).toBe(5)
+    expect(shown((await reloaded.sync(LOCAL_ROOT_ID)).snapshot)).toBe(5)
+  })
+
+  it('Nouvelle préparation pendant la partie: 05 stays on screen, 06 shows in the picker', async () => {
+    const vault = memoryVault(ALLAN)
+    const changes = createMemoryVaultChanges()
+    const tracer = createTracer({
+      auth: fakeAuth(async () => {}),
+      vault: { ...vault.reader, startPageToken: changes.startPageToken, listChanges: changes.listChanges },
+      cache: createMemoryFileCache(),
+      state: createMemoryLocalState(),
+      lock: createMemoryTabLock(),
+    })
+    expect(shown((await tracer.sync(LOCAL_ROOT_ID)).snapshot)).toBe(5)
+
+    // On the desktop: 05 gets no report yet, 06 is prepared.
+    for (const [path, text] of Object.entries(session(6))) vault.files.set(path, text)
+    changes.push({ fileId: `${PU}/Séances/06 - S6`, removed: false, parents: [`${PU}/Séances`] })
+    const result = await tracer.poll(LOCAL_ROOT_ID)
+
+    expect(result.status).toBe('ok')
+    if (result.status !== 'ok') return
+    expect(shown(result.snapshot)).toBe(5)
+    expect(result.snapshot.sessions.map((s) => [s.number, s.proposed])).toContainEqual([6, true])
+  })
+
+  it('Séance conservée supprimée: opens the proposed session and says which one left', async () => {
+    const vault = memoryVault({ ...ALLAN, ...session(6) })
+    const state = createMemoryLocalState()
+    state.set(currentSessionKey('Port Ulysse'), '6')
+    const cache = createMemoryFileCache()
+    const tracer = tab(vault.reader, state, cache)
+    expect(shown((await tracer.sync(LOCAL_ROOT_ID)).snapshot)).toBe(6)
+
+    for (const path of Object.keys(session(6))) vault.files.delete(path)
+    const { snapshot } = await tracer.sync(LOCAL_ROOT_ID)
+    expect(shown(snapshot)).toBe(5)
+    expect(snapshot.missingSession).toBe(6)
+    // The proposed session is kept: the notice does not come back after a reload.
+    expect(state.get(currentSessionKey('Port Ulysse'))).toBe('5')
+    expect(await tab(vault.reader, state, cache).loadFromCache()).toMatchObject({ missingSession: null })
+    expect((await tracer.chooseSession(4)).missingSession).toBeNull()
+  })
+
+  it('Rechargement pendant la partie: the session fixed at the first sync is kept, a newer one waits in the picker', async () => {
+    const vault = memoryVault(ALLAN)
+    const cache = createMemoryFileCache()
+    const store = createMemoryLocalStore()
+    await tab(vault.reader, store.tab(), cache).sync(LOCAL_ROOT_ID)
+    expect(store.tab().get(currentSessionKey('Port Ulysse'))).toBe('5')
+    for (const [path, text] of Object.entries(session(6))) vault.files.set(path, text)
+
+    const reloaded = tab(vault.reader, store.tab(), cache)
+    expect(shown(await reloaded.loadFromCache())).toBe(5)
+    const { snapshot } = await reloaded.sync(LOCAL_ROOT_ID)
+    expect(shown(snapshot)).toBe(5)
+    expect(snapshot.sessions.map((s) => [s.number, s.proposed])).toContainEqual([6, true])
+  })
+
+  it('Aucune préparation: no session to open, an empty picker', async () => {
+    const { reader } = memoryVault({ [`${PU}/Aventure.md`]: 'a', [`${PU}/Séances/01 - S1/Journal.md`]: 'j' })
+    const { snapshot } = await tab(reader, createMemoryLocalState(), createMemoryFileCache()).sync(LOCAL_ROOT_ID)
+    expect(snapshot).toMatchObject({ cached: true, preparation: null, sessions: [], missingSession: null })
+  })
+
+  it('Onglet en lecture seule: changes what it shows without touching the kept session', async () => {
+    const { reader } = memoryVault(ALLAN)
+    const store = createMemoryLocalStore()
+    const lock = createMemoryTabLock()
+    const cache = createMemoryFileCache()
+    const leader = tab(reader, store.tab(), cache, lock)
+    await leader.sync(LOCAL_ROOT_ID)
+    await leader.chooseSession(4)
+
+    const follower = tab(reader, store.tab(), cache, lock)
+    expect(follower.role()).toBe('follower')
+    expect(shown(await follower.loadFromCache())).toBe(4)
+    expect(shown(await follower.chooseSession(2))).toBe(2)
+    expect(shown((await follower.sync(LOCAL_ROOT_ID)).snapshot)).toBe(2)
+    expect(store.tab().get(currentSessionKey('Port Ulysse'))).toBe('4')
+  })
+
+  it('Rôle en attente: a tab whose lock has not answered never writes the kept session', async () => {
+    const { reader } = memoryVault(ALLAN)
+    const state = createMemoryLocalState()
+    state.set(currentSessionKey('Port Ulysse'), '3')
+    const pending = createTracer({ auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache: createMemoryFileCache(), state, lock: createMemoryTabLock() })
+    await pending.sync(LOCAL_ROOT_ID)
+    expect(shown(await pending.chooseSession(2))).toBe(2)
+    expect(state.get(currentSessionKey('Port Ulysse'))).toBe('3')
+  })
+})

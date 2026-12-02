@@ -20,6 +20,14 @@
   @include text-meta;
 }
 
+.notice {
+  @include text-meta;
+  color: var(--color-ink);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  background: var(--color-away-background);
+}
+
 .part {
   display: flex;
   flex-direction: column;

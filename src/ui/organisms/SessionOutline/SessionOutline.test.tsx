@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { sceneStatus } from '../../../app/scenes'
 import { analyzePreparation } from '../../../domain/preparation'
+import { missingSessionLabel } from '../../labels'
 import { SessionOutline } from './SessionOutline'
 
 const { parts } = analyzePreparation(
@@ -75,5 +76,22 @@ describe('SessionOutline: background refresh line (lot 10)', () => {
 
   it('shows nothing before the first refresh', () => {
     expect(text(withRefresh(null, false))).toMatch(/Le mage dans sa grotte$/)
+  })
+})
+
+describe('SessionOutline: session heading and picker (lot 6)', () => {
+  it('says under the heading that the kept session left and the proposed one is open', () => {
+    const html = renderToStaticMarkup(
+      <SessionOutline heading="Séance 06" notice={missingSessionLabel(5)} parts={[]} onSelectScene={() => undefined} />,
+    )
+    expect(html).toMatch(/role="status"[^>]*>Séance 05 introuvable : séance proposée ouverte</)
+  })
+
+  it('shows the picker out of any h2, and names the outline with the heading', () => {
+    const html = renderToStaticMarkup(
+      <SessionOutline heading="Séance 06 · La tour" picker={<ul role="listbox"><li>x</li></ul>} parts={[]} onSelectScene={() => undefined} />,
+    )
+    expect(html).toMatch(/^<nav[^>]*aria-label="Séance 06 · La tour"/)
+    expect(html).not.toContain('<h2')
   })
 })

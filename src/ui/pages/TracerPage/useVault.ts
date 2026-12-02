@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SignInResult, SyncState, Tracer, VaultSnapshot } from '../../../app/tracer'
 
 export type SignInError = Extract<SignInResult, { status: 'error' }>
@@ -29,6 +29,15 @@ export function useVault(tracer: Tracer) {
   const [refreshedAt, setRefreshedAt] = useState<Date | null>(null)
   const [paused, setPaused] = useState(false)
   const polling = useRef(false)
+  /** Bumped at each choice of session: a sync or refresh started before it shows the chosen session. */
+  const choices = useRef(0)
+
+  /** The snapshot of a sync or refresh, built again from the cache when Allan chose a session meanwhile. */
+  const afterChoice = useCallback(
+    async (seen: number, next: VaultSnapshot): Promise<VaultSnapshot> =>
+      seen === choices.current ? next : { ...(await tracer.loadFromCache()), diagnostics: next.diagnostics },
+    [tracer],
+  )
 
   // Re-render when the network drops or returns; the background refresh below also listens to `online`.
   useEffect(() => {
@@ -48,8 +57,9 @@ export function useVault(tracer: Tracer) {
 
   const sync = async (ref: string) => {
     setSyncing(true)
+    const seen = choices.current
     const result = await tracer.sync(ref)
-    setSnapshot(result.snapshot)
+    setSnapshot(await afterChoice(seen, result.snapshot))
     setSyncError(result.status === 'error' ? result : null)
     if (result.status === 'error' && result.kind === 'auth-expired') setSignedIn(false)
     setSynced(result.status === 'ok')
@@ -70,12 +80,15 @@ export function useVault(tracer: Tracer) {
       if (!active || polling.current || !root || document.visibilityState === 'hidden') return
       polling.current = true
       try {
+        const seen = choices.current
         const result = await tracer.poll(root)
         if (!active) return
         // The diagnostics listed above the reading stay as they were until the next sync Allan asks for:
         // a background refresh never changes the height of the reading header.
         if (result.status === 'ok') {
-          setSnapshot((current) => ({ ...result.snapshot, diagnostics: current?.diagnostics ?? result.snapshot.diagnostics }))
+          const next = await afterChoice(seen, result.snapshot)
+          if (!active) return
+          setSnapshot((current) => ({ ...next, diagnostics: current?.diagnostics ?? next.diagnostics }))
         }
         if (result.status === 'ok' || result.status === 'unchanged') setRefreshedAt(new Date())
         if (result.status === 'error' && result.kind === 'auth-expired') setPaused(true)
@@ -107,7 +120,7 @@ export function useVault(tracer: Tracer) {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('online', onOnline)
     }
-  }, [tracer, signedIn, paused])
+  }, [tracer, signedIn, paused, afterChoice])
 
   useEffect(() => {
     let active = true
@@ -124,6 +137,16 @@ export function useVault(tracer: Tracer) {
     // Runs once per tracer; `sync` only uses the tracer.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [tracer])
+
+  /** Opens another session from the cache alone, without Drive (lot 6); the diagnostics stay as they are. */
+  const chooseSession = useCallback(
+    async (number: number) => {
+      choices.current += 1
+      const next = await tracer.chooseSession(number)
+      setSnapshot((current) => ({ ...next, diagnostics: current?.diagnostics ?? next.diagnostics }))
+    },
+    [tracer],
+  )
 
   const signIn = async () => {
     setSigningIn(true)
@@ -154,5 +177,6 @@ export function useVault(tracer: Tracer) {
     online: browserOnline && syncError?.kind !== 'offline',
     signIn,
     sync: () => sync(folder),
+    chooseSession,
   }
 }

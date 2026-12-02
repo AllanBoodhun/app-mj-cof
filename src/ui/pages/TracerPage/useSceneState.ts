@@ -18,7 +18,8 @@ export function useSceneState(
   readingRef: RefObject<HTMLElement | null>,
 ) {
   const parts = preparation?.content.parts
-  const readingNumber = useReadingScene(readingRef, parts)
+  const session = preparation ? `${preparation.adventure}\u0000${preparation.sessionNumber}` : null
+  const readingNumber = useReadingScene(readingRef, parts, session)
   const { role, playing, play } = usePlayingScene(tracer, preparation)
 
   const reading = useMemo(

@@ -252,15 +252,16 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
   }
 }
 
-/** Default session to launch (AD-10): the highest `NN` without a `Compte-rendu.md`. */
-export function defaultSession(model: VaultModel): VaultSession | undefined {
-  return model.sessions.findLast((session) => !session.hasReport)
-}
-
 /**
- * Session shown by the reading screen until lot 6 (« Choisir la séance à
- * lancer »): the highest `NN` that has a `Préparation.md`, report or not.
+ * Session proposed to launch (AD-10): the highest `NN` that has a
+ * `Préparation.md` and comes after the last session that has a
+ * `Compte-rendu.md`; when there is none, the last prepared session. Never a
+ * session without a preparation.
  */
-export function latestPreparedSession(model: VaultModel): VaultSession | undefined {
-  return model.sessions.findLast((session) => session.hasPreparation)
+export function proposedSession(model: VaultModel): VaultSession | undefined {
+  const lastPlayed = model.sessions.findLast((session) => session.hasReport)?.number ?? Number.NEGATIVE_INFINITY
+  return (
+    model.sessions.findLast((session) => session.hasPreparation && session.number > lastPlayed) ??
+    model.sessions.findLast((session) => session.hasPreparation)
+  )
 }

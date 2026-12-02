@@ -1,11 +1,13 @@
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { Tracer } from '../../../app/tracer'
 import type { Block } from '../../../domain/preparation'
 import { Message } from '../../atoms/Message'
 import { EntityLinksContext, type EntityLinks } from '../../entityLinks'
+import { missingSessionLabel, sessionLabel } from '../../labels'
 import { AwayBanner } from '../../molecules/AwayBanner'
 import { FolderForm } from '../../molecules/FolderForm'
 import { ReadingBanner } from '../../molecules/ReadingBanner'
+import { SessionPicker } from '../../molecules/SessionPicker'
 import { StatusNotice } from '../../molecules/StatusNotice'
 import { BlockList } from '../../organisms/BlockList'
 import { EntitySheetView } from '../../organisms/EntitySheetView'
@@ -52,6 +54,17 @@ export function TracerPage({ tracer }: TracerPageProps) {
     () => (resolveLink ? { resolve: resolveLink, open: entitySheet.open } : null),
     [resolveLink, entitySheet.open],
   )
+
+  // Another session on screen (Allan's choice, or the kept one left the vault): the open card closes (lot 6).
+  // The reading starts at its top: `useReadingScene` drops the anchor of the previous session.
+  const sessionNumber = snapshot?.preparation?.sessionNumber ?? null
+  const shownSession = useRef(sessionNumber)
+  const { reset: resetSheet } = entitySheet
+  useLayoutEffect(() => {
+    if (shownSession.current === sessionNumber) return
+    shownSession.current = sessionNumber
+    resetSheet()
+  }, [sessionNumber, resetSheet])
 
   if (!snapshot) {
     return (
@@ -153,7 +166,16 @@ export function TracerPage({ tracer }: TracerPageProps) {
         outline={
           preparation && (
             <SessionOutline
-              heading={sessionHeading(preparation.sessionNumber, preparation.sessionTitle)}
+              heading={sessionLabel(preparation.sessionNumber, preparation.sessionTitle)}
+              picker={
+                <SessionPicker
+                  number={preparation.sessionNumber}
+                  title={preparation.sessionTitle}
+                  sessions={snapshot.sessions}
+                  onChoose={(number) => void vault.chooseSession(number)}
+                />
+              }
+              notice={snapshot.missingSession === null ? undefined : missingSessionLabel(snapshot.missingSession)}
               meta={`${preparation.adventure} · Préparation.md`}
               parts={preparation.content.parts}
               onSelectScene={scrollToScene}
@@ -191,9 +213,4 @@ export function TracerPage({ tracer }: TracerPageProps) {
       />
     </EntityLinksContext>
   )
-}
-
-function sessionHeading(number: number, title: string): string {
-  const label = `Séance ${String(number).padStart(2, '0')}`
-  return title ? `${label} · ${title}` : label
 }
