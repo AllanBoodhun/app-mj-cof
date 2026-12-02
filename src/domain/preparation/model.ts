@@ -129,6 +129,8 @@ export interface Npc {
 
 export interface Scene {
   title: string
+  /** 1-based rank of the scene in the whole preparation, across parts. */
+  number: number
   line?: number
   blocks: Block[]
   /** Every `[[…]]` of the scene, title included, in reading order. */

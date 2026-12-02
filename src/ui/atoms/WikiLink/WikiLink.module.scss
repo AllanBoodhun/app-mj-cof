@@ -1,0 +1,25 @@
+@use '../../styles/mixins' as *;
+
+// Link look without a new colour: ink text, underlined (DESIGN.md keeps the accent for the scene in play).
+.link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-ink-muted);
+  text-decoration-thickness: var(--border-thin);
+  text-underline-offset: var(--space-1);
+}
+
+.button {
+  @include focus-ring;
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration-color: var(--color-ink);
+  }
+}

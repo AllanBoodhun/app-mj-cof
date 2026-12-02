@@ -1,5 +1,5 @@
 import { parseFolderRef } from '../domain/folderRef'
-import type { Outline } from '../domain/preparation'
+import type { Outline, Preparation } from '../domain/preparation'
 import { buildVaultModel, latestPreparedSession, type VaultDiagnostic } from '../domain/vault'
 import { isVaultError, type AuthSession, type FileCache, type LocalState, type VaultErrorKind, type VaultReader } from '../ports'
 import { SYNC_DIAGNOSTICS_KEY, syncVault } from './syncVault'
@@ -16,6 +16,8 @@ export interface OpenedPreparation {
   /** Name of the session folder, e.g. `02 - Le pont`. */
   sessionFolder: string
   outline: Outline
+  /** The whole analysed preparation, as built by the vault model (no new analysis). */
+  content: Preparation
 }
 
 /** What the device knows of the vault, built from the cache alone. */
@@ -75,13 +77,14 @@ export function createTracer({ auth, vault, cache, state, isOnline = () => true 
       const model = buildVaultModel(files)
       const session = latestPreparedSession(model)
       const preparation =
-        model.adventure && session?.outline
+        model.adventure && session?.outline && session.preparation
           ? {
               adventure: model.adventure,
               sessionNumber: session.number,
               sessionTitle: session.title,
               sessionFolder: session.folder,
               outline: session.outline,
+              content: session.preparation.preparation,
             }
           : null
       return { cached: true, preparation, diagnostics: unique([...extra, ...model.diagnostics]) }

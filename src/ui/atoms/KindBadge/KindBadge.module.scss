@@ -1,0 +1,46 @@
+@use '../../styles/mixins' as *;
+
+.badge {
+  @include text-kind-badge;
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  border: var(--border-thin) solid var(--badge-color);
+  background: var(--badge-color);
+  color: var(--color-on-block);
+  white-space: nowrap;
+}
+
+.read-aloud {
+  --badge-color: var(--color-block-read-aloud);
+}
+
+.npc {
+  --badge-color: var(--color-block-npc);
+}
+
+.secret {
+  --badge-color: var(--color-block-secret);
+}
+
+.stats {
+  --badge-color: var(--color-block-stats);
+}
+
+.off-source {
+  --badge-color: var(--color-block-off-source);
+}
+
+.encounters {
+  --badge-color: var(--color-block-encounters);
+}
+
+.rule {
+  --badge-color: var(--color-block-rule);
+}
+
+.neutral {
+  background: var(--color-surface-side);
+  border-color: var(--color-line);
+  color: var(--color-ink-muted);
+}

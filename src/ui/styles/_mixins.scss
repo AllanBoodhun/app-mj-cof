@@ -1,5 +1,15 @@
 // Shared typography and shape mixins built on the tokens (AD-14).
 
+// Width under which the session panel is hidden (EXPERIENCE.md, Responsive & Platform).
+// A Sass variable, not a custom property: `@media` cannot read `var()`.
+$panel-breakpoint: 1000px;
+
+@mixin below-panel-breakpoint {
+  @media (width < $panel-breakpoint) {
+    @content;
+  }
+}
+
 @mixin text-body {
   font-family: var(--font-family);
   font-size: var(--font-size-body);
@@ -34,6 +44,14 @@
   font-family: var(--font-family);
   font-size: var(--font-size-section-title);
   font-weight: var(--font-weight-bold);
+}
+
+@mixin text-kind-badge {
+  font-family: var(--font-family);
+  font-size: var(--font-size-kind-badge);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-badge);
+  text-transform: uppercase;
 }
 
 @mixin focus-ring {

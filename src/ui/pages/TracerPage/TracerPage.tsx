@@ -2,9 +2,13 @@ import type { Tracer } from '../../../app/tracer'
 import { Message } from '../../atoms/Message'
 import { FolderForm } from '../../molecules/FolderForm'
 import { StatusNotice } from '../../molecules/StatusNotice'
-import { Outline } from '../../organisms/Outline'
+import { BlockList } from '../../organisms/BlockList'
+import { ReadingColumn } from '../../organisms/ReadingColumn'
+import { SessionOutline } from '../../organisms/SessionOutline'
+import { SessionPanel } from '../../organisms/SessionPanel'
 import { SignInPanel } from '../../organisms/SignInPanel'
 import { SingleColumn } from '../../templates/SingleColumn'
+import { ThreeColumns } from '../../templates/ThreeColumns'
 import {
   CACHE_KEPT,
   CACHED_NEEDS_SIGN_IN,
@@ -18,6 +22,7 @@ import {
   REFRESHING,
   SIGN_IN_ERRORS,
 } from './messages'
+import { useSceneScroll } from './useSceneScroll'
 import { useVault } from './useVault'
 
 export interface TracerPageProps {
@@ -26,9 +31,10 @@ export interface TracerPageProps {
 
 const TITLE = 'Journal de quête'
 
-/** Reading screen of the first slices: the cached session first, then a refresh from Drive. */
+/** Session screen: the cached preparation first, then a refresh from Drive. */
 export function TracerPage({ tracer }: TracerPageProps) {
   const vault = useVault(tracer)
+  const { readingRef, scrollToScene } = useSceneScroll()
   const { snapshot, signedIn, signingIn, signInError, syncError } = vault
 
   if (!snapshot) {
@@ -62,8 +68,10 @@ export function TracerPage({ tracer }: TracerPageProps) {
   const retry = { label: 'Réessayer', onClick: vault.sync, disabled: vault.syncing }
   const kept = snapshot.preparation ? ` ${CACHE_KEPT}` : ''
 
-  return (
-    <SingleColumn title={TITLE}>
+  const preparation = snapshot.preparation
+  // Status messages stay above the reading scroller: always visible, they never move the text.
+  const notices = (
+    <>
       {!vault.online ? (
         <StatusNotice>{snapshot.cached ? OFFLINE : OFFLINE_EMPTY}</StatusNotice>
       ) : syncError ? (
@@ -88,20 +96,37 @@ export function TracerPage({ tracer }: TracerPageProps) {
         <FolderForm value={vault.folder} onChange={vault.setFolder} onSubmit={vault.sync} busy={vault.syncing} />
       )}
       {vault.syncing && <Message>{snapshot.cached ? REFRESHING : LOADING}</Message>}
-      {snapshot.preparation && (
-        <Outline
-          heading={sessionHeading(snapshot.preparation.sessionNumber, snapshot.preparation.sessionTitle)}
-          meta={`${snapshot.preparation.adventure} · Préparation.md`}
-          outline={snapshot.preparation.outline}
-        />
-      )}
       {snapshot.diagnostics.length > 0 && (
         <StatusNotice items={snapshot.diagnostics.map((d) => (d.path ? `${d.path} : ${d.message}` : d.message))}>
           {DIAGNOSTICS}
         </StatusNotice>
       )}
-      {!snapshot.preparation && !vault.syncing && (snapshot.cached || vault.synced) && <Message>{NO_PREPARATION}</Message>}
-    </SingleColumn>
+      {!preparation && !vault.syncing && (snapshot.cached || vault.synced) && <Message>{NO_PREPARATION}</Message>}
+    </>
+  )
+
+  return (
+    <ThreeColumns
+      title={TITLE}
+      readingRef={readingRef}
+      outline={
+        preparation && (
+          <SessionOutline
+            heading={sessionHeading(preparation.sessionNumber, preparation.sessionTitle)}
+            meta={`${preparation.adventure} · Préparation.md`}
+            parts={preparation.content.parts}
+            onSelectScene={scrollToScene}
+          />
+        )
+      }
+      readingHeader={notices}
+      reading={
+        preparation && (
+          <ReadingColumn preparation={preparation.content} renderBlocks={(blocks) => <BlockList blocks={blocks} />} />
+        )
+      }
+      panel={<SessionPanel />}
+    />
   )
 }
 

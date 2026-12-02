@@ -56,6 +56,7 @@ function analyze(markdown: string): Analysis {
   const sceneNodes = new Map<Scene, RootContent[]>()
   const partNodes = new Map<Part, RootContent[]>()
   const partTitleLinks = new Map<Part, WikiLink[]>()
+  let sceneCount = 0
 
   for (const node of nodes) {
     if (node.type !== 'heading' || node.depth > 2) {
@@ -84,7 +85,8 @@ function analyze(markdown: string): Analysis {
       reportOutline({ message: `Scène en double dans la partie : ${title}`, line })
     }
     // Links written in the scene title belong to the scene.
-    const scene: Scene = { title, line, blocks: [], links: inlineLinks(toInlines(node.children)), npcs: [] }
+    sceneCount += 1
+    const scene: Scene = { title, number: sceneCount, line, blocks: [], links: inlineLinks(toInlines(node.children)), npcs: [] }
     part.scenes.push(scene)
     target = []
     sceneNodes.set(scene, target)

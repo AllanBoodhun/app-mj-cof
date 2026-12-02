@@ -1,0 +1,11 @@
+@use '../../styles/mixins' as *;
+
+.heading {
+  @include text-scene-title;
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-thin) solid var(--color-line);
+}
+
+.number {
+  color: var(--color-accent);
+}

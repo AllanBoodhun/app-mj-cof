@@ -2,8 +2,11 @@
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
     "target": "es2023",
-    "lib": ["ES2023"],
-    "types": ["node"],
+    // DOM, JSX and Vite's module typings: the rendering tests import the components.
+    "lib": ["ES2023", "DOM"],
+    "types": ["node", "vite/client"],
+    "jsx": "react-jsx",
+    "allowArbitraryExtensions": true,
     "skipLibCheck": true,
 
     /* Bundler mode */
@@ -20,6 +23,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  // Code run by Node only: build config, tests and the `node:fs` adapter.
-  "include": ["vite.config.ts", "src/**/*.test.ts", "src/adapters/local", "scripts/**/*.ts"]
+  // Code run by Node only: build config, tests (rendering tests included) and the `node:fs` adapter.
+  "include": ["vite.config.ts", "src/**/*.test.ts", "src/**/*.test.tsx", "src/adapters/local", "scripts/**/*.ts"]
 }

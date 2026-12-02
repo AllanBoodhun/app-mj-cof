@@ -42,6 +42,12 @@ const EXPECTED_SESSION = {
     ],
     diagnostics: [],
   },
+  content: expect.objectContaining({
+    parts: [
+      expect.objectContaining({ title: "L'approche", scenes: [expect.objectContaining({ title: 'Le cimetière sous la lune' }), expect.objectContaining({ title: 'La porte scellée' })] }),
+      expect.objectContaining({ title: 'La crypte', scenes: [expect.objectContaining({ title: 'La salle du gardien' })] }),
+    ],
+  }),
 }
 
 describe('createTracer: sign-in', () => {

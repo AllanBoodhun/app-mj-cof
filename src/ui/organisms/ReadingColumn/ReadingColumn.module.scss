@@ -1,0 +1,31 @@
+@use '../../styles/mixins' as *;
+
+.reading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.preamble,
+.part,
+.scene {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.partLabel {
+  @include text-part-label;
+  color: var(--color-ink-muted);
+  padding-bottom: var(--space-1);
+  border-bottom: var(--border-thin) solid var(--color-line);
+}
+
+.endSpace {
+  flex: none;
+  height: calc(var(--screen-height) - 4 * var(--space-5));
+}
+
+.scene {
+  padding-top: var(--space-3);
+}

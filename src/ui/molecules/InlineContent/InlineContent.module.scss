@@ -1,0 +1,14 @@
+@use '../../styles/mixins' as *;
+
+.code {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-side);
+}
+
+.external {
+  @include focus-ring;
+  color: inherit;
+  text-decoration-thickness: var(--border-thin);
+  text-underline-offset: var(--space-1);
+}
