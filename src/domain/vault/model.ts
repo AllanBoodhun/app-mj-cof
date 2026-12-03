@@ -1,0 +1,84 @@
+import type { SheetMetaKey } from '../glossary'
+import type { Block, Inline, Npc, Outline, PreparationAnalysis, WikiLink } from '../preparation'
+
+/** A vault file as the domain sees it: a path relative to the root and its raw text. */
+export interface VaultFile {
+  path: string
+  text: string
+}
+
+export interface VaultDiagnostic {
+  message: string
+  /** File or folder the diagnostic is about, relative to the vault root. */
+  path?: string
+}
+
+export interface VaultSession {
+  /** The integer `NN` of the folder name (AD-2). */
+  number: number
+  title: string
+  /** Name of the session folder, e.g. `02 - Le pont`. */
+  folder: string
+  hasPreparation: boolean
+  hasReport: boolean
+  /** Analysis of `Préparation.md`, when there is one. */
+  preparation?: PreparationAnalysis
+  outline?: Outline
+  /** Links and `pnj` callouts of `Compte-rendu.md`, when there is one (AD-6 relations). */
+  report?: SessionReport
+}
+
+/** What the relations of AD-6 need from a `Compte-rendu.md`: its links and its `pnj` callouts. */
+export interface SessionReport {
+  links: WikiLink[]
+  npcs: Npc[]
+}
+
+/** Kind of a sheet of the adventure: character (by its `role`), place or faction. */
+export type SheetKind = 'pc' | 'npc' | 'place' | 'faction'
+
+/** A sheet of `Personnages/`, `Lieux/` or `Factions/` of the open adventure (AD-2, AD-5). */
+export interface EntitySheet {
+  /** Entity key of the file name (AD-6). */
+  key: string
+  /** File name without its extension, NFC. */
+  name: string
+  kind: SheetKind
+  /** The `resume` property, when it is a non-empty text. */
+  summary?: string
+  /** `statut`, `faction` and `lieu`, in that order, when they are not blank; their links kept. */
+  meta: SheetMeta[]
+  /** Body of the sheet, without its properties nor its `#` title. */
+  blocks: Block[]
+  path: string
+}
+
+/** A property of a sheet shown under its summary. */
+export interface SheetMeta {
+  key: SheetMetaKey
+  value: Inline[]
+}
+
+/** The single vault model (AD-6), rebuilt from raw texts at every load. */
+export interface VaultModel {
+  /** Name of the open adventure, or null when the vault has none. */
+  adventure: string | null
+  /** Sessions of the open adventure, from the lowest `NN` to the highest. */
+  sessions: VaultSession[]
+  /** Sheets of the open adventure, by path. */
+  sheets: EntitySheet[]
+  /** Entity keys of the rules of `Grimoire/` (a link to a rule is not an entity). */
+  ruleKeys: string[]
+  diagnostics: VaultDiagnostic[]
+}
+
+export interface AdventureCandidate {
+  name: string
+  /** True when the folder holds an `Aventure.md` (AD-2). */
+  hasAdventureFile: boolean
+}
+
+export interface AdventureChoice {
+  adventure: string | null
+  diagnostics: VaultDiagnostic[]
+}

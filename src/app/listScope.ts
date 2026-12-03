@@ -1,5 +1,6 @@
-import { ADVENTURE_FILE, ADVENTURES_DIR, GRIMOIRE_DIR, MARKDOWN_EXTENSION } from '../domain/glossary'
+import { ADVENTURE_FILE, ADVENTURES_DIR, GRIMOIRE_DIR } from '../domain/glossary'
 import { sameName } from '../domain/names'
+import { isMarkdownFile } from '../domain/paths'
 import { chooseAdventure, isInScope } from '../domain/vault'
 import type { VaultEntry, VaultReader } from '../ports'
 
@@ -15,7 +16,7 @@ const findFolder = (entries: VaultEntry[], name: string) => entries.find((e) => 
 /** Every `.md` file below the given entries; other files are never read. The folders walked go into `folderIds`. */
 async function walk(reader: VaultReader, entries: VaultEntry[], prefix: string, folderIds: string[]): Promise<ScopeFile[]> {
   const files: ScopeFile[] = entries
-    .filter((entry) => !entry.isFolder && entry.name.toLowerCase().endsWith(MARKDOWN_EXTENSION))
+    .filter((entry) => !entry.isFolder && isMarkdownFile(entry.name))
     .map((entry) => ({ id: entry.id, path: `${prefix}/${entry.name.normalize('NFC')}`, checksum: entry.checksum }))
   const folders = entries.filter((entry) => entry.isFolder)
   folderIds.push(...folders.map((folder) => folder.id))

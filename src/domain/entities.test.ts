@@ -171,6 +171,25 @@ describe('linkName', () => {
     expect(linkName('Dr.No')).toMatchObject({ name: 'Dr.No', attachment: false })
     expect(linkName('livre.PDF')?.attachment).toBe(true)
   })
+
+  it('drops .md whatever its case, and trims the segments and the name', () => {
+    expect(linkName('Lieux/Port Ulysse.md#Quai')?.name).toBe('Port Ulysse')
+    expect(linkName('Fiche.MD')).toMatchObject({ name: 'Fiche', attachment: false })
+    expect(linkName('Zéphine')?.name).toBe('Zéphine')
+    expect(linkName(' Grimoire / Repos ')).toMatchObject({ name: 'Repos', inGrimoire: true })
+    expect(linkName(' Port Ulysse .md ')?.name).toBe('Port Ulysse')
+  })
+
+  it('is null for an empty link or a session file', () => {
+    expect(linkName('')).toBeNull()
+    expect(linkName(' / #Quai')).toBeNull()
+    expect(linkName('Séances/05 - Main tendue/Préparation.md')).toBeNull()
+  })
+
+  it('marks a known attachment extension, not an unknown one', () => {
+    expect(linkName('plan.pdf')?.attachment).toBe(true)
+    expect(linkName('plan.xyz')?.attachment).toBe(false)
+  })
 })
 
 const ZEPHINE = [

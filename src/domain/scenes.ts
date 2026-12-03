@@ -1,4 +1,5 @@
 import type { SceneKey } from './entities'
+import { sameSceneTitle } from './names'
 import type { Part } from './preparation'
 
 // Scene being read and scene being played (AD-10). Pure logic: the
@@ -13,8 +14,6 @@ export interface SceneRef {
   /** Title of its part, as written. */
   partTitle: string
 }
-
-const sameTitle = (a: string, b: string) => a.normalize('NFC').trim() === b.normalize('NFC').trim()
 
 function refOf(parts: readonly Part[], partIndex: number, sceneIndex: number): SceneRef {
   const part = parts[partIndex]
@@ -43,7 +42,7 @@ export function locateScene(parts: readonly Part[], key: SceneKey): SceneRef | n
   const partIndex = key.part - 1
   const part = parts[partIndex]
   if (!part) return null
-  const byTitle = part.scenes.findIndex((scene) => sameTitle(scene.title, key.title))
+  const byTitle = part.scenes.findIndex((scene) => sameSceneTitle(scene.title, key.title))
   if (byTitle >= 0) return refOf(parts, partIndex, byTitle)
   const byRank = key.scene - 1
   return byRank >= 0 && byRank < part.scenes.length ? refOf(parts, partIndex, byRank) : null
