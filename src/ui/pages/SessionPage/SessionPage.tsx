@@ -3,7 +3,7 @@ import type { SessionApp } from '../../../app/session'
 import type { Block } from '../../../domain/preparation'
 import { Message } from '../../atoms/Message'
 import { EntityLinksContext, type EntityLinks } from '../../entityLinks'
-import { missingSessionLabel, sessionLabel } from '../../labels'
+import { APP_TITLE, LOADING, missingSessionLabel, OFFLINE_EMPTY, preparationMetaLabel, RECONNECT_LABEL, sessionLabel } from '../../labels'
 import { SessionPicker } from '../../molecules/SessionPicker'
 import { StatusNotice } from '../../molecules/StatusNotice'
 import { BlockList } from '../../organisms/BlockList'
@@ -12,7 +12,6 @@ import { SessionOutline } from '../../organisms/SessionOutline'
 import { SignInPanel } from '../../organisms/SignInPanel'
 import { SingleColumn } from '../../templates/SingleColumn'
 import { ThreeColumns } from '../../templates/ThreeColumns'
-import { LOADING, OFFLINE_EMPTY } from './messages'
 import { PanelColumn } from './PanelColumn'
 import { sessionIdentity } from './sessionIdentity'
 import { SessionNotices } from './SessionNotices'
@@ -26,8 +25,6 @@ import { VaultStatus } from './VaultStatus'
 export interface SessionPageProps {
   app: SessionApp
 }
-
-const TITLE = 'Journal de quête'
 
 const renderBlocks = (blocks: readonly Block[]) => <BlockList blocks={blocks} />
 
@@ -58,7 +55,7 @@ export function SessionPage({ app }: SessionPageProps) {
 
   if (!snapshot) {
     return (
-      <SingleColumn title={TITLE}>
+      <SingleColumn title={APP_TITLE}>
         <Message>{LOADING}</Message>
       </SingleColumn>
     )
@@ -67,9 +64,9 @@ export function SessionPage({ app }: SessionPageProps) {
   // Nothing on this device yet: signing in comes first.
   if (!snapshot.cached && !signedIn) {
     return (
-      <SingleColumn title={TITLE}>
+      <SingleColumn title={APP_TITLE}>
         {!vault.online && <StatusNotice>{OFFLINE_EMPTY}</StatusNotice>}
-        <SignInPanel onSignIn={vault.signIn} busy={signingIn} label={signInError || syncError ? 'Se reconnecter' : undefined}>
+        <SignInPanel onSignIn={vault.signIn} busy={signingIn} label={signInError || syncError ? RECONNECT_LABEL : undefined}>
           <SignInNotice error={signInError} />
         </SignInPanel>
       </SingleColumn>
@@ -81,7 +78,7 @@ export function SessionPage({ app }: SessionPageProps) {
   return (
     <EntityLinksContext value={links}>
       <ThreeColumns
-        title={TITLE}
+        title={APP_TITLE}
         readingRef={readingRef}
         outline={
           preparation && (
@@ -96,7 +93,7 @@ export function SessionPage({ app }: SessionPageProps) {
                 />
               }
               notice={snapshot.missingSession === null ? undefined : missingSessionLabel(snapshot.missingSession)}
-              meta={`${preparation.adventure} · Préparation.md`}
+              meta={preparationMetaLabel(preparation.adventure)}
               parts={preparation.content.parts}
               onSelectScene={scrollToScene}
               statusOf={scenes.statusOf}

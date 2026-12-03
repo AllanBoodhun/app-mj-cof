@@ -1,4 +1,4 @@
-import { sceneLabel, UNTITLED_SCENE_LABEL } from '../../labels'
+import { sceneLabel, TITLE_SEPARATOR, UNTITLED_SCENE_LABEL } from '../../labels'
 import styles from './SceneHeading.module.scss'
 
 export interface SceneHeadingProps {
@@ -12,7 +12,7 @@ export function SceneHeading({ number, title }: SceneHeadingProps) {
   return (
     <h2 className={styles.heading}>
       <span className={styles.number}>{sceneLabel(number)}</span>
-      {' — '}
+      {TITLE_SEPARATOR}
       {title || UNTITLED_SCENE_LABEL}
     </h2>
   )

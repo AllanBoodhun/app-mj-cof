@@ -1,14 +1,6 @@
-import {
-  isVaultError,
-  type AuthSession,
-  type FileCache,
-  type LocalState,
-  type TabLock,
-  type VaultChanges,
-  type VaultErrorKind,
-  type VaultReader,
-} from '../ports'
+import type { AuthSession, FileCache, LocalState, TabLock, VaultChanges, VaultReader } from '../ports'
 import { createCurrentSession } from './currentSession'
+import { toErrorState, type ErrorState } from './errorState'
 import { createSceneTracker, type TabRole } from './sceneTracker'
 import { createSessionSync } from './sessionSync'
 import { snapshotFromCache } from './snapshot'
@@ -18,7 +10,7 @@ export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
 export type { PollState, SyncState } from './sessionSync'
 export { sameContent, type OpenedPreparation, type SessionChoice, type VaultSnapshot } from './snapshot'
 
-export type SignInResult = { status: 'ok' } | { status: 'error'; kind: VaultErrorKind; detail?: string }
+export type SignInResult = { status: 'ok' } | ({ status: 'error' } & ErrorState)
 
 export interface SessionAppDeps {
   auth: AuthSession
@@ -42,7 +34,7 @@ export function createSessionApp({ auth, vault, cache, state, lock, isOnline = (
   const current = createCurrentSession({ state, leads: () => sceneTracker.role() === 'leader' })
   const snapshot = (fix: boolean) => snapshotFromCache(cache, current, fix)
   const pollSnapshot = () => snapshotFromCache(cache, current, true, true)
-  const { savedRootFolder, sync, poll } = createSessionSync({ auth, vault, cache, state, snapshot, pollSnapshot })
+  const { savedRootFolder, sync, poll } = createSessionSync({ vault, cache, state, snapshot, pollSnapshot })
 
   return {
     /** Scene being played and leading tab (AD-10). */
@@ -67,8 +59,7 @@ export function createSessionApp({ auth, vault, cache, state, lock, isOnline = (
         await auth.signIn()
         return { status: 'ok' }
       } catch (error) {
-        if (isVaultError(error)) return { status: 'error', kind: error.kind, detail: error.detail }
-        return { status: 'error', kind: 'forbidden', detail: String(error) }
+        return { status: 'error', ...toErrorState(error, 'forbidden') }
       }
     },
 

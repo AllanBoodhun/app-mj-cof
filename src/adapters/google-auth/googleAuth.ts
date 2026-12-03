@@ -59,12 +59,15 @@ export function createGoogleAuth(clientId: string): AuthSession {
         error_callback: onClientError,
       }),
     )
+    // The caller still gets the failure through the returned promise; this only forgets it,
+    // so that Allan's next click on « Se connecter » loads Google's script again.
     clientPromise.catch(() => {
       clientPromise = null
     })
     return clientPromise
   }
-  // Start loading right away so that signIn() opens the popup within the click.
+  // Start loading right away so that signIn() opens the popup within the click. A failure here
+  // is not Allan's yet: `signIn` loads again and reports it (offline) when he clicks.
   if (clientId) getClient().catch(() => undefined)
 
   return {

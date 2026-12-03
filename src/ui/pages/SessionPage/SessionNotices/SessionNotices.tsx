@@ -1,8 +1,8 @@
 import type { VaultSnapshot } from '../../../../app/session'
+import { DETAILS_LABEL, RECONNECT_LABEL, RETRY, SIGN_IN } from '../../../labels'
 import { AwayBanner } from '../../../molecules/AwayBanner'
 import { ReadingBanner } from '../../../molecules/ReadingBanner'
 import { StatusLine, type StatusLineAction } from '../../../molecules/StatusLine'
-import { DETAILS_LABEL, RECONNECT, RETRY, SIGN_IN } from '../messages'
 import type { SceneState } from '../useSceneState'
 import type { VaultState } from '../useVault'
 import { statusLineState } from '../VaultStatus'
@@ -33,7 +33,7 @@ export function SessionNotices({ snapshot, vault, scenes, onReturn, onDetails }:
     diagnostics: snapshot.diagnostics.length,
   })
   const actions: Record<NonNullable<typeof state.action>, StatusLineAction> = {
-    reconnect: { label: RECONNECT, onClick: vault.signIn, disabled: vault.signingIn },
+    reconnect: { label: RECONNECT_LABEL, onClick: vault.signIn, disabled: vault.signingIn },
     retry: { label: RETRY, onClick: vault.sync, disabled: vault.syncing },
     'sign-in': { label: SIGN_IN, onClick: vault.signIn, disabled: vault.signingIn },
   }

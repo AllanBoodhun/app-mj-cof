@@ -3,6 +3,7 @@ import type { Part } from '../../../domain/preparation'
 import { Button } from '../../atoms/Button'
 import { ProgressBar } from '../../atoms/ProgressBar'
 import {
+  EMPTY_OUTLINE_LABEL,
   RECONNECT_LABEL,
   REFRESH_PAUSED_LABEL,
   refreshedAtLabel,
@@ -81,7 +82,7 @@ export function SessionOutline({
         {meta && <p className={styles.meta}>{meta}</p>}
         {total > 0 && <ProgressBar value={playingRank} max={total} label={SCENE_PROGRESS_LABEL} />}
       </header>
-      {parts.length === 0 && <p className={styles.meta}>Cette préparation n'a encore ni partie (#) ni scène (##).</p>}
+      {parts.length === 0 && <p className={styles.meta}>{EMPTY_OUTLINE_LABEL}</p>}
       {parts.map((part, partIndex) => (
         <div key={partIndex} className={styles.part}>
           <h3 className={styles.partLabel}>{part.title || UNTITLED_PART_LABEL}</h3>

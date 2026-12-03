@@ -1,17 +1,18 @@
 import type { Callout } from '../../../domain/preparation'
 import type { BadgeTone } from '../../atoms/KindBadge'
+import { CALLOUT_BADGE_LABELS } from '../../labels'
 
 export type CalloutKindName = Callout['kind']
 
-/** Badge text and colour of each callout type (DESIGN.md, Components: Bloc typé). */
-const BADGES: Record<Exclude<CalloutKindName, 'generique'>, { label: string; tone: BadgeTone }> = {
-  lire: { label: 'À LIRE', tone: 'read-aloud' },
-  pnj: { label: 'PNJ', tone: 'npc' },
-  secret: { label: 'SECRET MJ', tone: 'secret' },
-  stats: { label: 'STATS', tone: 'stats' },
-  'hors-source': { label: 'HORS SOURCE', tone: 'off-source' },
-  rencontres: { label: 'RENCONTRES', tone: 'encounters' },
-  regle: { label: 'RÈGLE', tone: 'rule' },
+/** Badge colour of each callout type (DESIGN.md, Components: Bloc typé); its text is in the labels. */
+const TONES: Record<Exclude<CalloutKindName, 'generique'>, BadgeTone> = {
+  lire: 'read-aloud',
+  pnj: 'npc',
+  secret: 'secret',
+  stats: 'stats',
+  'hors-source': 'off-source',
+  rencontres: 'encounters',
+  regle: 'rule',
 }
 
 /** Types folded by default (EXPERIENCE.md); every other type, generic ones included, starts open. */
@@ -20,7 +21,7 @@ const FOLDED_BY_DEFAULT: ReadonlySet<CalloutKindName> = new Set(['pnj', 'secret'
 /** Badge of a callout; a generic callout shows its original type in a neutral badge. */
 export function calloutBadge(kind: CalloutKindName, rawKind: string): { label: string; tone: BadgeTone } {
   if (kind === 'generique') return { label: rawKind.toLocaleUpperCase('fr'), tone: 'neutral' }
-  return BADGES[kind]
+  return { label: CALLOUT_BADGE_LABELS[kind], tone: TONES[kind] }
 }
 
 /** Opening state when the screen opens: Obsidian's `+` / `-` wins over the default of the type. */

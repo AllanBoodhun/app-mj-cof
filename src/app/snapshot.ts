@@ -1,9 +1,8 @@
 import { entityCards, sessionEntities, type EntityCard, type SessionEntities } from '../domain/entities'
 import type { Outline, Preparation } from '../domain/preparation'
 import { buildVaultModel, proposedSession, type VaultDiagnostic, type VaultModel, type VaultSession } from '../domain/vault'
-import type { FileCache } from '../ports'
+import { SYNC_DIAGNOSTICS_KEY, type FileCache } from '../ports'
 import type { CurrentSession } from './currentSession'
-import { SYNC_DIAGNOSTICS_KEY } from './syncVault'
 
 export interface OpenedPreparation {
   adventure: string
@@ -70,6 +69,7 @@ async function storedDiagnostics(cache: FileCache): Promise<VaultDiagnostic[]> {
     const parsed: unknown = JSON.parse((await cache.getMeta(SYNC_DIAGNOSTICS_KEY)) ?? '[]')
     return Array.isArray(parsed) ? (parsed as VaultDiagnostic[]) : []
   } catch {
+    // Unreadable diagnostics (not JSON): Allan sees those of the model only, until the next sync rewrites them.
     return []
   }
 }
@@ -138,6 +138,8 @@ export async function snapshotFromCache(
     }
   } catch {
     // No usable IndexedDB (private browsing, blocked storage): behave as an empty cache.
+    // The sync cannot write the cache either: Allan gets an empty screen with the offline
+    // error (« Le grimoire est hors de portée… »), never a crash.
     return EMPTY
   }
 }

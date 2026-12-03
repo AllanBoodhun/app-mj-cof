@@ -1,11 +1,14 @@
 import type { VaultDiagnostic } from '../domain/vault'
 import {
   isVaultError,
+  SCOPE_FOLDERS_KEY,
+  SYNC_DIAGNOSTICS_KEY,
   type CachedFile,
   type FileCache,
   type VaultErrorKind,
   type VaultReader,
 } from '../ports'
+import { toErrorState, type ErrorState } from './errorState'
 import { listScope, type ScopeFile } from './listScope'
 
 export interface SyncDeps {
@@ -15,20 +18,12 @@ export interface SyncDeps {
 
 export type SyncResult =
   | { status: 'ok'; read: number; removed: number; diagnostics: VaultDiagnostic[] }
-  | { status: 'error'; kind: VaultErrorKind; detail?: string }
+  | ({ status: 'error' } & ErrorState)
 
 /** Drive calls (listings and reads) in flight at the same time, to stay well under Drive's rate limits. */
 const CONCURRENCY = 4
 /** Per-file failures after which the last valid version is kept (AD-6). */
 const UNREADABLE: ReadonlySet<VaultErrorKind> = new Set(['not-found', 'forbidden'])
-/** `FileCache` meta key holding the last successful sync's diagnostics, as JSON. */
-export const SYNC_DIAGNOSTICS_KEY = 'sync-diagnostics'
-/**
- * `FileCache` meta key holding the IDs of the folders the last successful sync
- * listed (root, `Aventures/`, every adventure folder, every folder walked), as
- * JSON: a Drive change inside one of them may alter the scope.
- */
-export const SCOPE_FOLDERS_KEY = 'scope-folders'
 
 /** Wraps a reader so that at most `limit` of its calls run at once. */
 function limitReader(reader: VaultReader, limit: number): VaultReader {
@@ -116,7 +111,6 @@ export async function syncVault({ reader, cache }: SyncDeps, rootId: string): Pr
 
     return { status: 'ok', read: changed.length, removed: gone.length, diagnostics }
   } catch (error) {
-    if (isVaultError(error)) return { status: 'error', kind: error.kind, detail: error.detail }
-    return { status: 'error', kind: 'offline', detail: String(error) }
+    return { status: 'error', ...toErrorState(error, 'offline') }
   }
 }

@@ -1,5 +1,5 @@
 import type { VaultErrorKind } from '../../../../app/session'
-import { NEEDS_SIGN_IN, STATUS_LINE } from '../messages'
+import { NEEDS_SIGN_IN, STATUS_LINE } from '../../../labels'
 
 export interface StatusLineInput {
   online: boolean

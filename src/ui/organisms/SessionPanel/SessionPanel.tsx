@@ -1,5 +1,5 @@
 import type { EntityGroup } from '../../../domain/entities'
-import { ENTITY_GROUP_LABELS, NO_NPC_LABEL } from '../../labels'
+import { ENTITY_GROUP_LABELS, NO_NPC_LABEL, SESSION_PANEL_LABEL } from '../../labels'
 import { EntityRow } from '../../molecules/EntityRow'
 import styles from './SessionPanel.module.scss'
 
@@ -16,7 +16,7 @@ export interface SessionPanelProps {
  */
 export function SessionPanel({ groups, onOpen }: SessionPanelProps) {
   return (
-    <aside className={styles.panel} aria-label="Panneau de séance">
+    <aside className={styles.panel} aria-label={SESSION_PANEL_LABEL}>
       {groups.map(({ kind, entities }) => {
         if (entities.length === 0 && kind !== 'npc') return null
         const titleId = `session-panel-${kind}`

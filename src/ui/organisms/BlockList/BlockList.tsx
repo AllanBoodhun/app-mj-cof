@@ -1,4 +1,5 @@
 import type { Block, CellAlign, List, Table } from '../../../domain/preparation'
+import { TASK_DONE_LABEL, TASK_TODO_LABEL } from '../../labels'
 import { CalloutBlock } from '../../molecules/CalloutBlock'
 import { InlineContent } from '../../molecules/InlineContent'
 import { stableKeys } from '../../stableKeys'
@@ -86,7 +87,7 @@ function ListView({ list }: { list: List }) {
   const items = list.items.map((item, index) => (
     <li key={index} className={item.checked === null ? undefined : styles.task}>
       {item.checked !== null && (
-        <span className={styles.check} role="img" aria-label={item.checked ? 'fait' : 'à faire'}>
+        <span className={styles.check} role="img" aria-label={item.checked ? TASK_DONE_LABEL : TASK_TODO_LABEL}>
           {item.checked ? '☑' : '☐'}
         </span>
       )}

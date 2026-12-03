@@ -1,6 +1,6 @@
 import type { Part } from '../domain/preparation'
 import { locateScene, parseSceneKey, sceneAt, serializeSceneKey, type SceneRef } from '../domain/scenes'
-import type { LocalState, TabLock } from '../ports'
+import { LEAD_LOCK, playingSceneKey, type LocalState, type TabLock } from '../ports'
 
 /** Whether this tab leads the session (AD-10); `pending` until the lock answers. */
 export type TabRole = 'pending' | 'leader' | 'follower'
@@ -20,12 +20,7 @@ export interface SceneTrackerDeps {
   lock: TabLock
 }
 
-const LEAD_LOCK = 'cof-mj:lead'
 const NONE: PlayingScene = { status: 'none' }
-
-/** `LocalState` key of the scene being played, per session (adventure, `NN`). */
-export const playingSceneKey = (adventure: string, sessionNumber: number) =>
-  `playing-scene:${adventure}:${sessionNumber}`
 
 /**
  * Scene being played, kept per session (AD-10), and the one tab allowed to

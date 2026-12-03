@@ -3,7 +3,8 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { openDB } from 'idb'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { DATABASE_NAME, createIndexedDbFileCache } from './indexedDbFileCache'
+import { CACHE_DATABASE_NAME as DATABASE_NAME } from '../../ports'
+import { createIndexedDbFileCache } from './indexedDbFileCache'
 
 beforeEach(() => {
   // A fresh, empty IndexedDB for every test.

@@ -9,6 +9,7 @@ import {
   regionScene,
   sceneSelector,
 } from '../../organisms/ReadingColumn'
+import { offsetInColumn } from './columnOffset'
 
 /** Rounding slack: a scene brought to the top by the outline counts as read. */
 const TOP_TOLERANCE = 1
@@ -126,7 +127,7 @@ export function useReadingScene(
     else if (previous && previous !== parts && kept) {
       const block = anchorBlock(column, parts, kept)
       if (block) {
-        const gap = block.getBoundingClientRect().top - column.getBoundingClientRect().top + kept.offset
+        const gap = offsetInColumn(column, block) + kept.offset
         if (Math.abs(gap) > ANCHOR_SLACK) column.scrollTop += gap
       }
     }

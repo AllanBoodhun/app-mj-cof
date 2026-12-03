@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react'
 import { Button } from '../../atoms/Button'
 import { TextField } from '../../atoms/TextField'
+import { FOLDER_FIELD_HINT, FOLDER_FIELD_LABEL, FOLDER_FIELD_PLACEHOLDER, OPEN_FOLDER_LABEL } from '../../labels'
 import styles from './FolderForm.module.scss'
 
 export interface FolderFormProps {
@@ -18,16 +19,16 @@ export function FolderForm({ value, onChange, onSubmit, busy = false }: FolderFo
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
       <TextField
-        label="Dossier du vault"
-        hint="Colle l'adresse du dossier racine dans Drive (…/folders/…) ou son identifiant."
+        label={FOLDER_FIELD_LABEL}
+        hint={FOLDER_FIELD_HINT}
         value={value}
         onChange={onChange}
-        placeholder="https://drive.google.com/drive/folders/…"
+        placeholder={FOLDER_FIELD_PLACEHOLDER}
         autoComplete="off"
         spellCheck={false}
       />
       <Button type="submit" disabled={busy || !value.trim()}>
-        Ouvrir
+        {OPEN_FOLDER_LABEL}
       </Button>
     </form>
   )

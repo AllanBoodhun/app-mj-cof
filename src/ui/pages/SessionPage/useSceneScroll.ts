@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react'
 import { sceneSelector } from '../../organisms/ReadingColumn'
+import { offsetInColumn } from './columnOffset'
 
 /**
  * Scrolls the reading column, and only it, to a scene (EXPERIENCE.md: only Allan's
@@ -12,8 +13,7 @@ export function useSceneScroll() {
     const column = readingRef.current
     const scene = column?.querySelector<HTMLElement>(sceneSelector(number))
     if (!column || !scene) return
-    const top = scene.getBoundingClientRect().top - column.getBoundingClientRect().top + column.scrollTop
-    column.scrollTo({ top })
+    column.scrollTo({ top: offsetInColumn(column, scene) + column.scrollTop })
   }, [])
   return { readingRef, scrollToScene }
 }

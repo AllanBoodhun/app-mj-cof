@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { DETAIL_PREFIX } from '../../labels'
 import styles from './Message.module.scss'
 
 export interface MessageProps {
@@ -12,7 +13,12 @@ export function Message({ tone = 'info', children, detail }: MessageProps) {
   return (
     <div className={`${styles.message} ${styles[tone]}`} role={tone === 'warning' ? 'alert' : 'status'}>
       <p>{children}</p>
-      {detail && <p className={styles.detail}>Détail : {detail}</p>}
+      {detail && (
+        <p className={styles.detail}>
+          {DETAIL_PREFIX}
+          {detail}
+        </p>
+      )}
     </div>
   )
 }

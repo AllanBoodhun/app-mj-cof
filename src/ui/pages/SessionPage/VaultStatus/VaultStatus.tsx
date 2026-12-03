@@ -2,12 +2,11 @@ import { useId, type Ref } from 'react'
 import type { VaultSnapshot } from '../../../../app/session'
 import { Button } from '../../../atoms/Button'
 import { Message } from '../../../atoms/Message'
-import { BACK_TO_LIST_LABEL } from '../../../labels'
-import { FolderForm } from '../../../molecules/FolderForm'
-import { StatusNotice } from '../../../molecules/StatusNotice'
 import {
+  BACK_TO_LIST_LABEL,
   CACHE_KEPT,
   CACHED_NEEDS_SIGN_IN,
+  diagnosticLabel,
   DIAGNOSTICS,
   LOADING,
   NEEDS_SIGN_IN,
@@ -16,11 +15,15 @@ import {
   OFFLINE,
   OFFLINE_EMPTY,
   READ_ERRORS,
-  RECONNECT,
+  RECONNECT_LABEL,
   REFRESHING,
   RETRY,
+  SIGN_IN_TO_REFRESH,
+  SIGNING_IN,
   VAULT_STATUS_TITLE,
-} from '../messages'
+} from '../../../labels'
+import { FolderForm } from '../../../molecules/FolderForm'
+import { StatusNotice } from '../../../molecules/StatusNotice'
 import { SignInNotice } from '../SignInNotice'
 import type { VaultState } from '../useVault'
 import styles from './VaultStatus.module.scss'
@@ -43,7 +46,7 @@ export function VaultStatus({ snapshot, vault, onClose, backRef }: VaultStatusPr
   const titleId = useId()
   const { signedIn, signingIn, signInError, syncError } = vault
   const preparation = snapshot.preparation
-  const reconnect = { label: RECONNECT, onClick: vault.signIn, disabled: signingIn }
+  const reconnect = { label: RECONNECT_LABEL, onClick: vault.signIn, disabled: signingIn }
   const retry = { label: RETRY, onClick: vault.sync, disabled: vault.syncing }
   const kept = preparation ? ` ${CACHE_KEPT}` : ''
 
@@ -66,7 +69,7 @@ export function VaultStatus({ snapshot, vault, onClose, backRef }: VaultStatusPr
       ) : (
         !signedIn && (
           <StatusNotice
-            action={{ label: signingIn ? 'Connexion…' : 'Se connecter pour actualiser', onClick: vault.signIn, disabled: signingIn }}
+            action={{ label: signingIn ? SIGNING_IN : SIGN_IN_TO_REFRESH, onClick: vault.signIn, disabled: signingIn }}
           >
             {CACHED_NEEDS_SIGN_IN}
           </StatusNotice>
@@ -78,7 +81,7 @@ export function VaultStatus({ snapshot, vault, onClose, backRef }: VaultStatusPr
       {vault.syncing && <Message>{snapshot.cached ? REFRESHING : LOADING}</Message>}
       {!preparation && !vault.syncing && (snapshot.cached || vault.synced) && <Message>{NO_PREPARATION}</Message>}
       {snapshot.diagnostics.length > 0 ? (
-        <StatusNotice items={snapshot.diagnostics.map((d) => (d.path ? `${d.path} : ${d.message}` : d.message))}>
+        <StatusNotice items={snapshot.diagnostics.map((d) => (d.path ? diagnosticLabel(d.path, d.message) : d.message))}>
           {DIAGNOSTICS}
         </StatusNotice>
       ) : (

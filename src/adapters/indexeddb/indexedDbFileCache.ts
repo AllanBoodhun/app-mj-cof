@@ -1,19 +1,22 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { CachedFile, FileCache } from '../../ports'
+import {
+  CACHE_DATABASE_NAME,
+  CACHE_DATABASE_PREFIX,
+  CACHE_FORMAT_VERSION,
+  CACHE_META_PREFIX,
+  CACHE_ROOT_ID_KEY,
+  type CachedFile,
+  type FileCache,
+} from '../../ports'
 
 /**
- * Format version of the cache (AD-8). Changing what `files` or `meta` hold
- * increments it: the database becomes `cof-mj-v<N>` and the cache stores of
- * older databases are purged. Any other store (the note outbox of epic 3) is
- * never touched by that purge.
+ * Changing what `files` or `meta` hold increments `CACHE_FORMAT_VERSION` (AD-8):
+ * the database becomes `cof-mj-v<N>` and the cache stores of older databases
+ * are purged. Any other store (the note outbox of epic 3) is never touched by that purge.
  */
-const CACHE_FORMAT_VERSION = 1
-const PREFIX = 'cof-mj-v'
-export const DATABASE_NAME = `${PREFIX}${CACHE_FORMAT_VERSION}`
 
 /** Stores that only hold a copy of Drive, and may therefore be purged. */
 const CACHE_STORES = ['files', 'meta'] as const
-const ROOT_ID_KEY = 'rootId'
 
 interface CacheSchema extends DBSchema {
   files: { key: string; value: CachedFile }
@@ -24,7 +27,7 @@ interface CacheSchema extends DBSchema {
 async function purgeOlderCaches(): Promise<void> {
   const databases = (await indexedDB.databases?.()) ?? []
   for (const { name } of databases) {
-    const match = name ? new RegExp(`^${PREFIX}(\\d+)$`).exec(name) : null
+    const match = name ? new RegExp(`^${CACHE_DATABASE_PREFIX}(\\d+)$`).exec(name) : null
     if (!name || !match || Number(match[1]) >= CACHE_FORMAT_VERSION) continue
     const old = await openDB(name)
     try {
@@ -43,15 +46,18 @@ export function createIndexedDbFileCache(): FileCache {
   let dbPromise: Promise<IDBPDatabase<CacheSchema>> | null = null
   const db = () => {
     dbPromise ??= (async () => {
-      // A failed purge must not prevent reading the current cache.
+      // A failed purge must not prevent reading the current cache: Allan reads as usual,
+      // and an older database merely keeps its stale copy on the device.
       await purgeOlderCaches().catch(() => undefined)
-      return openDB<CacheSchema>(DATABASE_NAME, 1, {
+      return openDB<CacheSchema>(CACHE_DATABASE_NAME, 1, {
         upgrade(database) {
           if (!database.objectStoreNames.contains('files')) database.createObjectStore('files', { keyPath: 'id' })
           if (!database.objectStoreNames.contains('meta')) database.createObjectStore('meta')
         },
       })
     })()
+    // The caller still gets the failure through the returned promise; this only forgets it,
+    // so that the next call tries to open the database again instead of failing forever.
     dbPromise.catch(() => {
       dbPromise = null
     })
@@ -67,13 +73,13 @@ export function createIndexedDbFileCache(): FileCache {
     },
     delete: async (id) => (await db()).delete('files', id),
     clear: async () => (await db()).clear('files'),
-    getRootId: async () => (await (await db()).get('meta', ROOT_ID_KEY)) ?? null,
+    getRootId: async () => (await (await db()).get('meta', CACHE_ROOT_ID_KEY)) ?? null,
     async setRootId(rootId) {
-      await (await db()).put('meta', rootId, ROOT_ID_KEY)
+      await (await db()).put('meta', rootId, CACHE_ROOT_ID_KEY)
     },
-    getMeta: async (key) => (await (await db()).get('meta', `x:${key}`)) ?? null,
+    getMeta: async (key) => (await (await db()).get('meta', CACHE_META_PREFIX + key)) ?? null,
     async setMeta(key, value) {
-      await (await db()).put('meta', value, `x:${key}`)
+      await (await db()).put('meta', value, CACHE_META_PREFIX + key)
     },
   }
 }

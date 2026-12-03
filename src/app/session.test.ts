@@ -9,6 +9,9 @@ import { createMemoryLocalState, createMemoryLocalStore } from '../adapters/memo
 import { createMemoryTabLock } from '../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges, noVaultChanges } from '../adapters/memory/memoryVaultChanges'
 import {
+  CHANGES_TOKEN_KEY,
+  currentSessionKey,
+  playingSceneKey,
   VaultError,
   type AuthSession,
   type FileCache,
@@ -17,10 +20,7 @@ import {
   type VaultChanges,
   type VaultReader,
 } from '../ports'
-import { currentSessionKey } from './currentSession'
-import { playingSceneKey } from './sceneTracker'
 import { createSessionApp, sameContent, type OpenedPreparation, type PlayingScene, type TabRole } from './session'
-import { CHANGES_TOKEN_KEY } from './sessionSync'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
 const FOLDER_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz012345'
@@ -158,7 +158,7 @@ describe('createSessionApp: cache first, then sync', () => {
     const result = await app.sync(LOCAL_ROOT_ID)
 
     expect(result).toMatchObject({ status: 'error', kind: 'auth-expired', snapshot: { preparation: EXPECTED_SESSION } })
-    expect(auth.invalidate).toHaveBeenCalledOnce()
+    expect(auth.invalidate).not.toHaveBeenCalled()
   })
 
   it('shows the last sync diagnostics after a reload, each once', async () => {
@@ -201,6 +201,26 @@ describe('createSessionApp: root folder', () => {
     await app.sync(`https://drive.google.com/drive/folders/${FOLDER_ID}?usp=sharing`)
     expect(await app.sync('mon dossier')).toMatchObject({ status: 'error', kind: 'not-found' })
     expect(app.savedRootFolder()).toBe(FOLDER_ID)
+  })
+  it('Synchro vers un nouveau dossier qui échoue: keeps the chosen folder, while the reading stays on the cached one', async () => {
+    const reader = localVaultReader(FIXTURE)
+    const vault: VaultReader = {
+      listChildren: async (id) => {
+        if (id === FOLDER_ID) throw new VaultError('forbidden', 'refusé')
+        return reader.listChildren(id)
+      },
+      readText: (id) => reader.readText(id),
+    }
+    const cache = createMemoryFileCache()
+    const app = appWith(vault, cache)
+    await app.sync(LOCAL_ROOT_ID)
+
+    const failed = await app.sync(FOLDER_ID)
+
+    expect(failed).toMatchObject({ status: 'error', kind: 'forbidden', detail: 'refusé', snapshot: { preparation: EXPECTED_SESSION } })
+    expect(app.savedRootFolder()).toBe(FOLDER_ID)
+    expect(await cache.getRootId()).toBe(LOCAL_ROOT_ID)
+    expect((await app.loadFromCache()).preparation).toEqual(EXPECTED_SESSION)
   })
 })
 
@@ -426,7 +446,7 @@ describe('createSessionApp: background refresh', () => {
     const expired = failingVault(new VaultError('auth-expired'))
     const cut = createSessionApp({ auth: tab.auth, vault: expired, cache: tab.cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
     expect(await cut.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'error', kind: 'auth-expired' })
-    expect(tab.auth.invalidate).toHaveBeenCalledOnce()
+    expect(tab.auth.invalidate).not.toHaveBeenCalled()
   })
 
   it('never overlaps a sync: a refresh asked during one is skipped', async () => {

@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
 import { buildVaultModel, proposedSession } from '../domain/vault'
-import { VaultError, type FileCache, type VaultEntry, type VaultReader } from '../ports'
-import { SCOPE_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, syncVault } from './syncVault'
+import { SCOPE_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, VaultError, type FileCache, type VaultEntry, type VaultReader } from '../ports'
+import { syncVault } from './syncVault'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
 const ADV = "Aventures/La Crypte d'Essai"

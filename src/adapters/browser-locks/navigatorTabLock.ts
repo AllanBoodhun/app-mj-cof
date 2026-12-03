@@ -35,9 +35,11 @@ export function createNavigatorTabLock(): TabLock {
           if (lock) return lead()
           if (given()) return undefined
           onWait()
+          // Rejected by our own abort (the tab gave up waiting), or by the lock API: `fallback` tells them apart.
           locks.request(name, { signal: controller.signal }, lead).catch(fallback)
           return undefined
         })
+        // Same: the API failing leads (Allan can play the scene), our own abort does nothing.
         .catch(fallback)
       return () => {
         controller.abort()

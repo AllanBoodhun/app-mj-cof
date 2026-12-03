@@ -1,0 +1,50 @@
+/**
+ * Every name the application keeps on the device (AD-7, AD-8, AD-10), in one
+ * place: the adapters take their database and prefixes here, `app/` its keys.
+ * Each value is read back by the previous versions' data: never change one.
+ *
+ * Two root folders are kept, on purpose:
+ * - the chosen one (`CHOSEN_ROOT_FOLDER`, in `LocalState`), written as soon as
+ *   Allan submits a folder, even if the sync then fails;
+ * - the cache's one (`FileCache.getRootId`, under `CACHE_ROOT_ID_KEY`), written
+ *   only once a sync of that folder succeeded: the files on the device come from it.
+ * After a failed sync towards a new folder they differ: the form shows the
+ * chosen folder, the reading still shows the cache's.
+ */
+
+/** Format version of the cache (AD-8): changing what its stores hold increments it, and older databases are purged. */
+export const CACHE_FORMAT_VERSION = 1
+/** Start of the name of every cache database, followed by its format version. */
+export const CACHE_DATABASE_PREFIX = 'cof-mj-v'
+/** IndexedDB database of the current cache format, e.g. `cof-mj-v1`. */
+export const CACHE_DATABASE_NAME = `${CACHE_DATABASE_PREFIX}${CACHE_FORMAT_VERSION}`
+/** Key, in the cache's `meta` store, of the root folder the cached files come from (`FileCache.getRootId`). */
+export const CACHE_ROOT_ID_KEY = 'rootId'
+/** Prefix, in the cache's `meta` store, of the keys given to `FileCache.getMeta` / `setMeta`, so that none meets `rootId`. */
+export const CACHE_META_PREFIX = 'x:'
+
+/** Prefix of every `LocalState` key in `localStorage`, shared with nothing else of the origin. */
+export const LOCAL_STATE_PREFIX = 'cof-mj:'
+/**
+ * `LocalState` key of the root folder Allan chose, kept even when the sync fails. Differs from
+ * the cache's root folder (`FileCache.getRootId`) after a failed sync towards a new folder.
+ */
+export const CHOSEN_ROOT_FOLDER = 'vault-root'
+/** `LocalState` key of the current session of an adventure (AD-10), holding its integer `NN`. */
+export const currentSessionKey = (adventure: string) => `current-session:${adventure}`
+/** `LocalState` key of the scene being played, per session (adventure, `NN`) (AD-10). */
+export const playingSceneKey = (adventure: string, sessionNumber: number) => `playing-scene:${adventure}:${sessionNumber}`
+
+/** Name of the lock shared by the tabs of the browser: its holder leads the session (AD-10). */
+export const LEAD_LOCK = 'cof-mj:lead'
+
+/** `FileCache` meta key holding the last successful sync's diagnostics, as JSON. */
+export const SYNC_DIAGNOSTICS_KEY = 'sync-diagnostics'
+/**
+ * `FileCache` meta key holding the IDs of the folders the last successful sync
+ * listed (root, `Aventures/`, every adventure folder, every folder walked), as
+ * JSON: a Drive change inside one of them may alter the scope.
+ */
+export const SCOPE_FOLDERS_KEY = 'scope-folders'
+/** `FileCache` meta key holding the Drive page token the next refresh lists changes from. */
+export const CHANGES_TOKEN_KEY = 'changes-token'

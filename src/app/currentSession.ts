@@ -1,8 +1,5 @@
 import { proposedSession, type VaultModel, type VaultSession } from '../domain/vault'
-import type { LocalState } from '../ports'
-
-/** `LocalState` key of the current session of an adventure (AD-10), holding its integer `NN`. */
-export const currentSessionKey = (adventure: string) => `current-session:${adventure}`
+import { currentSessionKey, type LocalState } from '../ports'
 
 /** The integer `NN` of a stored value, or null when there is none or it is not one. */
 function storedNumber(value: string | null): number | null {

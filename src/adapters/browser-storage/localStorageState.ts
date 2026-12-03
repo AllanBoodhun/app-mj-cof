@@ -1,22 +1,23 @@
-import type { LocalState } from '../../ports'
-
-const PREFIX = 'cof-mj:'
+import { LOCAL_STATE_PREFIX, type LocalState } from '../../ports'
 
 /** Minimal LocalState over localStorage; failures (private mode, quota) are ignored. */
 export function createLocalStorageState(): LocalState {
   return {
     get(key) {
       try {
-        return window.localStorage.getItem(PREFIX + key)
+        return window.localStorage.getItem(LOCAL_STATE_PREFIX + key)
       } catch {
+        // Storage blocked (private mode, site data refused): Allan sees the app as on a first visit,
+        // with an empty folder field, the proposed session and no scene played.
         return null
       }
     },
     set(key, value) {
       try {
-        window.localStorage.setItem(PREFIX + key, value)
+        window.localStorage.setItem(LOCAL_STATE_PREFIX + key, value)
       } catch {
-        // Not persisted on this device; the field still works for this visit.
+        // Storage blocked or full: not persisted on this device. Allan sees no difference during
+        // this visit; after a reload, the folder, the session or the scene must be given again.
       }
     },
     subscribe(key, listener) {
@@ -24,7 +25,7 @@ export function createLocalStorageState(): LocalState {
       // a null key means the whole storage was cleared, i.e. every key changed.
       const onStorage = (event: StorageEvent) => {
         if (event.storageArea !== window.localStorage) return
-        if (event.key === PREFIX + key) listener(event.newValue)
+        if (event.key === LOCAL_STATE_PREFIX + key) listener(event.newValue)
         else if (event.key === null) listener(null)
       }
       window.addEventListener('storage', onStorage)

@@ -1,5 +1,5 @@
 import { Message } from '../../../atoms/Message'
-import { SIGN_IN_ERRORS } from '../messages'
+import { SIGN_IN_ERRORS } from '../../../labels'
 import type { SignInError } from '../useVault'
 
 export interface SignInNoticeProps {
