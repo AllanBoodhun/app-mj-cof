@@ -37,7 +37,11 @@ export function SessionPicker({ number, title, sessions, onChoose }: SessionPick
     sessions.findIndex((session) => session.number === number),
     0,
   )
-  const [active, setActive] = useState(currentIndex)
+  // The active option is kept by its `NN`, not its rank: a session added or removed while the
+  // list is open never shifts it. When it leaves the list, no option is active (-1).
+  const [activeNumber, setActiveNumber] = useState<number | null>(sessions[currentIndex]?.number ?? null)
+  const active = activeNumber === null ? -1 : sessions.findIndex((session) => session.number === activeNumber)
+  const setActive = (index: number) => setActiveNumber(sessions[index]?.number ?? null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
 
@@ -102,7 +106,7 @@ export function SessionPicker({ number, title, sessions, onChoose }: SessionPick
         id={`${id}-list`}
         role="listbox"
         aria-label={SESSION_PICKER_LABEL}
-        aria-activedescendant={open && sessions.length > 0 ? optionId(active) : undefined}
+        aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
         tabIndex={-1}
         hidden={!open}
         className={styles.list}

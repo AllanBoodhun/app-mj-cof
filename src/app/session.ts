@@ -9,7 +9,7 @@ import {
   type VaultReader,
 } from '../ports'
 import { createCurrentSession } from './currentSession'
-import { createSceneTracker } from './sceneTracker'
+import { createSceneTracker, type TabRole } from './sceneTracker'
 import { createSessionSync } from './sessionSync'
 import { snapshotFromCache } from './snapshot'
 
@@ -47,6 +47,17 @@ export function createSessionApp({ auth, vault, cache, state, lock, isOnline = (
   return {
     /** Scene being played and leading tab (AD-10). */
     ...sceneTracker,
+
+    /**
+     * Asks to lead the session; `onRole` hears each change of role. A tab that
+     * becomes the leader keeps on the device the session it has fixed (AD-10).
+     */
+    lead(onRole: (role: TabRole) => void): () => void {
+      return sceneTracker.lead((role) => {
+        if (role === 'leader') current.keep()
+        onRole(role)
+      })
+    },
 
     isSignedIn: () => auth.isSignedIn(),
     isOnline,

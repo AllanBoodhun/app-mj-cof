@@ -14,6 +14,7 @@ import { SingleColumn } from '../../templates/SingleColumn'
 import { ThreeColumns } from '../../templates/ThreeColumns'
 import { LOADING, OFFLINE_EMPTY } from './messages'
 import { PanelColumn } from './PanelColumn'
+import { sessionIdentity } from './sessionIdentity'
 import { SessionNotices } from './SessionNotices'
 import { SignInNotice } from './SignInNotice'
 import { STATUS_SHEET_KEY, useEntitySheet } from './useEntitySheet'
@@ -36,23 +37,24 @@ export function SessionPage({ app }: SessionPageProps) {
   const { readingRef, scrollToScene } = useSceneScroll()
   const { snapshot, signedIn, signingIn, signInError, syncError } = vault
   const entitySheet = useEntitySheet(snapshot?.preparation?.cards)
-  const scenes = useSceneState(app, snapshot?.preparation, readingRef)
+  // Adventure and `NN` of the session shown: the open card and the reading both follow it.
+  const session = sessionIdentity(snapshot?.preparation)
+  const scenes = useSceneState(app, snapshot?.preparation, readingRef, session)
   const resolveLink = snapshot?.preparation?.resolveLink
   const links = useMemo<EntityLinks | null>(
     () => (resolveLink ? { resolve: resolveLink, open: entitySheet.open } : null),
     [resolveLink, entitySheet.open],
   )
 
-  // Another session on screen (Allan's choice, or the kept one left the vault): the open card closes.
+  // Another session on screen (another adventure or `NN`: Allan's choice, or the kept one left the vault): the open card closes.
   // The reading starts at its top: `useReadingScene` drops the anchor of the previous session.
-  const sessionNumber = snapshot?.preparation?.sessionNumber ?? null
-  const shownSession = useRef(sessionNumber)
+  const shownSession = useRef(session)
   const { reset: resetSheet } = entitySheet
   useLayoutEffect(() => {
-    if (shownSession.current === sessionNumber) return
-    shownSession.current = sessionNumber
+    if (shownSession.current === session) return
+    shownSession.current = session
     resetSheet()
-  }, [sessionNumber, resetSheet])
+  }, [session, resetSheet])
 
   if (!snapshot) {
     return (

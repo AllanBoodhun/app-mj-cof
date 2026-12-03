@@ -20,6 +20,8 @@ export function useEntitySheet(cards: ReadonlyMap<string, unknown> | undefined) 
   const backRef = useRef<HTMLButtonElement>(null)
   const listScroll = useRef(0)
   const returnFocus = useRef<HTMLElement | null>(null)
+  /** Set by a closing that brings the list back at the position it had when the card opened. */
+  const restoreList = useRef(false)
 
   const update = (next: OpenSheet<HTMLElement> | null) => {
     current.current = next
@@ -37,6 +39,22 @@ export function useEntitySheet(cards: ReadonlyMap<string, unknown> | undefined) 
   const close = useCallback(() => {
     if (!current.current) return
     returnFocus.current = current.current.opener
+    restoreList.current = true
+    update(null)
+  }, [])
+
+  /**
+   * Closes a card that a refresh dropped. By then the page has already removed the card, so a
+   * focus that was in it is lost (on `body`): it goes back to the opener. Elsewhere, it stays
+   * where Allan put it.
+   */
+  const dismiss = useCallback(() => {
+    const open = current.current
+    if (!open) return
+    const focused = document.activeElement
+    const lost = !focused || focused === document.body
+    returnFocus.current = lost ? open.opener : null
+    restoreList.current = true
     update(null)
   }, [])
 
@@ -49,6 +67,7 @@ export function useEntitySheet(cards: ReadonlyMap<string, unknown> | undefined) 
     if (listRef.current) listRef.current.scrollTop = 0
     if (current.current?.key === STATUS_SHEET_KEY) return
     returnFocus.current = null
+    restoreList.current = false
     update(null)
   }, [])
 
@@ -58,19 +77,19 @@ export function useEntitySheet(cards: ReadonlyMap<string, unknown> | undefined) 
       backRef.current?.focus({ preventScroll: true })
       return
     }
+    if (restoreList.current && listRef.current) listRef.current.scrollTop = listScroll.current
+    restoreList.current = false
     const opener = returnFocus.current
-    if (!opener) return
     returnFocus.current = null
-    if (listRef.current) listRef.current.scrollTop = listScroll.current
-    if (opener.isConnected) opener.focus({ preventScroll: true })
+    if (opener?.isConnected) opener.focus({ preventScroll: true })
   }, [sheet])
 
   // A refresh or another session may drop the open card: close it, so that the next one starts afresh.
   // « État du grimoire » only closes with the panel itself, when no preparation is shown.
   useEffect(() => {
     if (!sheet) return
-    if (sheet.key === STATUS_SHEET_KEY ? !cards : !cards?.has(sheet.key)) close()
-  }, [sheet, cards, close])
+    if (sheet.key === STATUS_SHEET_KEY ? !cards : !cards?.has(sheet.key)) dismiss()
+  }, [sheet, cards, dismiss])
 
   useEffect(() => {
     if (!sheet) return

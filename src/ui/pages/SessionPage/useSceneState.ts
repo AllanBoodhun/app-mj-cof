@@ -16,9 +16,10 @@ export function useSceneState(
   app: SessionApp,
   preparation: OpenedPreparation | null | undefined,
   readingRef: RefObject<HTMLElement | null>,
+  /** Identity of the session shown (`sessionIdentity`): another one starts the reading at its top. */
+  session: string | null,
 ) {
   const parts = preparation?.content.parts
-  const session = preparation ? `${preparation.adventure}\u0000${preparation.sessionNumber}` : null
   const readingNumber = useReadingScene(readingRef, parts, session)
   const { role, playing, play } = usePlayingScene(app, preparation)
 

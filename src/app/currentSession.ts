@@ -41,6 +41,13 @@ export function createCurrentSession({ state, leads }: CurrentSessionDeps) {
   const fixedNumber = (adventure: string): number | null =>
     fixed && current?.adventure === adventure ? current.number : null
 
+  /** Writes the current session in `LocalState`, from the leading tab only. */
+  const keepOnDevice = () => {
+    if (!current || !leads()) return
+    const key = currentSessionKey(current.adventure)
+    if (state.get(key) !== String(current.number)) state.set(key, String(current.number))
+  }
+
   return {
     /** Notes the adventure of the snapshot being built: a choice of session applies to it. */
     show(adventure: string | null): void {
@@ -81,8 +88,15 @@ export function createCurrentSession({ state, leads }: CurrentSessionDeps) {
       missing = keptMissing
       // Fixed (found by a refresh or a sync, or replacing one that left): its next absence is a first one.
       absences = 0
-      const key = currentSessionKey(adventure)
-      if (leads() && state.get(key) !== String(session.number)) state.set(key, String(session.number))
+      keepOnDevice()
+    },
+
+    /**
+     * Keeps the fixed session on the device, as `fix` does: called when this tab
+     * starts to lead (a read-only tab promoted). Nothing when no session is fixed.
+     */
+    keep(): void {
+      if (fixed) keepOnDevice()
     },
 
     /** Fixes session `number` of the shown adventure (Allan's choice); false when no adventure is shown. */

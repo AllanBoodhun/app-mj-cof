@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cp, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { act, StrictMode } from 'react'
@@ -15,6 +15,7 @@ import { VaultError, type VaultErrorKind } from '../../../ports'
 import { BACK_TO_LIST_LABEL } from '../../labels'
 import { DETAILS_LABEL, NO_DIAGNOSTICS, NO_PREPARATION, READ_ERRORS, VAULT_STATUS_TITLE } from './messages'
 import { SessionPage } from './SessionPage'
+import { useEntitySheet } from './useEntitySheet'
 
 // happy-dom computes no layout (every rect is 0): these tests prove that nothing writes the
 // scroll position of the reading column, not where a pixel lands (Allan checks that on Pages).
@@ -252,6 +253,23 @@ async function mountedPage(options: MountOptions = {}) {
     },
     failSignIn,
     settleSyncs: () => settle(Promise.all(syncs)),
+    /** Drops the link to « Rat géant » from the preparation: its card leaves the session. */
+    async dropRatLink() {
+      await this.editPreparation((text) => text.replace('[[Rat géant\\|rats géants]]', 'rats géants'))
+    },
+    /**
+     * Adds an adventure « A Autre », opened before « La Crypte d'Essai » (alphabetical order),
+     * whose only session is also 02 and which has its own sheet of Grimm Forgeval.
+     */
+    async addOtherAdventure() {
+      const other = 'Aventures/A Autre'
+      await mkdir(at(`${other}/Séances/02 - Ailleurs`), { recursive: true })
+      await mkdir(at(`${other}/Personnages`), { recursive: true })
+      await writeFile(at(`${other}/Aventure.md`), '# A Autre\n')
+      await writeFile(at(`${other}/Personnages/Grimm Forgeval.md`), '---\ntype: personnage\nrole: pnj\n---\n# Grimm Forgeval\n')
+      await writeFile(at(`${other}/Séances/02 - Ailleurs/Préparation.md`), '# Ailleurs\n\n## Une autre scène\n\nTexte ailleurs.\n')
+      changes.push({ fileId: other, removed: false, parents: [SESSION_FOLDER] })
+    },
     async addHomonym() {
       await writeFile(at(HOMONYM), '---\ntype: lieu\n---\n# Grimm Forgeval\n')
       changes.push({ fileId: HOMONYM, removed: false, parents: [`${ADV}/Lieux`] })
@@ -487,5 +505,127 @@ describe('SessionPage: the reading header keeps its height (story 14)', () => {
     expect(column.textContent).toContain(NO_PREPARATION)
     expect(column.querySelector('form')).not.toBeNull()
     expect(column.querySelector(`[aria-label="${BACK_TO_LIST_LABEL}"]`)).toBeNull()
+  })
+})
+
+/** `useEntitySheet` alone: a card « a » kept open in an `<article>` until it closes, an opener, a field elsewhere. */
+function SheetHarness({ cards }: { cards: ReadonlyMap<string, unknown> }) {
+  const sheet = useEntitySheet(cards)
+  return (
+    <>
+      <div ref={sheet.listRef}>
+        <button type="button" onClick={(event) => sheet.open('a', event.currentTarget)}>
+          Ouvrir
+        </button>
+      </div>
+      <input aria-label="Ailleurs" />
+      {/* As `PanelColumn`: the card is rendered from `cards`, so it leaves the DOM before the hook closes it. */}
+      {sheet.sheet && cards.has(sheet.sheet.key) && (
+        <article>
+          <button type="button" ref={sheet.backRef} onClick={sheet.close}>
+            ←
+          </button>
+        </article>
+      )}
+    </>
+  )
+}
+
+function mountSheet() {
+  const container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  const setCards = (cards: ReadonlyMap<string, unknown>) => act(() => root?.render(<SheetHarness cards={cards} />))
+  setCards(new Map([['a', {}]]))
+  const opener = container.querySelector<HTMLElement>('div > button')
+  const field = container.querySelector<HTMLElement>('input')
+  if (!opener || !field) throw new Error('no harness')
+  return { opener, field, back: () => container.querySelector<HTMLElement>('article button'), setCards }
+}
+
+describe('SessionPage: the joins between stories (story 13)', () => {
+  /** The session picker: its button and its list. */
+  const pickerOf = (container: HTMLElement) => {
+    const button = container.querySelector<HTMLElement>('[aria-haspopup="listbox"]')
+    const list = container.querySelector<HTMLElement>('[role="listbox"]')
+    if (!button || !list) throw new Error('no session picker')
+    return { button, list }
+  }
+  const panelRow = (container: HTMLElement, name: string) =>
+    [...container.querySelectorAll<HTMLElement>('aside button')].find((button) => button.textContent?.includes(name))
+
+  it('Fermeture automatique, focus ailleurs: the card closes, the focus and the open picker stay', async () => {
+    const page = await mountedPage()
+    page.openCard('Rat géant')
+    expect(page.cardBack()).not.toBeNull()
+    const picker = pickerOf(page.container)
+    act(() => picker.button.click())
+    expect(document.activeElement).toBe(picker.list)
+
+    await page.dropRatLink()
+    expect(await page.refresh()).toMatchObject({ status: 'ok' })
+
+    expect(page.cardBack()).toBeNull()
+    expect(document.activeElement).toBe(picker.list)
+    expect(picker.button.getAttribute('aria-expanded')).toBe('true')
+    expect(picker.list.hidden).toBe(false)
+  })
+
+  it('Fermeture automatique, focus dans la fiche, ouvreur détaché: the focus is left alone', async () => {
+    const page = await mountedPage()
+    const row = panelRow(page.container, 'Rat géant')
+    page.openCard('Rat géant')
+    expect(document.activeElement).toBe(page.cardBack())
+
+    await page.dropRatLink()
+    expect(await page.refresh()).toMatchObject({ status: 'ok' })
+
+    expect(page.cardBack()).toBeNull()
+    // « Rat géant » left the session: its row, the opener, left the list with its card.
+    expect(row?.isConnected).toBe(false)
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('Fermeture automatique, focus dans la fiche: the focus goes back to the opener', () => {
+    const { opener, back, setCards } = mountSheet()
+    act(() => opener.click())
+    expect(document.activeElement).toBe(back())
+
+    setCards(new Map())
+    expect(back()).toBeNull()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('Fermeture automatique, focus perdu: the focus goes back to the opener', () => {
+    const { opener, back, setCards } = mountSheet()
+    act(() => opener.click())
+    act(() => back()?.blur())
+    expect(document.activeElement).toBe(document.body)
+
+    setCards(new Map())
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('Fermeture automatique, focus ailleurs: the focus stays where it is', () => {
+    const { opener, field, back, setCards } = mountSheet()
+    act(() => opener.click())
+    act(() => field.focus())
+
+    setCards(new Map())
+    expect(back()).toBeNull()
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('Même numéro, autre aventure: the open card closes and the reading starts at its top', async () => {
+    const page = await mountedPage()
+    page.openCard('Grimm Forgeval')
+    expect(page.cardBack()).not.toBeNull()
+
+    await page.addOtherAdventure()
+    expect(await page.refresh()).toMatchObject({ status: 'ok' })
+
+    expect(page.column.textContent).toContain('Texte ailleurs.')
+    expect(page.cardBack()).toBeNull()
+    expect(page.scrolled().writes).toEqual([0])
   })
 })

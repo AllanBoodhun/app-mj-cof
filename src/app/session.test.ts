@@ -760,6 +760,49 @@ describe('createSessionApp: current session (AD-10)', () => {
     expect(store.tab().get(currentSessionKey('Port Ulysse'))).toBe('4')
   })
 
+  it('Promotion en meneur: the read-only tab keeps its session once the leader closes; a reload opens it', async () => {
+    const { reader } = memoryVault(ALLAN)
+    const store = createMemoryLocalStore()
+    const lock = createMemoryTabLock()
+    const cache = createMemoryFileCache()
+    const leader = createSessionApp({ auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache, state: store.tab(), lock })
+    const closeLeader = leader.lead(() => undefined)
+    await leader.sync(LOCAL_ROOT_ID)
+    await leader.chooseSession(4)
+
+    const follower = tab(reader, store.tab(), cache, lock)
+    expect(follower.role()).toBe('follower')
+    expect(shown(await follower.loadFromCache())).toBe(4)
+    expect(shown(await follower.chooseSession(5))).toBe(5)
+    expect(store.tab().get(currentSessionKey('Port Ulysse'))).toBe('4')
+
+    closeLeader()
+    expect(follower.role()).toBe('leader')
+    expect(store.tab().get(currentSessionKey('Port Ulysse'))).toBe('5')
+    expect(shown(await tab(reader, store.tab(), cache).loadFromCache())).toBe(5)
+  })
+
+  it('Promotion en meneur sans séance fixée: nothing is written', async () => {
+    const { reader } = memoryVault(ALLAN)
+    const store = createMemoryLocalStore()
+    const lock = createMemoryTabLock()
+    const cache = createMemoryFileCache()
+    const leader = createSessionApp({ auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache, state: store.tab(), lock })
+    const closeLeader = leader.lead(() => undefined)
+    await leader.sync(LOCAL_ROOT_ID)
+    await leader.chooseSession(4)
+
+    // The follower only shows what the device holds: nothing is fixed until a sync or a choice.
+    const state = store.tab()
+    const follower = tab(reader, state, cache, lock)
+    expect(shown(await follower.loadFromCache())).toBe(4)
+    const set = vi.spyOn(state, 'set')
+    closeLeader()
+    expect(follower.role()).toBe('leader')
+    expect(store.tab().get(currentSessionKey('Port Ulysse'))).toBe('4')
+    expect(set).not.toHaveBeenCalled()
+  })
+
   it('Rôle en attente: a tab whose lock has not answered never writes the kept session', async () => {
     const { reader } = memoryVault(ALLAN)
     const state = createMemoryLocalState()
