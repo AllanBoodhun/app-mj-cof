@@ -1,5 +1,5 @@
 import type { SheetMetaKey } from '../glossary'
-import type { Block, Inline, Npc, Outline, PreparationAnalysis, WikiLink } from '../preparation'
+import type { Block, Inline, Npc, Outline, Preparation, PreparationAnalysis, WikiLink } from '../preparation'
 
 /** A vault file as the domain sees it: a path relative to the root and its raw text. */
 export interface VaultFile {
@@ -28,10 +28,12 @@ export interface VaultSession {
   report?: SessionReport
 }
 
-/** What the relations of AD-6 need from a `Compte-rendu.md`: its links and its `pnj` callouts. */
+/** What the relations of AD-6 need from a `Compte-rendu.md`: its links, its `pnj` callouts and its content. */
 export interface SessionReport {
   links: WikiLink[]
   npcs: Npc[]
+  /** The whole analysed report: where each name is cited, for the search (AD-6). */
+  content: Preparation
 }
 
 /** Kind of a sheet of the adventure: character (by its `role`), place or faction. */

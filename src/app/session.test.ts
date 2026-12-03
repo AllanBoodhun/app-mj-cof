@@ -460,7 +460,9 @@ describe('createSessionApp: background refresh', () => {
   it('Recherche par nom: finds a card of the cache, then a sheet added, and no longer a sheet removed (story 2.4)', async () => {
     const tab = await syncedTab()
     const { snapshot } = await tab.app.sync(LOCAL_ROOT_ID)
-    expect(snapshot.preparation?.searchNames('hélo')).toEqual([{ key: 'heloise brume', name: 'Héloïse Brume', kind: 'pc' }])
+    expect(snapshot.preparation?.searchNames('hélo')).toEqual([
+      { key: 'heloise brume', name: 'Héloïse Brume', kind: 'pc', origin: { type: 'sheet', excerpt: [{ text: 'Prêtresse humaine, calme et têtue.' }] } },
+    ])
     expect(snapshot.preparation?.searchNames('zeph')).toEqual([])
 
     const sheet = `${ADV}/Personnages/Zéphine Cordelâche.md`
@@ -468,7 +470,7 @@ describe('createSessionApp: background refresh', () => {
     tab.changes.push({ fileId: sheet, removed: false, parents: [`${ADV}/Personnages`] })
     const added = await tab.app.poll(LOCAL_ROOT_ID)
     expect(added.status === 'ok' && added.snapshot.preparation?.searchNames('ZÉPH')).toEqual([
-      { key: 'zephine cordelache', name: 'Zéphine Cordelâche', kind: 'npc' },
+      { key: 'zephine cordelache', name: 'Zéphine Cordelâche', kind: 'npc', origin: { type: 'sheet', excerpt: [] } },
     ])
 
     await rm(tab.at(sheet))
@@ -478,6 +480,34 @@ describe('createSessionApp: background refresh', () => {
   })
 })
 
+
+describe('createSessionApp: each result shows its origin and excerpt (story 2.5)', () => {
+  it('« ortie » from session 01: Mère Ortie, PNJ of the report of session 02, the first line of its callout', async () => {
+    const app = appWith(localVaultReader(FIXTURE))
+    await app.sync(LOCAL_ROOT_ID)
+    const snapshot = await app.chooseSession(1)
+    expect(snapshot.preparation?.sessionNumber).toBe(1)
+    expect(snapshot.preparation?.searchNames('ortie')).toEqual([
+      {
+        key: 'mere ortie',
+        name: 'Mère Ortie',
+        kind: 'npc',
+        origin: {
+          type: 'session',
+          sessionNumber: 2,
+          sessionTitle: 'La crypte',
+          file: 'report',
+          excerpt: [{ text: 'Herboriste de Combe-Grise, qui a soigné le groupe.' }],
+          otherSessions: 0,
+        },
+      },
+    ])
+    expect(snapshot.preparation?.cards.get('mere ortie')).toMatchObject({ hasSheet: false, sceneTitles: [] })
+    // The panel of session 01 and the links of its text stay as they were.
+    expect(snapshot.preparation?.entities.groups.flatMap((g) => g.entities.map((e) => e.key))).not.toContain('mere ortie')
+    expect(snapshot.preparation?.resolveLink('Mère Ortie')).toBeNull()
+  })
+})
 
 describe('createSessionApp: background refresh keeps the reading still (story 12)', () => {
   let dir = ''

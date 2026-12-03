@@ -7,6 +7,8 @@ export type * from './preparation/model'
 /** Links of inlines, and their plain text (a wikilink shows its alias, otherwise its target). */
 export { inlineLinks, inlineText } from './preparation/inline'
 export { analyzeSheet, propertyInlines, type SheetContent } from './preparation/sheet'
+/** First non-blank line of text of blocks: the summary of a `pnj` callout. */
+export { firstLine } from './preparation/blockContent'
 
 /** A part of the outline and the titles of its scenes. */
 export interface OutlinePart {

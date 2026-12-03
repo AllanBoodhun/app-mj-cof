@@ -59,7 +59,10 @@ function mountBar() {
     return id ? (document.getElementById(id)?.textContent ?? null) : null
   }
   const message = () => container.querySelector('[role="status"]')?.textContent ?? null
-  return { container, input, outside, onChoose, onClose, render, type, press, options, activeOption, message }
+  /** Titles of the groups of results, in display order. */
+  const groupTitles = () =>
+    [...container.querySelectorAll('[role="group"]')].map((group) => document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent)
+  return { container, input, outside, onChoose, onClose, render, type, press, options, activeOption, message, groupTitles }
 }
 
 describe('SearchBar (story 2.4)', () => {
@@ -82,14 +85,16 @@ describe('SearchBar (story 2.4)', () => {
     expect(bar.input.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('shows each result with its name and kind, the first one active', () => {
+  it('shows each result with its name under the title of its group, the first one active', () => {
     const bar = mountBar()
     bar.type('gri')
-    expect(bar.options().map((option) => option.textContent)).toEqual(['GGrimm ForgevalPNJ', 'GGrisailleLieu'])
+    expect(bar.options().map((option) => option.textContent)).toEqual(['GGrimm Forgeval', 'GGrisaille'])
+    expect(bar.groupTitles()).toEqual(['PNJ', 'Lieux'])
     expect(bar.activeOption()).toContain('Grimm Forgeval')
     expect(bar.input.getAttribute('aria-expanded')).toBe('true')
     bar.type('val')
-    expect(bar.options().map((option) => option.textContent)).toEqual(['VVal-MorneCité'])
+    expect(bar.options().map((option) => option.textContent)).toEqual(['VVal-Morne'])
+    expect(bar.groupTitles()).toEqual(['Aussi cités'])
   })
 
   it('arrows, Home and End move; Enter chooses the active result', () => {
@@ -114,7 +119,8 @@ describe('SearchBar (story 2.4)', () => {
     bar.type('gri')
     bar.press('ArrowDown')
     expect(bar.activeOption()).toContain('Grisaille')
-    bar.render((query) => fakeSearch(query).reverse())
+    // The same group for both, in the other order: the first one shown is Grisaille.
+    bar.render((query) => fakeSearch(query).reverse().map((hit) => ({ ...hit, kind: 'npc' as const })))
     expect(bar.activeOption()).toContain('Grisaille')
     expect(bar.options()[0]?.getAttribute('aria-selected')).toBe('true')
     bar.press('Enter')
@@ -166,6 +172,58 @@ describe('SearchBar (story 2.4)', () => {
     expect(bar.onClose).not.toHaveBeenCalled()
     act(() => void bar.outside.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
     expect(bar.onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('SearchBar: groups, origin and excerpt (story 2.5)', () => {
+  const ORIGIN = { type: 'session', sessionNumber: 2, sessionTitle: 'La crypte', file: 'report', otherSessions: 2 } as const
+  /** In the order of the score: kinds mixed. */
+  const RANKED: NameHit[] = [
+    { key: 'ortie', name: 'Mère Ortie', kind: 'npc', origin: { ...ORIGIN, excerpt: [{ text: 'Herboriste de ' }, { text: 'Combe', name: true }, { text: '.' }] } },
+    { key: 'orin', name: 'Orin', kind: 'pc', origin: { type: 'sheet', excerpt: [{ text: 'Nain.' }] } },
+    { key: 'orage', name: 'Orage', kind: 'mentioned', origin: { ...ORIGIN, otherSessions: 0, file: 'preparation', excerpt: [] } },
+    { key: 'oriane', name: 'Oriane', kind: 'pc', origin: { type: 'sheet', excerpt: [] } },
+    { key: 'orbe', name: 'Orbe', kind: 'npc' },
+  ]
+
+  it('groups the results by kind (PJ, PNJ, Aussi cités), the score orders each group, the first shown is active', () => {
+    const bar = mountBar()
+    bar.render(() => RANKED)
+    bar.type('or')
+    expect(bar.groupTitles()).toEqual(['PJ', 'PNJ', 'Aussi cités'])
+    expect(bar.options().map((option) => option.querySelector('span span')?.textContent)).toEqual(['Orin', 'Oriane', 'Mère Ortie', 'Orbe', 'Orage'])
+    expect(bar.activeOption()).toContain('Orin')
+    expect(bar.options()[0]?.getAttribute('aria-selected')).toBe('true')
+    expect(bar.options().filter((option) => option.getAttribute('aria-selected') === 'true')).toHaveLength(1)
+  })
+
+  it('ArrowDown from the last PJ makes the first PNJ active; End reaches the last group; Enter opens it', () => {
+    const bar = mountBar()
+    bar.render(() => RANKED)
+    bar.type('or')
+    bar.press('ArrowDown')
+    expect(bar.activeOption()).toContain('Oriane')
+    bar.press('ArrowDown')
+    expect(bar.activeOption()).toContain('Mère Ortie')
+    bar.press('ArrowUp')
+    expect(bar.activeOption()).toContain('Oriane')
+    bar.press('End')
+    expect(bar.activeOption()).toContain('Orage')
+    bar.press('Enter')
+    expect(bar.onChoose).toHaveBeenCalledWith('orage')
+  })
+
+  it('shows the origin and the excerpt, the name marked; the origin alone when the excerpt is empty', () => {
+    const bar = mountBar()
+    bar.render(() => RANKED)
+    bar.type('or')
+    const [orin, oriane, ortie, orbe, orage] = bar.options()
+    expect(ortie?.textContent).toBe('MMère OrtieSéance 02 · La crypte — compte-rendu · +2 séancesHerboriste de Combe.')
+    expect(ortie?.querySelector('mark')?.textContent).toBe('Combe')
+    expect(orin?.textContent).toBe('OOrinFicheNain.')
+    expect(oriane?.textContent).toBe('OOrianeFiche')
+    expect(orage?.textContent).toBe('OOrageSéance 02 · La crypte — préparation')
+    expect(orbe?.textContent).toBe('OOrbe')
   })
 })
 

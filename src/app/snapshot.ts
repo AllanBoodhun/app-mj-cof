@@ -1,4 +1,4 @@
-import { entityCards, sessionEntities, type EntityCard, type SessionEntities } from '../domain/entities'
+import { adventureAppearances, entityCards, sessionEntities, type EntityCard, type SessionEntities } from '../domain/entities'
 import type { Outline, Preparation } from '../domain/preparation'
 import { nameSearch, type NameHit } from '../domain/search'
 import { buildVaultModel, proposedSession, type VaultDiagnostic, type VaultModel, type VaultSession } from '../domain/vault'
@@ -16,12 +16,15 @@ export interface OpenedPreparation {
   content: Preparation
   /** PJ, PNJ, places, factions and names of the session, for the session panel (AD-6). */
   entities: SessionEntities
-  /** Every card the panel can open, by entity key: the session entities and every sheet of the adventure. */
+  /**
+   * Every card the panel can open, by entity key: the session entities, every sheet of the adventure
+   * and every name the other sessions cite; each with its origin and excerpt.
+   */
   cards: ReadonlyMap<string, EntityCard>
   /** Key of the card a `[[…]]` target opens, or null when the link names none (AD-1: the UI calls the domain through here). */
   resolveLink: (target: string) => string | null
   /**
-   * Cards whose name holds a word starting with each word of `query`, best first (at most 20).
+   * Cards whose name holds a word starting with each word of `query`, best first (at most 20), with their origin.
    * The index follows `cards`: rebuilt with each snapshot, never kept on the device (AD-8).
    */
   searchNames: (query: string) => NameHit[]
@@ -55,7 +58,8 @@ const EMPTY: VaultSnapshot = { cached: false, preparation: null, sessions: [], m
 function openPreparation(model: VaultModel, adventure: string, session: VaultSession): OpenedPreparation | null {
   if (!session.outline || !session.preparation) return null
   const entities = sessionEntities(model, session)
-  const { cards, resolve } = entityCards(model, session, entities)
+  // Built at each snapshot over the whole adventure, never kept on the device (AD-8).
+  const { cards, resolve } = entityCards(model, session, entities, adventureAppearances(model))
   return {
     adventure,
     sessionNumber: session.number,

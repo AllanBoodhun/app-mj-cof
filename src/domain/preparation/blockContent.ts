@@ -26,7 +26,8 @@ export function blockLinks(blocks: readonly Block[]): WikiLink[] {
   })
 }
 
-function firstLine(blocks: readonly Block[]): string {
+/** First non-blank line of text of the blocks, on one line; empty when they hold no text. */
+export function firstLine(blocks: readonly Block[]): string {
   for (const block of blocks) {
     let text = ''
     if (block.type === 'paragraph' || block.type === 'subheading') text = inlineText(block.children)

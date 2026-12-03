@@ -1,9 +1,14 @@
-import { inlineLinks, inlineText, type Block, type Npc, type Scene, type WikiLink } from '../preparation'
+import { inlineLinks, inlineText, type Block, type Inline, type Npc, type Scene, type WikiLink } from '../preparation'
+import { CELL_SEPARATOR, titleText } from './excerpt'
 
-/** What a text says of an entity: a link or a `pnj` callout. */
-export type Mention = { type: 'link'; link: WikiLink } | { type: 'npc'; npc: Npc }
+/**
+ * What a text says of an entity: a link or a `pnj` callout. A link keeps, when known,
+ * the inlines of the block that carries it (paragraph, list item, table row, heading).
+ */
+export type Mention = { type: 'link'; link: WikiLink; context?: readonly Inline[] } | { type: 'npc'; npc: Npc }
 
-export const linkMentions = (links: readonly WikiLink[]): Mention[] => links.map((link) => ({ type: 'link', link }))
+export const linkMentions = (links: readonly WikiLink[], context?: readonly Inline[]): Mention[] =>
+  links.map((link) => (context ? { type: 'link', link, context } : { type: 'link', link }))
 
 /**
  * Mentions of blocks in reading order. Walks the blocks as `blockLinks` and
@@ -15,11 +20,16 @@ export function blockMentions(blocks: readonly Block[], npcs: Npc[], npcsAllowed
     switch (block.type) {
       case 'paragraph':
       case 'subheading':
-        return linkMentions(inlineLinks(block.children))
+        return linkMentions(inlineLinks(block.children), block.children)
       case 'list':
         return block.items.flatMap((item) => blockMentions(item.blocks, npcs, npcsAllowed))
       case 'table':
-        return linkMentions(block.rows.flatMap((row) => row.flatMap(inlineLinks)))
+        return block.rows.flatMap((row) =>
+          linkMentions(
+            row.flatMap(inlineLinks),
+            row.flatMap((cell, index) => (index === 0 ? cell : [CELL_SEPARATOR, ...cell])),
+          ),
+        )
       case 'quote':
         return blockMentions(block.blocks, npcs, npcsAllowed)
       case 'callout': {
@@ -27,7 +37,7 @@ export function blockMentions(blocks: readonly Block[], npcs: Npc[], npcsAllowed
         const npc = named ? npcs.shift() : undefined
         return [
           ...(npc ? [{ type: 'npc' as const, npc }] : []),
-          ...linkMentions(inlineLinks(block.title)),
+          ...linkMentions(inlineLinks(block.title), block.title),
           ...blockMentions(block.blocks, npcs, false),
         ]
       }
@@ -41,5 +51,7 @@ export function blockMentions(blocks: readonly Block[], npcs: Npc[], npcsAllowed
 export function sceneMentions(scene: Scene): Mention[] {
   const body = blockMentions(scene.blocks, [...scene.npcs])
   const titleLinks = scene.links.length - body.filter((m) => m.type === 'link').length
-  return [...linkMentions(scene.links.slice(0, Math.max(0, titleLinks))), ...body]
+  const links = scene.links.slice(0, Math.max(0, titleLinks))
+  const title: Inline[] = [{ type: 'text', value: titleText(scene.title, links) }]
+  return [...linkMentions(links, title), ...body]
 }

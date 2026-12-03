@@ -700,7 +700,7 @@ describe('SessionPage: Ctrl+K finds a name and opens its card in the panel (stor
     expect(bar()).not.toBeNull()
     expect(document.activeElement).toBe(field())
     type('hélo')
-    expect(results()).toEqual(['HHéloïse BrumePJ'])
+    expect(results()).toEqual(['HHéloïse BrumeFichePrêtresse humaine, calme et têtue.'])
     press('Enter')
 
     expect(bar()).toBeNull()
@@ -816,7 +816,7 @@ describe('SessionPage: Ctrl+K finds a name and opens its card in the panel (stor
     await page.addSheet(path, '---\ntype: personnage\nrole: pnj\n---\n# Zéphine Cordelâche\n')
     expect(await page.refresh()).toMatchObject({ status: 'ok' })
     type('ZÉPH')
-    expect(results()).toEqual(['ZZéphine CordelâchePNJ'])
+    expect(results()).toEqual(['ZZéphine CordelâcheFiche'])
 
     await page.removeSheet(path)
     expect(await page.refresh()).toMatchObject({ status: 'ok' })
@@ -834,3 +834,107 @@ describe('SessionPage: Ctrl+K finds a name and opens its card in the panel (stor
     expect(bar()).toBeNull()
   })
 })
+
+describe('SessionPage: each result shows its origin and excerpt (story 2.5)', () => {
+  const bar = () => document.querySelector<HTMLElement>(`[role="dialog"][aria-label="${SEARCH_LABEL}"]`)
+  const field = () => {
+    const input = bar()?.querySelector('input')
+    if (!input) throw new Error('no search field')
+    return input
+  }
+  const ctrlK = () => act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })))
+  const type = (value: string) =>
+    act(() => {
+      const input = field()
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  const press = (key: string) => act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+  const optionNames = () => [...(bar()?.querySelectorAll('[role="option"]') ?? [])].map((option) => option.querySelector('span span')?.textContent)
+  const activeName = () => document.getElementById(field().getAttribute('aria-activedescendant') ?? '')?.querySelector('span span')?.textContent
+  const groupTitles = () =>
+    [...(bar()?.querySelectorAll('[role="group"]') ?? [])].map((group) => document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent)
+
+  /** The page on session 01 of the example vault, its reading column at `scrollTop = 400` with a spy. */
+  async function onSession01(options: MountOptions = {}) {
+    const page = await mount(options)
+    const picker = page.container.querySelector<HTMLElement>('[aria-haspopup="listbox"]')
+    act(() => picker?.click())
+    const option = [...page.container.querySelectorAll<HTMLElement>('[role="option"]')].find((li) => li.textContent?.includes('Séance 01'))
+    if (!option) throw new Error('no session 01 in the picker')
+    act(() => option.click())
+    await settle()
+    expect(page.column.textContent).toContain("L'auberge du Chaudron")
+    let scrollTop = 400
+    const writes: number[] = []
+    Object.defineProperty(page.column, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: (value: number) => {
+        writes.push(value)
+        scrollTop = value
+      },
+    })
+    const scrollTo = vi.fn()
+    page.column.scrollTo = scrollTo
+    return { ...page, scrolled: () => ({ writes, scrollTo: scrollTo.mock.calls }) }
+  }
+
+  it('Entrée sur une autre séance: « ortie » from session 01 opens Mère Ortie, her callout and « Séance 02 »; the reading stays still', async () => {
+    const page = await onSession01()
+    ctrlK()
+    type('ortie')
+    expect(groupTitles()).toEqual(['PNJ'])
+    const option = bar()?.querySelector('[role="option"]')
+    expect(option?.textContent).toBe('MMère OrtieSéance 02 · La crypte — compte-rendu' + 'Herboriste de Combe-Grise, qui a soigné le groupe.')
+    press('Enter')
+
+    expect(bar()).toBeNull()
+    const card = page.container.querySelector<HTMLElement>(`[aria-label="${BACK_TO_LIST_LABEL}"]`)?.closest('article')
+    expect(card?.querySelector('h2')?.textContent).toBe('Mère Ortie')
+    expect(card?.textContent).toContain('Séance 02 · La crypte — compte-rendu')
+    expect(card?.textContent).toContain('Herboriste de Combe-Grise, qui a soigné le groupe.')
+    expect(page.column.scrollTop).toBe(400)
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+  })
+
+  it('groups the results; ArrowDown from the last PJ makes the first PNJ active', async () => {
+    // A copy of the vault with a PNJ whose name starts like the PJ Héloïse Brume.
+    const page = await onSession01({
+      prepare: (vault) => writeFile(join(vault, ADV, 'Personnages', 'Bastien.md'), '---\ntype: personnage\nrole: pnj\n---\n# Bastien\n'),
+    })
+    ctrlK()
+    type('b')
+    expect(groupTitles()).toEqual(['PJ', 'PNJ'])
+    const names = optionNames()
+    const lastPc = names.indexOf('Héloïse Brume')
+    expect(lastPc).toBeGreaterThanOrEqual(0)
+    expect(activeName()).toBe(names[0])
+    for (let index = 0; index < lastPc; index += 1) press('ArrowDown')
+    expect(activeName()).toBe('Héloïse Brume')
+    press('ArrowDown')
+    expect(activeName()).toBe('Bastien')
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+  })
+
+  it('Rafraîchissement: a session added that cites a new name, found at the next typing', async () => {
+    const page = await onSession01()
+    ctrlK()
+    type('quarn')
+    expect(optionNames()).toEqual([])
+
+    const folder = `${ADV}/Séances/03 - Le retour`
+    await mkdir(join(dir, folder), { recursive: true })
+    await writeFile(join(dir, folder, 'Préparation.md'), '# Retour\n\n## Le port\n\nOn y croise [[Quarnelle]].\n')
+    page.changes.push({ fileId: folder, removed: false, parents: [`${ADV}/Séances`] })
+    const before = page.polls.length
+    act(() => void window.dispatchEvent(new Event('online')))
+    await settle(Promise.all(page.polls.slice(before)))
+
+    type('quarn')
+    expect(optionNames()).toEqual(['Quarnelle'])
+    expect(groupTitles()).toEqual(['Aussi cités'])
+    expect(bar()?.querySelector('[role="option"] mark')?.textContent).toBe('Quarnelle')
+  })
+})
+

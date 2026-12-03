@@ -1,17 +1,24 @@
 import type { Npc } from '../preparation'
 import type { EntitySheet, VaultModel, VaultSession } from '../vault'
 import { linkName } from './links'
-import type { EntityCard, EntityCards, EntityKind, SessionEntities } from './model'
+import type { EntityAppearance, EntityCard, EntityCards, EntityKind, SessionEntities } from './model'
 import { sessionEntities } from './session'
 
 /**
  * Every card a session can open (AD-6): its entities, as the panel lists
- * them, and every sheet of the adventure, cited in the session or not.
+ * them, and every sheet of the adventure, cited in the session or not. Given
+ * the `appearances` of the adventure, each card also tells its origin (a card
+ * without sheet takes the kind of the adventure, and its callout when it has
+ * no content in the session), and
+ * each name without sheet cited by another session gets a card: the content
+ * of its most recent `pnj` callout, no scene. A link of the session text
+ * resolves as without them.
  */
 export function entityCards(
   model: VaultModel,
   session: VaultSession,
   entities: SessionEntities = sessionEntities(model, session),
+  appearances?: ReadonlyMap<string, EntityAppearance>,
 ): EntityCards {
   const sheets = new Map<string, EntitySheet>()
   for (const sheet of model.sheets) if (!sheets.has(sheet.key)) sheets.set(sheet.key, sheet)
@@ -49,13 +56,29 @@ export function entityCards(
     }
   }
   for (const sheet of sheets.values()) if (!cards.has(sheet.key)) cards.set(sheet.key, fromSheet(sheet))
+  const linked = new Set(cards.keys())
+
+  for (const appearance of appearances?.values() ?? []) {
+    const card = cards.get(appearance.key)
+    if (card) {
+      card.origin = appearance.origin
+      // A name without sheet has the kind of the adventure (a `pnj` callout elsewhere), and its content when it has none here.
+      if (!card.hasSheet) {
+        card.kind = appearance.kind
+        if (card.blocks.length === 0) card.blocks = appearance.blocks
+      }
+    } else {
+      const { key, name, kind, hasSheet, origin, blocks } = appearance
+      cards.set(key, { key, name, kind, hasSheet, meta: [], blocks, sceneTitles: [], origin })
+    }
+  }
 
   return {
     cards,
     resolve(target) {
       const name = linkName(target)
       if (!name || name.inGrimoire) return null
-      return cards.has(name.key) ? name.key : null
+      return linked.has(name.key) ? name.key : null
     },
   }
 }

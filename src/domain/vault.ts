@@ -51,9 +51,9 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
     const session = sessions.get(folder) ?? { ...info, folder, hasPreparation: false, hasReport: false }
     sessions.set(folder, session)
     if (sameName(file, REPORT_FILE)) {
-      // Only links and `pnj` callouts matter: the preparation diagnostics do not apply to a report.
-      const { links, npcs } = analyzePreparation(text).preparation
-      Object.assign(session, { hasReport: true, report: { links, npcs } })
+      // Links, `pnj` callouts and content matter: the preparation diagnostics do not apply to a report.
+      const content = analyzePreparation(text).preparation
+      Object.assign(session, { hasReport: true, report: { links: content.links, npcs: content.npcs, content } })
     }
     if (sameName(file, PREPARATION_FILE)) {
       const { analysis, outline } = analyzePreparationWithOutline(text)

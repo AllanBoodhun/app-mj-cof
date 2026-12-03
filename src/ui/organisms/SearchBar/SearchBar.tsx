@@ -1,7 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { NameHit } from '../../../app/session'
 import { EntityAvatar } from '../../atoms/EntityAvatar'
-import { ENTITY_KIND_LABELS, NO_SEARCH_RESULT, SEARCH_LABEL, SEARCH_PLACEHOLDER, SEARCH_RESULTS_LABEL } from '../../labels'
+import { ENTITY_GROUP_LABELS, NO_SEARCH_RESULT, SEARCH_LABEL, SEARCH_PLACEHOLDER, SEARCH_RESULTS_LABEL } from '../../labels'
+import { EntityOrigin } from '../../molecules/EntityOrigin'
+import { groupHits } from './searchGroups'
 import { searchKeyAction } from './searchKeys'
 import styles from './SearchBar.module.scss'
 
@@ -16,7 +18,9 @@ export interface SearchBarProps {
 
 /**
  * The Ctrl+K search bar, shown over the screen in a fixed position: nothing under it moves
- * nor scrolls. A field (combobox) and its results (listbox), the first one active.
+ * nor scrolls. A field (combobox) and its results (listbox), grouped by kind (PJ, PNJ,
+ * Lieux, Factions, Aussi cités), each with its origin and excerpt; one active result over
+ * the whole list, the first one shown.
  * Arrows, Home and End move, Enter or a click opens, Escape or a click outside closes;
  * Tab stays in the field (the bar is modal).
  */
@@ -30,7 +34,9 @@ export function SearchBar({ search, onChoose, onClose }: SearchBarProps) {
     setSearched(() => search)
     setActive(0)
   }
-  const hits = useMemo(() => search(query), [search, query])
+  const groups = useMemo(() => groupHits(search(query)), [search, query])
+  // The results as shown, group after group: the arrows go from one group to the next.
+  const hits = useMemo(() => groups.flatMap((group) => group.hits), [groups])
   const current = hits.length === 0 ? -1 : Math.min(active, hits.length - 1)
   const barRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -93,21 +99,38 @@ export function SearchBar({ search, onChoose, onClose }: SearchBarProps) {
         onKeyDown={onKeyDown}
       />
       <ul id={listId} role="listbox" aria-label={SEARCH_RESULTS_LABEL} className={styles.results} hidden={hits.length === 0}>
-        {hits.map((hit, index) => (
-          <li
-            key={hit.key}
-            id={optionId(index)}
-            role="option"
-            aria-selected={index === current}
-            className={index === current ? `${styles.option} ${styles.active}` : styles.option}
-            onClick={() => onChoose(hit.key)}
-            onMouseMove={() => setActive(index)}
-          >
-            <EntityAvatar name={hit.name} kind={hit.kind} />
-            <span className={styles.name}>{hit.name}</span>
-            <span className={styles.kind}>{ENTITY_KIND_LABELS[hit.kind]}</span>
-          </li>
-        ))}
+        {groups.map((group) => {
+          const groupId = `${id}-group-${group.kind}`
+          return (
+            <li key={group.kind} role="presentation" className={styles.group}>
+              <span id={groupId} role="presentation" className={styles.groupTitle}>
+                {ENTITY_GROUP_LABELS[group.kind]}
+              </span>
+              <ul role="group" aria-labelledby={groupId} className={styles.groupList}>
+                {group.hits.map((hit) => {
+                  const index = hits.indexOf(hit)
+                  return (
+                    <li
+                      key={hit.key}
+                      id={optionId(index)}
+                      role="option"
+                      aria-selected={index === current}
+                      className={index === current ? `${styles.option} ${styles.active}` : styles.option}
+                      onClick={() => onChoose(hit.key)}
+                      onMouseMove={() => setActive(index)}
+                    >
+                      <EntityAvatar name={hit.name} kind={hit.kind} />
+                      <span className={styles.text}>
+                        <span className={styles.name}>{hit.name}</span>
+                        {hit.origin && <EntityOrigin origin={hit.origin} />}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </li>
+          )
+        })}
       </ul>
       {typed && hits.length === 0 && (
         <p role="status" className={styles.empty}>

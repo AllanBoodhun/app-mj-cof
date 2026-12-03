@@ -60,14 +60,35 @@
   background: var(--color-reading-highlight);
 }
 
-.name {
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+// The same heading as the groups of the session panel.
+.groupTitle {
+  @include text-part-label;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  color: var(--color-ink-muted);
+}
+
+.groupList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.text {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
 }
 
-.kind {
-  @include text-kind-badge;
-  color: var(--color-ink-muted);
+.name {
+  font-weight: var(--font-weight-bold);
 }
 
 .empty {

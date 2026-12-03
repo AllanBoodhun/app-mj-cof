@@ -15,15 +15,6 @@ export const ENTITY_GROUP_LABELS = {
   mentioned: 'Aussi cités',
 } as const
 
-/** Kind of one entity, in the singular: shown beside each result of the search. */
-export const ENTITY_KIND_LABELS = {
-  pc: 'PJ',
-  npc: 'PNJ',
-  place: 'Lieu',
-  faction: 'Faction',
-  mentioned: 'Cité',
-} as const
-
 /** Shown in the PNJ group of the session panel when the session has none (EXPERIENCE.md, Voice and Tone). */
 export const NO_NPC_LABEL = "Aucun PNJ dans cette séance… pour l'instant."
 
@@ -212,3 +203,17 @@ export const SEARCH_PLACEHOLDER = 'Un nom : PJ, PNJ, lieu, faction…'
 export const NO_SEARCH_RESULT = 'Aucune trace de ce nom dans le grimoire.'
 /** Accessible name of the list of results. */
 export const SEARCH_RESULTS_LABEL = 'Résultats de la recherche'
+/** Origin of a name that has a sheet. */
+export const SHEET_ORIGIN_LABEL = 'Fiche'
+/** File of a session where a name is cited, after the session name. */
+export const SESSION_FILE_LABELS = {
+  report: 'compte-rendu',
+  preparation: 'préparation',
+} as const
+/** Origin of a name cited by a session, e.g. « Séance 02 · La crypte — compte-rendu ». */
+export const sessionOriginLabel = (number: number, title: string, file: keyof typeof SESSION_FILE_LABELS) =>
+  `${sessionLabel(number, title)}${TITLE_SEPARATOR}${SESSION_FILE_LABELS[file]}`
+/** Other sessions that cite the same name, e.g. « +2 séances ». */
+export const otherSessionsLabel = (count: number) => (count === 1 ? '+1 séance' : `+${count} séances`)
+/** Heading of the origin of a name on its card. */
+export const APPEARS_IN_LABEL = 'Apparaît dans'

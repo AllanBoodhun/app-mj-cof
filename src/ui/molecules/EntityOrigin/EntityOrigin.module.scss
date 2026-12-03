@@ -1,0 +1,23 @@
+@use '../../styles/mixins' as *;
+
+.origin {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.source {
+  @include text-meta;
+}
+
+.excerpt {
+  @include text-meta;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+
+  mark {
+    background: none;
+    color: inherit;
+    font-weight: var(--font-weight-bold);
+  }
+}

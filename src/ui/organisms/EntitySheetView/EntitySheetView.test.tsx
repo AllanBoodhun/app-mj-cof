@@ -3,7 +3,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { entityCards } from '../../../domain/entities'
+import { adventureAppearances, entityCards } from '../../../domain/entities'
 import { buildVaultModel } from '../../../domain/vault'
 import { EntityLinksContext } from '../../entityLinks'
 import { BlockList } from '../BlockList'
@@ -93,5 +93,28 @@ describe('EntitySheetView on the example vault', () => {
     const model2 = buildVaultModel(vaultFiles())
     const first = model2.sessions.find((s) => s.number === 1)
     expect(first && entityCards(model2, first).cards.get('veilleurs gris')?.hasSheet).toBe(true)
+  })
+})
+
+describe('EntitySheetView: origin and excerpt (story 2.5)', () => {
+  const first = model.sessions.find((s) => s.number === 1)
+  if (!first) throw new Error('session 01 missing from the example vault')
+  const all = entityCards(model, first, undefined, adventureAppearances(model)).cards
+
+  it('a name of another session: its callout, « Apparaît dans », its session, file and excerpt', () => {
+    const card = all.get('mere ortie')
+    if (!card) throw new Error('no card for Mère Ortie')
+    const html = renderToStaticMarkup(<EntitySheetView card={card} onClose={() => undefined} renderBlocks={(blocks) => <BlockList blocks={blocks} />} />)
+    const content = text(html)
+    expect(content).toContain('Mère Ortie')
+    expect(content).toContain('Apparaît dans Séance 02 · La crypte — compte-rendu Herboriste de Combe-Grise, qui a soigné le groupe.')
+    expect(content).not.toContain('Pas encore de fiche')
+  })
+
+  it('a sheet is its own origin: no « Apparaît dans »', () => {
+    const card = all.get('grimm forgeval')
+    if (!card) throw new Error('no card for Grimm Forgeval')
+    const content = text(renderToStaticMarkup(<EntitySheetView card={card} onClose={() => undefined} renderBlocks={() => null} />))
+    expect(content).not.toContain('Apparaît dans')
   })
 })

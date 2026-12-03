@@ -60,6 +60,44 @@ export interface EntityCard {
   blocks: Block[]
   /** For an entity without sheet: titles of the scenes that cite it, in reading order. */
   sceneTitles: string[]
+  /** Where the name comes from in the adventure, and its excerpt (given with the appearances of the adventure). */
+  origin?: EntityOrigin
+}
+
+/** A piece of an excerpt; `name` marks the piece that holds the name. */
+export interface ExcerptPart {
+  text: string
+  name?: true
+}
+
+/** File of a session where a name is cited. */
+export type SessionFile = 'report' | 'preparation'
+
+/**
+ * Where a name comes from (AD-6): its sheet, else the most recent session that
+ * cites it. `excerpt` is empty when there is no text to show (origin only).
+ */
+export type EntityOrigin =
+  | { type: 'sheet'; excerpt: ExcerptPart[] }
+  | {
+      type: 'session'
+      sessionNumber: number
+      sessionTitle: string
+      file: SessionFile
+      excerpt: ExcerptPart[]
+      /** Number of other distinct sessions that cite the name. */
+      otherSessions: number
+    }
+
+/** An entity of the whole adventure: a sheet, or a name cited by a preparation or a report. */
+export interface EntityAppearance {
+  key: string
+  name: string
+  kind: EntityKind
+  hasSheet: boolean
+  origin: EntityOrigin
+  /** For an entity without sheet: content of its most recent `pnj` callout, else empty. */
+  blocks: Block[]
 }
 
 /** Cards of a session by entity key, and how a `[[…]]` link reaches one of them. */

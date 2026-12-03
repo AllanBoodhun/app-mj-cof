@@ -79,3 +79,20 @@ describe('nameSearch (story 2.4)', () => {
     expect(hits[0]?.name).toBe('Rat 00')
   })
 })
+
+describe('nameSearch: origin and excerpt (story 2.5)', () => {
+  it('gives the origin of each card that has one, in the order of the score', () => {
+    const ortie: EntityCard = {
+      ...card('Mère Ortie', 'npc'),
+      hasSheet: false,
+      origin: { type: 'session', sessionNumber: 2, sessionTitle: 'La crypte', file: 'report', excerpt: [{ text: 'Herboriste.' }], otherSessions: 0 },
+    }
+    const helo: EntityCard = { ...card('Héloïse Brume', 'pc'), origin: { type: 'sheet', excerpt: [{ text: 'Prêtresse.' }] } }
+    const search = nameSearch([ortie, helo, card('Ortiebourg', 'place')])
+    expect(search('ortie')).toEqual([
+      { key: 'mere ortie', name: 'Mère Ortie', kind: 'npc', origin: ortie.origin },
+      { key: 'ortiebourg', name: 'Ortiebourg', kind: 'place' },
+    ])
+    expect(search('hélo')).toEqual([{ key: 'heloise brume', name: 'Héloïse Brume', kind: 'pc', origin: helo.origin }])
+  })
+})

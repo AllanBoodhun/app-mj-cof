@@ -3,7 +3,8 @@ import type { EntityCard } from '../../../domain/entities'
 import type { Block } from '../../../domain/preparation'
 import { Button } from '../../atoms/Button'
 import { EntityAvatar } from '../../atoms/EntityAvatar'
-import { BACK_TO_LIST_LABEL, CITED_IN_LABEL, NO_SHEET_LABEL, SHEET_META_LABELS } from '../../labels'
+import { APPEARS_IN_LABEL, BACK_TO_LIST_LABEL, CITED_IN_LABEL, NO_SHEET_LABEL, SHEET_META_LABELS } from '../../labels'
+import { EntityOrigin } from '../../molecules/EntityOrigin'
 import { InlineContent } from '../../molecules/InlineContent'
 import styles from './EntitySheetView.module.scss'
 
@@ -20,7 +21,8 @@ export interface EntitySheetViewProps {
 /**
  * Card of an entity, in place of the list of the session panel: avatar and
  * name, summary, `statut` / `faction` / `lieu`, then the body of the sheet.
- * A name without sheet says so and lists the scenes that cite it.
+ * A name without sheet says so, lists the scenes that cite it, and tells the
+ * session it comes from with its excerpt (a sheet is its own origin).
  */
 export function EntitySheetView({ card, onClose, backRef, renderBlocks }: EntitySheetViewProps) {
   const titleId = useId()
@@ -58,6 +60,12 @@ export function EntitySheetView({ card, onClose, backRef, renderBlocks }: Entity
               <li key={index}>{title}</li>
             ))}
           </ul>
+        </section>
+      )}
+      {card.origin?.type === 'session' && (
+        <section className={styles.scenes} aria-label={APPEARS_IN_LABEL}>
+          <p className={styles.metaLabel}>{APPEARS_IN_LABEL}</p>
+          <EntityOrigin origin={card.origin} />
         </section>
       )}
       {card.blocks.length > 0 && <div className={styles.body}>{renderBlocks(card.blocks)}</div>}
