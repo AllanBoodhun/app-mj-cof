@@ -15,6 +15,15 @@ export const ENTITY_GROUP_LABELS = {
   mentioned: 'Aussi cités',
 } as const
 
+/** Kind of one entity, in the singular: shown beside each result of the search. */
+export const ENTITY_KIND_LABELS = {
+  pc: 'PJ',
+  npc: 'PNJ',
+  place: 'Lieu',
+  faction: 'Faction',
+  mentioned: 'Cité',
+} as const
+
 /** Shown in the PNJ group of the session panel when the session has none (EXPERIENCE.md, Voice and Tone). */
 export const NO_NPC_LABEL = "Aucun PNJ dans cette séance… pour l'instant."
 
@@ -193,3 +202,13 @@ export const VAULT_STATUS_TITLE = 'État du grimoire'
 export const NO_DIAGNOSTICS = 'Aucun point à vérifier'
 export const RETRY = 'Réessayer'
 export const SIGN_IN = 'Se connecter'
+
+// Search (Ctrl+K).
+
+/** Accessible name of the search bar and of its field. */
+export const SEARCH_LABEL = 'Chercher dans le grimoire'
+export const SEARCH_PLACEHOLDER = 'Un nom : PJ, PNJ, lieu, faction…'
+/** Shown when no name matches the search; the text typed stays (decided by Allan, 2026-12-03). */
+export const NO_SEARCH_RESULT = 'Aucune trace de ce nom dans le grimoire.'
+/** Accessible name of the list of results. */
+export const SEARCH_RESULTS_LABEL = 'Résultats de la recherche'

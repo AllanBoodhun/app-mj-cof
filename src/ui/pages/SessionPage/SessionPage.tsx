@@ -8,6 +8,7 @@ import { SessionPicker } from '../../molecules/SessionPicker'
 import { StatusNotice } from '../../molecules/StatusNotice'
 import { BlockList } from '../../organisms/BlockList'
 import { ReadingColumn } from '../../organisms/ReadingColumn'
+import { SearchBar } from '../../organisms/SearchBar'
 import { SessionOutline } from '../../organisms/SessionOutline'
 import { SignInPanel } from '../../organisms/SignInPanel'
 import { SingleColumn } from '../../templates/SingleColumn'
@@ -18,6 +19,7 @@ import { SessionNotices } from './SessionNotices'
 import { SignInNotice } from './SignInNotice'
 import { STATUS_SHEET_KEY, useEntitySheet } from './useEntitySheet'
 import { useSceneScroll } from './useSceneScroll'
+import { useSearch } from './useSearch'
 import { useSceneState } from './useSceneState'
 import { useVault } from './useVault'
 import { VaultStatus } from './VaultStatus'
@@ -34,6 +36,8 @@ export function SessionPage({ app }: SessionPageProps) {
   const { readingRef, scrollToScene } = useSceneScroll()
   const { snapshot, signedIn, signingIn, signInError, syncError } = vault
   const entitySheet = useEntitySheet(snapshot?.preparation?.cards)
+  // Ctrl+K: only over a preparation, whose result opens in the panel like a link of the text.
+  const search = useSearch(entitySheet.open, Boolean(snapshot?.preparation))
   // Adventure and `NN` of the session shown: the open card and the reading both follow it.
   const session = sessionIdentity(snapshot?.preparation)
   const scenes = useSceneState(app, snapshot?.preparation, readingRef, session)
@@ -132,6 +136,7 @@ export function SessionPage({ app }: SessionPageProps) {
           )
         }
       />
+      {preparation && search.isOpen && <SearchBar search={preparation.searchNames} onChoose={search.choose} onClose={search.close} />}
     </EntityLinksContext>
   )
 }

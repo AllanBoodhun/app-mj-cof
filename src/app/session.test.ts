@@ -79,6 +79,7 @@ const EXPECTED_SESSION = {
   }),
   cards: expect.any(Map),
   resolveLink: expect.any(Function),
+  searchNames: expect.any(Function),
 }
 
 describe('createSessionApp: sign-in', () => {
@@ -455,6 +456,25 @@ describe('createSessionApp: background refresh', () => {
     expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'busy' })
     await syncing
     expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+  })
+  it('Recherche par nom: finds a card of the cache, then a sheet added, and no longer a sheet removed (story 2.4)', async () => {
+    const tab = await syncedTab()
+    const { snapshot } = await tab.app.sync(LOCAL_ROOT_ID)
+    expect(snapshot.preparation?.searchNames('hélo')).toEqual([{ key: 'heloise brume', name: 'Héloïse Brume', kind: 'pc' }])
+    expect(snapshot.preparation?.searchNames('zeph')).toEqual([])
+
+    const sheet = `${ADV}/Personnages/Zéphine Cordelâche.md`
+    await writeFile(tab.at(sheet), '---\ntype: personnage\nrole: pnj\n---\n# Zéphine Cordelâche\n')
+    tab.changes.push({ fileId: sheet, removed: false, parents: [`${ADV}/Personnages`] })
+    const added = await tab.app.poll(LOCAL_ROOT_ID)
+    expect(added.status === 'ok' && added.snapshot.preparation?.searchNames('ZÉPH')).toEqual([
+      { key: 'zephine cordelache', name: 'Zéphine Cordelâche', kind: 'npc' },
+    ])
+
+    await rm(tab.at(sheet))
+    tab.changes.push({ fileId: sheet, removed: true })
+    const removed = await tab.app.poll(LOCAL_ROOT_ID)
+    expect(removed.status === 'ok' && removed.snapshot.preparation?.searchNames('zeph')).toEqual([])
   })
 })
 

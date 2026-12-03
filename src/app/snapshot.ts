@@ -1,5 +1,6 @@
 import { entityCards, sessionEntities, type EntityCard, type SessionEntities } from '../domain/entities'
 import type { Outline, Preparation } from '../domain/preparation'
+import { nameSearch, type NameHit } from '../domain/search'
 import { buildVaultModel, proposedSession, type VaultDiagnostic, type VaultModel, type VaultSession } from '../domain/vault'
 import { SYNC_DIAGNOSTICS_KEY, type FileCache } from '../ports'
 import type { CurrentSession } from './currentSession'
@@ -19,6 +20,11 @@ export interface OpenedPreparation {
   cards: ReadonlyMap<string, EntityCard>
   /** Key of the card a `[[…]]` target opens, or null when the link names none (AD-1: the UI calls the domain through here). */
   resolveLink: (target: string) => string | null
+  /**
+   * Cards whose name holds a word starting with each word of `query`, best first (at most 20).
+   * The index follows `cards`: rebuilt with each snapshot, never kept on the device (AD-8).
+   */
+  searchNames: (query: string) => NameHit[]
 }
 
 /** A session the picker offers: one that has a preparation (AD-10). */
@@ -60,6 +66,7 @@ function openPreparation(model: VaultModel, adventure: string, session: VaultSes
     entities,
     cards,
     resolveLink: resolve,
+    searchNames: nameSearch(cards.values()),
   }
 }
 

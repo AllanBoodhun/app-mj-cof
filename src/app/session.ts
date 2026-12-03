@@ -5,6 +5,7 @@ import { createSceneTracker, type TabRole } from './sceneTracker'
 import { createSessionSync } from './sessionSync'
 import { snapshotFromCache } from './snapshot'
 
+export type { NameHit } from '../domain/search'
 export type { VaultErrorKind } from '../ports'
 export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
 export type { PollState, SyncState } from './sessionSync'

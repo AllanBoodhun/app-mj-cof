@@ -69,4 +69,11 @@
 
   // States
   --opacity-disabled: 0.6;
+
+  // Elevation (DESIGN.md: only the Ctrl+K search bar, shown over the screen, has a shadow)
+  --shadow-search: 0 8px 24px rgb(17 24 39 / 0.18);
+  --z-search: 10;
+  --search-width: 560px;
+  --search-top: 12vh;
+  --search-results-max-height: 60vh;
 }

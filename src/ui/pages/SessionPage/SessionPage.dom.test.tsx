@@ -13,6 +13,7 @@ import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultCh
 import { createSessionApp, type PollState } from '../../../app/session'
 import { VaultError, type VaultErrorKind } from '../../../ports'
 import { BACK_TO_LIST_LABEL, DETAILS_LABEL, NO_DIAGNOSTICS, NO_PREPARATION, READ_ERRORS, VAULT_STATUS_TITLE } from '../../labels'
+import { NO_SEARCH_RESULT, SEARCH_LABEL } from '../../labels'
 import { SessionPage } from './SessionPage'
 import { useEntitySheet } from './useEntitySheet'
 
@@ -276,6 +277,15 @@ async function mountedPage(options: MountOptions = {}) {
     async removeHomonym() {
       await rm(at(HOMONYM))
       changes.push({ fileId: HOMONYM, removed: true })
+    },
+    /** Adds a sheet of character at `path` (relative to the adventure), as Drive reports it. */
+    async addSheet(path: string, text: string) {
+      await writeFile(at(`${ADV}/${path}`), text)
+      changes.push({ fileId: `${ADV}/${path}`, removed: false, parents: [`${ADV}/Personnages`] })
+    },
+    async removeSheet(path: string) {
+      await rm(at(`${ADV}/${path}`))
+      changes.push({ fileId: `${ADV}/${path}`, removed: true })
     },
   }
 }
@@ -626,5 +636,201 @@ describe('SessionPage: the joins between stories (story 13)', () => {
     expect(page.column.textContent).toContain('Texte ailleurs.')
     expect(page.cardBack()).toBeNull()
     expect(page.scrolled().writes).toEqual([0])
+  })
+})
+
+describe('SessionPage: Ctrl+K finds a name and opens its card in the panel (story 2.4)', () => {
+  type Page = Awaited<ReturnType<typeof mountedPage>>
+
+  /** Ctrl+K (or Cmd+K) typed on `target`, the focused element by default; returns the event. */
+  const ctrlK = (target: Element | null = document.activeElement, init: KeyboardEventInit = { ctrlKey: true }) => {
+    const event = new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true, ...init })
+    act(() => void (target ?? document.body).dispatchEvent(event))
+    return event
+  }
+  const bar = () => document.querySelector<HTMLElement>(`[role="dialog"][aria-label="${SEARCH_LABEL}"]`)
+  const field = () => {
+    const input = bar()?.querySelector('input')
+    if (!input) throw new Error('no search field')
+    return input
+  }
+  const type = (value: string) =>
+    act(() => {
+      const input = field()
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  const press = (key: string, target: Element | null = document.activeElement) =>
+    act(() => void target?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+  const results = () => [...(bar()?.querySelectorAll('[role="option"]') ?? [])].map((option) => option.textContent)
+  const cardName = (page: Page) => page.cardBack()?.closest('article')?.querySelector('h2')?.textContent ?? null
+  const readingLink = (page: Page, text: string) => {
+    const link = [...page.column.querySelectorAll<HTMLElement>('button')].find((button) => button.textContent?.includes(text))
+    if (!link) throw new Error(`no link to ${text} in the reading`)
+    return link
+  }
+  /** Records every write to the scroll position of the panel list and of the panel column. */
+  const watchPanel = (page: Page) => {
+    const list = page.container.querySelector('aside')?.parentElement
+    const column = list?.parentElement
+    if (!list || !column) throw new Error('no panel')
+    const writes: number[] = []
+    for (const element of [list, column]) {
+      let top = 120
+      Object.defineProperty(element, 'scrollTop', {
+        configurable: true,
+        get: () => top,
+        set: (value: number) => {
+          writes.push(value)
+          top = value
+        },
+      })
+    }
+    return writes
+  }
+
+  it('Ctrl+K depuis la lecture, « hélo », Entrée: the card opens in the panel, nothing scrolls, « ← » has the focus', async () => {
+    const page = await mountedPage()
+    const panelWrites = watchPanel(page)
+    const link = readingLink(page, 'Crypte oubliée')
+    link.focus()
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+
+    expect(ctrlK().defaultPrevented).toBe(true)
+    expect(bar()).not.toBeNull()
+    expect(document.activeElement).toBe(field())
+    type('hélo')
+    expect(results()).toEqual(['HHéloïse BrumePJ'])
+    press('Enter')
+
+    expect(bar()).toBeNull()
+    expect(cardName(page)).toBe('Héloïse Brume')
+    expect(document.activeElement).toBe(page.cardBack())
+    expect(page.column.scrollTop).toBe(400)
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+    expect(panelWrites).toEqual([])
+    expect(focus.mock.calls.length).toBeGreaterThan(0)
+    for (const [options] of focus.mock.calls) expect(options).toEqual({ preventScroll: true })
+    focus.mockRestore()
+
+    // Closing the card gives the focus back to the element focused before Ctrl+K.
+    act(() => page.cardBack()?.click())
+    expect(document.activeElement).toBe(link)
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+  })
+
+  it('Cmd+K opens it too; Ctrl+K again while open keeps the same bar and the same text', async () => {
+    const page = await mountedPage()
+    expect(ctrlK(document.body, { metaKey: true }).defaultPrevented).toBe(true)
+    expect(bar()).not.toBeNull()
+    type('gri')
+    expect(ctrlK().defaultPrevented).toBe(true)
+    expect(field().value).toBe('gri')
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+  })
+
+  it('Ctrl+K depuis une saisie: the browser does nothing else; Escape gives the focus back to the field', async () => {
+    const page = await mountedPage()
+    act(() => page.details().click())
+    const input = page.statusView()?.querySelector('input')
+    if (!(input instanceof HTMLInputElement)) throw new Error('no folder field')
+    input.focus()
+
+    expect(ctrlK().defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(field())
+
+    press('Escape')
+    expect(bar()).toBeNull()
+    expect(page.statusView()).not.toBeNull()
+    expect(document.activeElement).toBe(input)
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+  })
+
+  it('Échap puis Échap: the first closes the search only, the second the card', async () => {
+    const page = await mountedPage()
+    page.openCard('Grimm Forgeval')
+    const back = page.cardBack()
+    expect(document.activeElement).toBe(back)
+
+    ctrlK()
+    type('lysan')
+    press('Escape')
+    expect(bar()).toBeNull()
+    expect(cardName(page)).toBe('Grimm Forgeval')
+    expect(document.activeElement).toBe(back)
+
+    press('Escape')
+    expect(page.cardBack()).toBeNull()
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+  })
+
+  it('Fiche déjà ouverte: another name takes its place and keeps the first opener', async () => {
+    const page = await mountedPage()
+    const row = [...page.container.querySelectorAll<HTMLElement>('aside button')].find((button) => button.textContent?.includes('Grimm Forgeval'))
+    page.openCard('Grimm Forgeval')
+
+    ctrlK()
+    type('LYSAN')
+    press('Enter')
+    expect(cardName(page)).toBe('Lysandre')
+    expect(document.activeElement).toBe(page.cardBack())
+
+    act(() => page.cardBack()?.click())
+    expect(page.cardBack()).toBeNull()
+    expect(document.activeElement).toBe(row)
+  })
+
+  it('a click on a result opens it; a click outside the bar closes it', async () => {
+    const page = await mountedPage()
+    ctrlK(document.body)
+    type('combe')
+    const option = bar()?.querySelector<HTMLElement>('[role="option"]')
+    act(() => option?.click())
+    expect(bar()).toBeNull()
+    expect(cardName(page)).toBe('Combe-Grise')
+
+    ctrlK()
+    act(() => void page.column.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
+    expect(bar()).toBeNull()
+    expect(cardName(page)).toBe('Combe-Grise')
+  })
+
+  it('Aucun nom: the message of the game, the text typed stays', async () => {
+    await mountedPage()
+    ctrlK(document.body)
+    type('xyzzy')
+    expect(bar()?.textContent).toContain(NO_SEARCH_RESULT)
+    expect(field().value).toBe('xyzzy')
+    expect(results()).toEqual([])
+    type('  ')
+    expect(bar()?.textContent).not.toContain(NO_SEARCH_RESULT)
+  })
+
+  it('Rafraîchissement: a sheet added is found, a sheet removed no longer', async () => {
+    const page = await mountedPage()
+    const path = 'Personnages/Zéphine Cordelâche.md'
+    ctrlK(document.body)
+    type('zeph')
+    expect(results()).toEqual([])
+
+    await page.addSheet(path, '---\ntype: personnage\nrole: pnj\n---\n# Zéphine Cordelâche\n')
+    expect(await page.refresh()).toMatchObject({ status: 'ok' })
+    type('ZÉPH')
+    expect(results()).toEqual(['ZZéphine CordelâchePNJ'])
+
+    await page.removeSheet(path)
+    expect(await page.refresh()).toMatchObject({ status: 'ok' })
+    type('zeph')
+    expect(results()).toEqual([])
+  })
+
+  it('Pas de préparation: Ctrl+K does nothing', async () => {
+    await mount({
+      prepare: async (vault) => {
+        for (const path of PREPARATIONS) await rm(join(vault, path))
+      },
+    })
+    expect(ctrlK(document.body).defaultPrevented).toBe(false)
+    expect(bar()).toBeNull()
   })
 })
