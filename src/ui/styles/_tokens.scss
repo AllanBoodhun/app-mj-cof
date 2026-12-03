@@ -56,6 +56,8 @@
   --column-reading-max: 720px;
   --size-entity-avatar: 30px;
   --size-progress-bar: 4px;
+  // Status line above the reading: a button (body line + `--space-2` padding + borders) and the border of the line.
+  --status-line-height: 48px;
   --page-min-height: 100vh;
   --screen-height: 100vh;
 

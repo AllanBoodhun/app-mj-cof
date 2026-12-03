@@ -1,0 +1,37 @@
+@use '../../styles/mixins' as *;
+
+// One line of fixed height whatever the state: the text is cut with « … », the buttons keep their size.
+.line {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--status-line-height);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+.info {
+  @include surface-side;
+}
+
+.warning {
+  background: var(--color-away-background);
+  border: var(--border-thin) solid var(--color-accent);
+}
+
+.text {
+  @include text-body;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.button {
+  flex: none;
+  white-space: nowrap;
+}

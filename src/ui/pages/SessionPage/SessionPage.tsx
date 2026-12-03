@@ -16,10 +16,11 @@ import { LOADING, OFFLINE_EMPTY } from './messages'
 import { PanelColumn } from './PanelColumn'
 import { SessionNotices } from './SessionNotices'
 import { SignInNotice } from './SignInNotice'
-import { useEntitySheet } from './useEntitySheet'
+import { STATUS_SHEET_KEY, useEntitySheet } from './useEntitySheet'
 import { useSceneScroll } from './useSceneScroll'
 import { useSceneState } from './useSceneState'
 import { useVault } from './useVault'
+import { VaultStatus } from './VaultStatus'
 
 export interface SessionPageProps {
   app: SessionApp
@@ -103,15 +104,34 @@ export function SessionPage({ app }: SessionPageProps) {
           )
         }
         readingHeader={
-          <SessionNotices
-            snapshot={snapshot}
-            vault={vault}
-            scenes={scenes}
-            onReturn={() => scenes.playing && scrollToScene(scenes.playing.number)}
-          />
+          // Without a preparation there is no reading to keep in place: the header stays empty.
+          preparation && (
+            <SessionNotices
+              snapshot={snapshot}
+              vault={vault}
+              scenes={scenes}
+              onReturn={() => scenes.playing && scrollToScene(scenes.playing.number)}
+              onDetails={(button) => entitySheet.open(STATUS_SHEET_KEY, button)}
+            />
+          )
         }
-        reading={preparation && <ReadingColumn preparation={preparation.content} renderBlocks={renderBlocks} />}
-        panel={preparation && <PanelColumn preparation={preparation} entitySheet={entitySheet} renderBlocks={renderBlocks} />}
+        reading={
+          preparation ? (
+            <ReadingColumn preparation={preparation.content} renderBlocks={renderBlocks} />
+          ) : (
+            <VaultStatus snapshot={snapshot} vault={vault} />
+          )
+        }
+        panel={
+          preparation && (
+            <PanelColumn
+              preparation={preparation}
+              entitySheet={entitySheet}
+              renderBlocks={renderBlocks}
+              status={<VaultStatus snapshot={snapshot} vault={vault} onClose={entitySheet.close} backRef={entitySheet.backRef} />}
+            />
+          )
+        }
       />
     </EntityLinksContext>
   )

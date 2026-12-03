@@ -4,7 +4,7 @@ import styles from './ThreeColumns.module.scss'
 export interface ThreeColumnsProps {
   title: string
   outline: ReactNode
-  /** Status messages and forms, above the reading: they never scroll nor move the text. */
+  /** Banners and status line above the reading, of fixed height: they never scroll nor move the text. */
   readingHeader?: ReactNode
   reading: ReactNode
   panel: ReactNode

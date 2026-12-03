@@ -11,7 +11,9 @@ import { createMemoryLocalState } from '../../../adapters/memory/memoryLocalStat
 import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
 import { createSessionApp, type PollState } from '../../../app/session'
+import { VaultError, type VaultErrorKind } from '../../../ports'
 import { BACK_TO_LIST_LABEL } from '../../labels'
+import { DETAILS_LABEL, NO_DIAGNOSTICS, NO_PREPARATION, READ_ERRORS, VAULT_STATUS_TITLE } from './messages'
 import { SessionPage } from './SessionPage'
 
 // happy-dom computes no layout (every rect is 0): these tests prove that nothing writes the
@@ -24,6 +26,9 @@ const SESSION_FOLDER = `${ADV}/Séances/02 - La crypte`
 const PREP = `${SESSION_FOLDER}/Préparation.md`
 const RENAMED = `${SESSION_FOLDER}/Préparation (copie).md`
 const SHEET = `${ADV}/Personnages/Grimm Forgeval.md`
+/** A second sheet named like `SHEET`: the vault reports homonyms. */
+const HOMONYM = `${ADV}/Lieux/Grimm Forgeval.md`
+const PREPARATIONS = [PREP, `${ADV}/Séances/01 - L'arrivée/Préparation.md`]
 
 beforeAll(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -47,20 +52,49 @@ async function settle(task?: Promise<unknown>) {
   })
 }
 
-/**
- * `SessionPage` on a copy of the example vault, synced on session 02, with its
- * reading column at `scrollTop = 400` and a spy on everything that scrolls it.
- */
-async function mountedPage() {
+/** « État du grimoire » in the page, or null. */
+const statusView = (container: HTMLElement) =>
+  [...container.querySelectorAll('section')].find((section) => section.querySelector('h2')?.textContent === VAULT_STATUS_TITLE) ?? null
+
+interface MountOptions {
+  /** Edits the copy of the vault before the page opens. */
+  prepare?: (dir: string) => Promise<void>
+  /** False opens the page signed out, on what the device already holds. */
+  signedIn?: boolean
+}
+
+/** Mounts `SessionPage` on a copy of the example vault, already synced on this device. */
+async function mount({ prepare, signedIn: startSignedIn = true }: MountOptions = {}) {
   dir = await mkdtemp(join(tmpdir(), 'vault-'))
   await cp(FIXTURE, dir, { recursive: true })
+  await prepare?.(dir)
   const changes = createMemoryVaultChanges()
+  let online = true
+  let signedIn = startSignedIn
+  /** Kind of error the vault throws while set, as Google would. */
+  let failing: VaultErrorKind | null = null
+  let signInFailing = false
+  const reader = localVaultReader(dir)
   const app = createSessionApp({
-    auth: { getToken: async () => 'token', signIn: async () => {}, isSignedIn: () => true, invalidate: () => {} },
-    vault: { ...localVaultReader(dir), startPageToken: changes.startPageToken, listChanges: changes.listChanges },
+    auth: {
+      getToken: async () => 'token',
+      signIn: async () => {
+        if (signInFailing) throw new VaultError('forbidden', 'Fenêtre bloquée')
+        signedIn = true
+      },
+      isSignedIn: () => signedIn,
+      invalidate: () => {},
+    },
+    vault: {
+      ...reader,
+      listChildren: (folderId) => (failing ? Promise.reject(new VaultError(failing, 'Détail brut de Google')) : reader.listChildren(folderId)),
+      startPageToken: changes.startPageToken,
+      listChanges: changes.listChanges,
+    },
     cache: createMemoryFileCache(),
     state: createMemoryLocalState(),
     lock: createMemoryTabLock(),
+    isOnline: () => online,
   })
   // The device already holds the vault and its root folder: the page shows the cache, then syncs.
   await app.sync(LOCAL_ROOT_ID)
@@ -94,6 +128,27 @@ async function mountedPage() {
 
   const column = container.querySelector('main')
   if (!column) throw new Error('no reading column')
+  const header = column.previousElementSibling
+  if (!(header instanceof HTMLElement)) throw new Error('no reading header')
+  return {
+    changes,
+    container,
+    column,
+    header,
+    polls,
+    syncs,
+    setOnline: (value: boolean) => (online = value),
+    failWith: (kind: VaultErrorKind | null) => (failing = kind),
+    failSignIn: (value: boolean) => (signInFailing = value),
+  }
+}
+
+/**
+ * `SessionPage` on a copy of the example vault, synced on session 02, with its
+ * reading column at `scrollTop = 400` and a spy on everything that scrolls it.
+ */
+async function mountedPage(options: MountOptions = {}) {
+  const { changes, container, column, header, polls, syncs, setOnline, failWith, failSignIn } = await mount(options)
   expect(column.textContent).toContain('Le cimetière sous la lune')
 
   let scrollTop = 400
@@ -158,6 +213,53 @@ async function mountedPage() {
       act(() => row.click())
     },
     cardBack: () => container.querySelector<HTMLElement>(`[aria-label="${BACK_TO_LIST_LABEL}"]`),
+    header,
+    /** The three children of the reading header: banner, reminder, status line. */
+    headerNodes: () => [...header.children],
+    /** Text of the status line, the last child of the header. */
+    statusLine: () => header.children[2]?.querySelector('p')?.textContent ?? '',
+    /** Labels of the buttons of the status line. */
+    statusButtons: () => [...(header.children[2]?.querySelectorAll('button') ?? [])].map((button) => button.textContent),
+    details: () => {
+      const button = [...header.querySelectorAll('button')].find((b) => b.textContent === DETAILS_LABEL)
+      if (!button) throw new Error('no « Détails »')
+      return button
+    },
+    /** « État du grimoire », open in the panel (it is nowhere else while a preparation is shown), or null. */
+    statusView: () => statusView(container),
+    /** Cuts or restores the network, as the browser says it; the return of the network runs one refresh. */
+    async setNetwork(value: boolean) {
+      setOnline(value)
+      const before = polls.length
+      act(() => void window.dispatchEvent(new Event(value ? 'online' : 'offline')))
+      await settle(Promise.all(polls.slice(before)))
+    },
+    /** Submits the folder form of « État du grimoire »: a sync Allan asks for, failing with `kind` if set. */
+    async syncFromView(kind: VaultErrorKind | null) {
+      failWith(kind)
+      const form = statusView(container)?.querySelector('form')
+      if (!(form instanceof HTMLFormElement)) throw new Error('no folder form in the view')
+      const before = syncs.length
+      act(() => void form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+      await settle(Promise.all(syncs.slice(before)))
+      failWith(null)
+    },
+    /** Clicks a button of the status line by its label; a sync it starts is not awaited (see `settle`). */
+    clickLine(label: string) {
+      const button = [...(header.children[2]?.querySelectorAll('button') ?? [])].find((b) => b.textContent === label)
+      if (!button) throw new Error(`no « ${label} » in the status line`)
+      act(() => button.click())
+    },
+    failSignIn,
+    settleSyncs: () => settle(Promise.all(syncs)),
+    async addHomonym() {
+      await writeFile(at(HOMONYM), '---\ntype: lieu\n---\n# Grimm Forgeval\n')
+      changes.push({ fileId: HOMONYM, removed: false, parents: [`${ADV}/Lieux`] })
+    },
+    async removeHomonym() {
+      await rm(at(HOMONYM))
+      changes.push({ fileId: HOMONYM, removed: true })
+    },
   }
 }
 
@@ -222,5 +324,168 @@ describe('SessionPage: the reading column moves only on a gesture of Allan (stor
     act(() => step.click())
 
     expect(page.scrolled().scrollTo).toHaveLength(1)
+  })
+})
+
+describe('SessionPage: the reading header keeps its height (story 14)', () => {
+  type Page = Awaited<ReturnType<typeof mountedPage>>
+  /** The header still holds the very same three nodes: only their texts and buttons changed. */
+  const sameHeader = (page: Page, nodes: Element[]) => {
+    expect(page.headerNodes()).toHaveLength(3)
+    page.headerNodes().forEach((node, index) => expect(node).toBe(nodes[index]))
+  }
+  const still = (page: Page) => expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+
+  it('Hors ligne puis en ligne: the line says so, then shows its state again', async () => {
+    const page = await mountedPage()
+    const nodes = page.headerNodes()
+    expect(page.statusLine()).toBe('Grimoire à jour')
+    expect(page.statusButtons()).toEqual([DETAILS_LABEL])
+
+    await page.setNetwork(false)
+    expect(page.statusLine()).toBe('Hors ligne : tu lis la version gardée sur cet appareil.')
+    sameHeader(page, nodes)
+
+    await page.setNetwork(true)
+    expect(page.statusLine()).toBe('Grimoire à jour')
+    sameHeader(page, nodes)
+    still(page)
+  })
+
+  it('Erreur de lecture: short text and « Se reconnecter » in the line, full message and detail in the view', async () => {
+    const page = await mountedPage()
+    const nodes = page.headerNodes()
+    act(() => page.details().click())
+
+    await page.syncFromView('forbidden')
+
+    expect(page.statusLine()).toBe('Google refuse l’accès au dossier.')
+    expect(page.statusButtons()).toEqual(['Se reconnecter', DETAILS_LABEL])
+    const view = page.statusView()
+    expect(view?.textContent).toContain(READ_ERRORS.forbidden)
+    expect(view?.textContent).toContain('Détail brut de Google')
+    sameHeader(page, nodes)
+    still(page)
+  })
+
+  it('Session expirée pendant la synchro: « Se reconnecter » in the line, the folder form leaves the view', async () => {
+    const page = await mountedPage()
+    const nodes = page.headerNodes()
+    act(() => page.details().click())
+
+    await page.syncFromView('auth-expired')
+
+    expect(page.statusLine()).toBe('Ta session Google a expiré.')
+    expect(page.statusButtons()).toEqual(['Se reconnecter', DETAILS_LABEL])
+    expect(page.statusView()?.querySelector('form')).toBeNull()
+    sameHeader(page, nodes)
+    still(page)
+  })
+
+  it('Diagnostic ajouté puis corrigé: the line and the open view follow each refresh', async () => {
+    const page = await mountedPage()
+    const nodes = page.headerNodes()
+    act(() => page.details().click())
+    expect(page.statusView()?.textContent).toContain(NO_DIAGNOSTICS)
+
+    await page.addHomonym()
+    expect(await page.refresh()).toMatchObject({ status: 'ok' })
+    expect(page.statusLine()).toBe('1 point à vérifier')
+    expect(page.statusView()?.textContent).toContain('Fiches homonymes')
+    sameHeader(page, nodes)
+
+    await page.removeHomonym()
+    expect(await page.refresh()).toMatchObject({ status: 'ok' })
+    expect(page.statusLine()).toBe('Grimoire à jour')
+    expect(page.statusView()?.textContent).toContain(NO_DIAGNOSTICS)
+    sameHeader(page, nodes)
+    still(page)
+  })
+
+  it('Vue ouverte: a refresh that changes the cards keeps it open', async () => {
+    const page = await mountedPage()
+    act(() => page.details().click())
+    await page.editSheet()
+
+    expect(await page.refresh()).toMatchObject({ status: 'ok' })
+
+    expect(page.statusView()).not.toBeNull()
+    still(page)
+  })
+
+  it('Signed out, sign-in error, then « Actualisation… »: the same three nodes all along', async () => {
+    const page = await mountedPage({ signedIn: false })
+    const nodes = page.headerNodes()
+    expect(page.statusLine()).toBe('Tu lis la version gardée sur cet appareil.')
+    expect(page.statusButtons()).toEqual(['Se connecter', DETAILS_LABEL])
+
+    page.failSignIn(true)
+    page.clickLine('Se connecter')
+    await page.settleSyncs()
+    expect(page.statusLine()).toBe('La connexion Google n’a pas abouti.')
+    expect(page.statusButtons()).toEqual(['Se reconnecter', DETAILS_LABEL])
+    sameHeader(page, nodes)
+
+    page.failSignIn(false)
+    page.clickLine('Se reconnecter')
+    // The sign-in answers, then the sync starts: « Actualisation… » until it ends.
+    await act(async () => {
+      for (let round = 0; round < 3; round += 1) await Promise.resolve()
+    })
+    expect(page.statusLine()).toBe('Actualisation…')
+    sameHeader(page, nodes)
+    await page.settleSyncs()
+    expect(page.statusLine()).toBe('Grimoire à jour')
+    sameHeader(page, nodes)
+    still(page)
+  })
+
+  it('Vue ouverte, puis Échap: back to the list, focus on « Détails »; Escape in the folder field stays there', async () => {
+    const page = await mountedPage()
+    const details = page.details()
+    act(() => details.click())
+    expect(page.statusView()).not.toBeNull()
+    expect(document.activeElement).toBe(page.cardBack())
+
+    const field = page.statusView()?.querySelector('input')
+    if (!(field instanceof HTMLInputElement)) throw new Error('no folder field')
+    field.focus()
+    act(() => void field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(page.statusView()).not.toBeNull()
+    expect(document.activeElement).toBe(field)
+
+    page.cardBack()?.focus()
+    act(() => void document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(page.statusView()).toBeNull()
+    expect(document.activeElement).toBe(details)
+    still(page)
+  })
+
+  it('Fiche ouverte depuis la lecture par-dessus la vue: closing it gives the focus back to the link', async () => {
+    const page = await mountedPage()
+    act(() => page.details().click())
+    expect(page.statusView()).not.toBeNull()
+    const link = [...page.column.querySelectorAll('button')].find((button) => button.textContent?.includes('Crypte oubliée'))
+    if (!(link instanceof HTMLElement)) throw new Error('no link to the Crypte oubliée in the reading')
+    act(() => link.click())
+    expect(page.statusView()).toBeNull()
+
+    act(() => page.cardBack()?.click())
+    expect(document.activeElement).toBe(link)
+    still(page)
+  })
+
+  it('Aucune préparation: form, errors and diagnostics in the reading column, the header empty', async () => {
+    const { column, header } = await mount({
+      prepare: async (vault) => {
+        for (const path of PREPARATIONS) await rm(join(vault, path))
+      },
+    })
+
+    expect(header.children).toHaveLength(0)
+    expect(column.textContent).toContain(VAULT_STATUS_TITLE)
+    expect(column.textContent).toContain(NO_PREPARATION)
+    expect(column.querySelector('form')).not.toBeNull()
+    expect(column.querySelector(`[aria-label="${BACK_TO_LIST_LABEL}"]`)).toBeNull()
   })
 })

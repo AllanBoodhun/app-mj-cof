@@ -36,3 +36,29 @@ export const CACHE_KEPT = 'En attendant, tu lis la version gardée sur cet appar
 export const REFRESHING = 'On feuillette le grimoire pour voir ce qui a changé…'
 /** Heading of the list of vault diagnostics (files kept from an older version, several adventures…). */
 export const DIAGNOSTICS = 'Points à vérifier dans le vault :'
+
+/** Short texts of the status line above the reading: one line each, the long ones stay in « État du grimoire ». */
+export const STATUS_LINE = {
+  offline: 'Hors ligne : tu lis la version gardée sur cet appareil.',
+  readErrors: {
+    'not-found': 'Dossier du vault introuvable.',
+    'auth-expired': 'Ta session Google a expiré.',
+    forbidden: 'Google refuse l’accès au dossier.',
+    'rate-limited': 'Google demande une pause.',
+    offline: 'Le grimoire est hors de portée.',
+  } satisfies Record<VaultErrorKind, string>,
+  signInError: 'La connexion Google n’a pas abouti.',
+  refreshing: 'Actualisation…',
+  signedOut: 'Tu lis la version gardée sur cet appareil.',
+  diagnostics: (count: number) => (count === 1 ? '1 point à vérifier' : `${count} points à vérifier`),
+  upToDate: 'Grimoire à jour',
+} as const
+/** Button of the status line that opens « État du grimoire ». */
+export const DETAILS_LABEL = 'Détails'
+/** Title of the view of the state of the vault, in the panel or in the reading column. */
+export const VAULT_STATUS_TITLE = 'État du grimoire'
+/** « État du grimoire » when the vault has nothing to check. */
+export const NO_DIAGNOSTICS = 'Aucun point à vérifier'
+export const RECONNECT = 'Se reconnecter'
+export const RETRY = 'Réessayer'
+export const SIGN_IN = 'Se connecter'

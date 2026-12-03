@@ -1,0 +1,40 @@
+import type { VaultErrorKind } from '../../../../app/session'
+import { NEEDS_SIGN_IN, STATUS_LINE } from '../messages'
+
+export interface StatusLineInput {
+  online: boolean
+  syncError: { kind: VaultErrorKind } | null
+  signInError: { kind: VaultErrorKind } | null
+  /** A sync Allan asked for, or the first one: a background refresh never shows. */
+  syncing: boolean
+  signedIn: boolean
+  diagnostics: number
+}
+
+export type StatusLineKind = 'offline' | 'read-error' | 'sign-in-error' | 'refreshing' | 'signed-out' | 'diagnostics' | 'up-to-date'
+
+export interface StatusLineState {
+  kind: StatusLineKind
+  tone: 'info' | 'warning'
+  text: string
+  /** The action offered next to the text, if any. */
+  action?: 'reconnect' | 'retry' | 'sign-in'
+}
+
+/** The state shown by the status line: the first that applies, in this order. */
+export function statusLineState({ online, syncError, signInError, syncing, signedIn, diagnostics }: StatusLineInput): StatusLineState {
+  if (!online) return { kind: 'offline', tone: 'info', text: STATUS_LINE.offline }
+  if (syncError) {
+    return {
+      kind: 'read-error',
+      tone: 'warning',
+      text: STATUS_LINE.readErrors[syncError.kind],
+      action: NEEDS_SIGN_IN.has(syncError.kind) ? 'reconnect' : 'retry',
+    }
+  }
+  if (signInError) return { kind: 'sign-in-error', tone: 'warning', text: STATUS_LINE.signInError, action: 'reconnect' }
+  if (syncing) return { kind: 'refreshing', tone: 'info', text: STATUS_LINE.refreshing }
+  if (!signedIn) return { kind: 'signed-out', tone: 'info', text: STATUS_LINE.signedOut, action: 'sign-in' }
+  if (diagnostics > 0) return { kind: 'diagnostics', tone: 'info', text: STATUS_LINE.diagnostics(diagnostics) }
+  return { kind: 'up-to-date', tone: 'info', text: STATUS_LINE.upToDate }
+}

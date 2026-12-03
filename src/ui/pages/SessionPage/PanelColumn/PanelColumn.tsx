@@ -3,23 +3,28 @@ import type { OpenedPreparation } from '../../../../app/session'
 import type { Block } from '../../../../domain/preparation'
 import { EntitySheetView } from '../../../organisms/EntitySheetView'
 import { SessionPanel } from '../../../organisms/SessionPanel'
-import type { EntitySheet } from '../useEntitySheet'
+import { STATUS_SHEET_KEY, type EntitySheet } from '../useEntitySheet'
 import styles from './PanelColumn.module.scss'
 
 export interface PanelColumnProps {
   preparation: OpenedPreparation
   entitySheet: EntitySheet
   renderBlocks: (blocks: readonly Block[]) => ReactNode
+  /** « État du grimoire », shown in place of the list when it is open. */
+  status: ReactNode
 }
 
-/** The session panel, or the card open in it; the list keeps its position behind the card. */
-export function PanelColumn({ preparation, entitySheet, renderBlocks }: PanelColumnProps) {
-  const card = entitySheet.sheet ? preparation.cards.get(entitySheet.sheet.key) : undefined
+/** The session panel, or the card or « État du grimoire » open in it; the list keeps its position behind. */
+export function PanelColumn({ preparation, entitySheet, renderBlocks, status }: PanelColumnProps) {
+  const key = entitySheet.sheet?.key
+  const statusOpen = key === STATUS_SHEET_KEY
+  const card = key !== undefined && !statusOpen ? preparation.cards.get(key) : undefined
   return (
     <>
-      <div ref={entitySheet.listRef} className={styles.panelView} hidden={card !== undefined}>
+      <div ref={entitySheet.listRef} className={styles.panelView} hidden={card !== undefined || statusOpen}>
         <SessionPanel groups={preparation.entities.groups} onOpen={entitySheet.open} />
       </div>
+      {statusOpen && <div className={styles.panelView}>{status}</div>}
       {card && (
         <div key={card.key} className={styles.panelView}>
           <EntitySheetView card={card} onClose={entitySheet.close} backRef={entitySheet.backRef} renderBlocks={renderBlocks} />

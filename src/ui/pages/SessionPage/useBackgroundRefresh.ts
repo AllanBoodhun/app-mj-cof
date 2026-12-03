@@ -55,16 +55,12 @@ export function useBackgroundRefresh({
         const seen = choices.current
         const result = await app.poll(root)
         if (!active) return
-        // The diagnostics listed above the reading stay as they were until the next sync Allan asks for:
-        // a background refresh never changes the height of the reading header.
+        // Each successful refresh replaces the diagnostics: they live behind « Détails » and in the
+        // count of the status line, which keeps its height whatever the count.
         if (result.status === 'ok') {
           const next = await afterChoice(seen, result.snapshot)
           if (!active) return
-          setSnapshot((current) => ({
-            ...next,
-            preparation: keptPreparation(current, next),
-            diagnostics: current?.diagnostics ?? next.diagnostics,
-          }))
+          setSnapshot((current) => ({ ...next, preparation: keptPreparation(current, next) }))
         }
         if (result.status === 'ok' || result.status === 'unchanged') setRefreshedAt(new Date())
         if (result.status === 'error' && result.kind === 'auth-expired') setPaused(true)
