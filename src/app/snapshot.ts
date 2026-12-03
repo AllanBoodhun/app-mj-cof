@@ -85,11 +85,26 @@ function unique(diagnostics: VaultDiagnostic[]): VaultDiagnostic[] {
   })
 }
 
+/** Whether two preparations hold the same content, so that the screen can keep the one it shows. */
+export function sameContent(a: Preparation, b: Preparation): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b)
+}
+
 /**
  * Builds the snapshot from the cache alone; `fix` fixes the current session
- * (a sync, a refresh, a choice).
+ * (a sync, a refresh, a choice). With `poll` (a background refresh), the first
+ * build in a row that misses the fixed session (its folder, its preparation,
+ * or the parts of its preparation) gives null: the screen keeps what it shows
+ * and nothing is fixed nor kept on the device.
  */
-export async function snapshotFromCache(cache: FileCache, current: CurrentSession, fix: boolean): Promise<VaultSnapshot> {
+export function snapshotFromCache(cache: FileCache, current: CurrentSession, fix: boolean): Promise<VaultSnapshot>
+export function snapshotFromCache(cache: FileCache, current: CurrentSession, fix: boolean, poll: true): Promise<VaultSnapshot | null>
+export async function snapshotFromCache(
+  cache: FileCache,
+  current: CurrentSession,
+  fix: boolean,
+  poll = false,
+): Promise<VaultSnapshot | null> {
   try {
     const files = await cache.list()
     const extra = await storedDiagnostics(cache)
@@ -101,6 +116,13 @@ export async function snapshotFromCache(cache: FileCache, current: CurrentSessio
     if (!adventure) return { ...EMPTY, cached: true, diagnostics }
     const picked = current.pick(model, adventure)
     const session = picked.session
+    const preparation = session ? openPreparation(model, adventure, session) : null
+    if (poll) {
+      const fixed = current.fixedNumber(adventure)
+      const found = fixed !== null && session?.number === fixed && preparation !== null && preparation.content.parts.length > 0
+      if (found) current.present()
+      else if (fixed !== null && current.absent()) return null
+    }
     if (fix && session) current.fix(adventure, session, picked.missing)
     const proposed = proposedSession(model)?.number
     const sessions = model.sessions
@@ -109,7 +131,7 @@ export async function snapshotFromCache(cache: FileCache, current: CurrentSessio
       .map((s) => ({ number: s.number, title: s.title, hasReport: s.hasReport, proposed: s.number === proposed }))
     return {
       cached: true,
-      preparation: session ? openPreparation(model, adventure, session) : null,
+      preparation,
       sessions,
       missingSession: session ? picked.missing : null,
       diagnostics,

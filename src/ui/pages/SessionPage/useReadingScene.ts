@@ -59,11 +59,32 @@ function anchorBlock(column: HTMLElement, parts: readonly Part[], anchor: Anchor
 }
 
 /**
+ * Measures the anchor on the content still in the DOM when `parts` replace
+ * another content of the same session; leaves it untouched otherwise.
+ */
+function measureBeforeRender(
+  column: HTMLElement | null,
+  shownParts: RefObject<readonly Part[] | undefined>,
+  shownSession: RefObject<string | null>,
+  pendingAnchor: RefObject<Anchor | null>,
+  parts: readonly Part[] | undefined,
+  session: string | null,
+) {
+  const previous = shownParts.current
+  if (!parts || !previous || parts === previous || session !== shownSession.current) return
+  pendingAnchor.current = column ? findAnchor(column, column.getBoundingClientRect().top, previous) : null
+}
+
+/** Smallest gap, in pixels, worth writing back to the scroll position: below it the reading stays put. */
+const ANCHOR_SLACK = 1
+
+/**
  * Scene being read, measured at most once per frame while Allan scrolls, and
- * the reading anchor: when a refresh changes the content, the first visible
- * block is put back where it was. Another session (`session` changes) starts
- * at its top instead, without the anchor of the previous one. Never scrolls on
- * its own otherwise.
+ * the reading anchor: when a refresh changes the content of the session shown,
+ * the first visible block is measured on the previous content, during the
+ * render that replaces it, then put back where it was before paint. Another
+ * session (`session` changes) starts at its top instead. The same content
+ * (`parts` unchanged) never scrolls; nothing scrolls on its own otherwise.
  */
 export function useReadingScene(
   readingRef: RefObject<HTMLElement | null>,
@@ -71,36 +92,43 @@ export function useReadingScene(
   session: string | null,
 ) {
   const [reading, setReading] = useState<number | null>(null)
-  const anchor = useRef<Anchor | null>(null)
   const shownParts = useRef<readonly Part[] | undefined>(undefined)
   const shownSession = useRef(session)
+  /** Anchor measured on the content still in the DOM, for the new content about to replace it. */
+  const pendingAnchor = useRef<Anchor | null>(null)
+
+  // During render, the DOM still holds the previous content: the only moment to measure where
+  // the reading is just before it changes (no `getSnapshotBeforeUpdate` with hooks). No side
+  // effect but the measure: a second render (StrictMode) only measures again.
+  // oxlint-disable-next-line react/refs -- measuring the DOM before it changes is the point (see above)
+  measureBeforeRender(readingRef.current, shownParts, shownSession, pendingAnchor, parts, session)
 
   const measure = useCallback(() => {
     const column = readingRef.current
-    const current = shownParts.current
-    if (!column || !current) return
-    const columnTop = column.getBoundingClientRect().top
-    anchor.current = findAnchor(column, columnTop, current)
-    setReading(readingSceneAt(sceneTops(column, columnTop), TOP_TOLERANCE))
+    if (!column || !shownParts.current) return
+    setReading(readingSceneAt(sceneTops(column, column.getBoundingClientRect().top), TOP_TOLERANCE))
   }, [readingRef])
 
-  // Before paint: a new content is put back on the anchor, then measured.
+  // Before paint: a new content of the same session is put back on its anchor, then measured.
   useLayoutEffect(() => {
     const previous = shownParts.current
     shownParts.current = parts
     const otherSession = shownSession.current !== session
     shownSession.current = session
-    if (otherSession) anchor.current = null
+    const kept = pendingAnchor.current
+    pendingAnchor.current = null
     const column = readingRef.current
     if (!column || !parts) {
       setReading(null)
       return
     }
-    const kept = anchor.current
     if (otherSession) column.scrollTop = 0
     else if (previous && previous !== parts && kept) {
       const block = anchorBlock(column, parts, kept)
-      if (block) column.scrollTop += block.getBoundingClientRect().top - column.getBoundingClientRect().top + kept.offset
+      if (block) {
+        const gap = block.getBoundingClientRect().top - column.getBoundingClientRect().top + kept.offset
+        if (Math.abs(gap) > ANCHOR_SLACK) column.scrollTop += gap
+      }
     }
     measure()
   }, [parts, session, readingRef, measure])

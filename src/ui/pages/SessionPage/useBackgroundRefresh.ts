@@ -1,5 +1,16 @@
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import type { SessionApp, VaultSnapshot } from '../../../app/session'
+import { sameContent, type SessionApp, type VaultSnapshot } from '../../../app/session'
+
+/**
+ * The preparation of a refresh, with the content already shown when it is the
+ * same session with the same text: nothing below it renders again nor re-anchors.
+ */
+function keptPreparation(shown: VaultSnapshot | null, next: VaultSnapshot): VaultSnapshot['preparation'] {
+  const before = shown?.preparation
+  const after = next.preparation
+  if (!before || !after || before.adventure !== after.adventure || before.sessionNumber !== after.sessionNumber) return after
+  return sameContent(before.content, after.content) ? { ...after, content: before.content } : after
+}
 
 /** Time between two background refreshes while the page is visible (AD-8). */
 const POLL_INTERVAL_MS = 30_000
@@ -49,7 +60,11 @@ export function useBackgroundRefresh({
         if (result.status === 'ok') {
           const next = await afterChoice(seen, result.snapshot)
           if (!active) return
-          setSnapshot((current) => ({ ...next, diagnostics: current?.diagnostics ?? next.diagnostics }))
+          setSnapshot((current) => ({
+            ...next,
+            preparation: keptPreparation(current, next),
+            diagnostics: current?.diagnostics ?? next.diagnostics,
+          }))
         }
         if (result.status === 'ok' || result.status === 'unchanged') setRefreshedAt(new Date())
         if (result.status === 'error' && result.kind === 'auth-expired') setPaused(true)

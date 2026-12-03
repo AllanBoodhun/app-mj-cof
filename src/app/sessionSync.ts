@@ -19,7 +19,8 @@ export type SyncState =
   | { status: 'error'; kind: VaultErrorKind; detail?: string; snapshot: VaultSnapshot }
 
 /**
- * Result of a background refresh. `unchanged`: nothing on screen to rebuild;
+ * Result of a background refresh. `unchanged`: nothing on screen to rebuild,
+ * or the fixed session is missing for the first time in a row (the screen keeps it);
  * `ok`: files were read again or removed; `busy`: a sync or another refresh
  * was already running, nothing was asked of Drive. No snapshot on an error:
  * the screen keeps what it shows.
@@ -37,6 +38,11 @@ export interface SessionSyncDeps {
   state: LocalState
   /** Rebuilds the snapshot from the cache; `fix` fixes the current session. */
   snapshot: (fix: boolean) => Promise<VaultSnapshot>
+  /**
+   * Rebuilds the snapshot for a background refresh and fixes the current
+   * session; null the first time in a row the fixed session is missing.
+   */
+  pollSnapshot: () => Promise<VaultSnapshot | null>
 }
 
 const ROOT_FOLDER_KEY = 'vault-root'
@@ -54,7 +60,9 @@ async function storedScopeFolders(cache: FileCache): Promise<Set<string> | null>
 }
 
 /** Sync with Drive on demand, and background refresh from the Drive changes (AD-8). */
-export function createSessionSync({ auth, vault, cache, state, snapshot }: SessionSyncDeps) {
+export function createSessionSync({ auth, vault, cache, state, snapshot, pollSnapshot }: SessionSyncDeps) {
+  /** Set when a refresh missed the fixed session: the next one rebuilds the snapshot even without a change. */
+  let recheck = false
   // Syncs and refreshes never overlap: each waits for the one running (a refresh skips instead).
   let running: Promise<unknown> = Promise.resolve()
   let pending = 0
@@ -93,12 +101,19 @@ export function createSessionSync({ auth, vault, cache, state, snapshot }: Sessi
     return touched === null ? null : { touched, newToken: page.newToken }
   }
 
+  /** The refreshed snapshot; `unchanged` (and a recheck at the next refresh) when it misses the fixed session. */
+  async function rebuild(): Promise<PollState> {
+    const next = await pollSnapshot()
+    recheck = next === null
+    return next ? { status: 'ok', snapshot: next } : { status: 'unchanged' }
+  }
+
   async function refresh(rootId: string): Promise<PollState> {
     try {
       const changes = await pendingChanges(rootId)
       if (changes && !changes.touched) {
         await cache.setMeta(CHANGES_TOKEN_KEY, changes.newToken)
-        return { status: 'unchanged' }
+        return recheck ? await rebuild() : { status: 'unchanged' }
       }
       // Taken before the full sync, so that a change made during it is seen at the next refresh.
       const newToken = changes?.newToken ?? (await vault.startPageToken())
@@ -108,8 +123,8 @@ export function createSessionSync({ auth, vault, cache, state, snapshot }: Sessi
         return result
       }
       await cache.setMeta(CHANGES_TOKEN_KEY, newToken)
-      if (result.read + result.removed === 0) return { status: 'unchanged' }
-      return { status: 'ok', snapshot: await snapshot(true) }
+      if (result.read + result.removed === 0 && !recheck) return { status: 'unchanged' }
+      return await rebuild()
     } catch (error) {
       if (isVaultError(error)) {
         if (error.kind === 'auth-expired') auth.invalidate()
@@ -131,6 +146,8 @@ export function createSessionSync({ auth, vault, cache, state, snapshot }: Sessi
         // The page token the next refresh starts from; without one, that refresh syncs everything.
         const token = await vault.startPageToken().catch(() => null)
         const result = await syncVault({ reader: vault, cache }, rootId)
+        // The snapshot built below shows what the cache holds: no refresh needs to look again.
+        recheck = false
         if (result.status === 'ok') {
           if (token) await cache.setMeta(CHANGES_TOKEN_KEY, token).catch(() => undefined)
           return { status: 'ok', snapshot: await snapshot(true) }

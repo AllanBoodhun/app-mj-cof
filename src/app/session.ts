@@ -16,7 +16,7 @@ import { snapshotFromCache } from './snapshot'
 export type { VaultErrorKind } from '../ports'
 export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
 export type { PollState, SyncState } from './sessionSync'
-export type { OpenedPreparation, SessionChoice, VaultSnapshot } from './snapshot'
+export { sameContent, type OpenedPreparation, type SessionChoice, type VaultSnapshot } from './snapshot'
 
 export type SignInResult = { status: 'ok' } | { status: 'error'; kind: VaultErrorKind; detail?: string }
 
@@ -41,7 +41,8 @@ export function createSessionApp({ auth, vault, cache, state, lock, isOnline = (
   const sceneTracker = createSceneTracker({ state, lock })
   const current = createCurrentSession({ state, leads: () => sceneTracker.role() === 'leader' })
   const snapshot = (fix: boolean) => snapshotFromCache(cache, current, fix)
-  const { savedRootFolder, sync, poll } = createSessionSync({ auth, vault, cache, state, snapshot })
+  const pollSnapshot = () => snapshotFromCache(cache, current, true, true)
+  const { savedRootFolder, sync, poll } = createSessionSync({ auth, vault, cache, state, snapshot, pollSnapshot })
 
   return {
     /** Scene being played and leading tab (AD-10). */

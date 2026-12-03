@@ -56,6 +56,8 @@
 .reading {
   flex: 1;
   padding: var(--space-5);
+  // Only `useReadingScene` re-anchors the reading: the browser's own scroll anchoring would add to it.
+  overflow-anchor: none;
 }
 
 .readingInner {

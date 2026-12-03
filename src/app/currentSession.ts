@@ -34,6 +34,12 @@ export function createCurrentSession({ state, leads }: CurrentSessionDeps) {
   let missing: number | null = null
   /** Adventure of the last snapshot built, which a choice of session applies to. */
   let shownAdventure: string | null = null
+  /** Background refreshes in a row that did not find the fixed session; 0 once it is found again. */
+  let absences = 0
+
+  /** `NN` of the session fixed for `adventure`, or null when none is fixed for it. */
+  const fixedNumber = (adventure: string): number | null =>
+    fixed && current?.adventure === adventure ? current.number : null
 
   return {
     /** Notes the adventure of the snapshot being built: a choice of session applies to it. */
@@ -45,7 +51,7 @@ export function createCurrentSession({ state, leads }: CurrentSessionDeps) {
     pick(model: VaultModel, adventure: string): PickedSession {
       const prepared = model.sessions.filter((session) => session.hasPreparation)
       const proposed = proposedSession(model)
-      const pinned = fixed && current?.adventure === adventure ? current.number : null
+      const pinned = fixedNumber(adventure)
       const wanted = pinned ?? storedNumber(state.get(currentSessionKey(adventure)))
       if (wanted === null) return { session: proposed, missing: null }
       const found = prepared.find((session) => session.number === wanted)
@@ -55,11 +61,26 @@ export function createCurrentSession({ state, leads }: CurrentSessionDeps) {
       return { session: proposed, missing: wanted }
     },
 
+    fixedNumber,
+
+    /** Notes that a background refresh did not find the fixed session; true when it is the first in a row. */
+    absent(): boolean {
+      absences += 1
+      return absences === 1
+    },
+
+    /** Notes that the fixed session was found again: the next absence is a first one. */
+    present(): void {
+      absences = 0
+    },
+
     /** Fixes the picked session; the leading tab keeps it on the device. */
     fix(adventure: string, session: VaultSession, keptMissing: number | null): void {
       current = { adventure, number: session.number }
       fixed = true
       missing = keptMissing
+      // Fixed (found by a refresh or a sync, or replacing one that left): its next absence is a first one.
+      absences = 0
       const key = currentSessionKey(adventure)
       if (leads() && state.get(key) !== String(session.number)) state.set(key, String(session.number))
     },
@@ -71,6 +92,7 @@ export function createCurrentSession({ state, leads }: CurrentSessionDeps) {
       current = { adventure, number }
       fixed = true
       missing = null
+      absences = 0
       return true
     },
   }

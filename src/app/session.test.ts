@@ -1,4 +1,4 @@
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,7 +19,7 @@ import {
 } from '../ports'
 import { currentSessionKey } from './currentSession'
 import { playingSceneKey } from './sceneTracker'
-import { createSessionApp, type OpenedPreparation, type PlayingScene, type TabRole } from './session'
+import { createSessionApp, sameContent, type OpenedPreparation, type PlayingScene, type TabRole } from './session'
 import { CHANGES_TOKEN_KEY } from './sessionSync'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
@@ -438,6 +438,183 @@ describe('createSessionApp: background refresh', () => {
   })
 })
 
+
+describe('createSessionApp: background refresh keeps the reading still (story 12)', () => {
+  let dir = ''
+  afterEach(async () => {
+    if (dir) await rm(dir, { recursive: true, force: true })
+    dir = ''
+  })
+
+  const SESSION_FOLDER = `${ADV}/Séances/02 - La crypte`
+  const RENAMED = `${SESSION_FOLDER}/Préparation (copie).md`
+  const SHEET = `${ADV}/Personnages/Grimm Forgeval.md`
+  const KEY = currentSessionKey("La Crypte d'Essai")
+
+  /** The example vault synced in a leading tab, on session 02 (kept on the device). */
+  async function leadingTab() {
+    dir = await mkdtemp(join(tmpdir(), 'vault-'))
+    await cp(FIXTURE, dir, { recursive: true })
+    const local = localVaultReader(dir)
+    const changes = createMemoryVaultChanges()
+    const state = createMemoryLocalState()
+    const app = createSessionApp({
+      auth: fakeAuth(async () => {}),
+      vault: { ...local, startPageToken: changes.startPageToken, listChanges: changes.listChanges },
+      cache: createMemoryFileCache(),
+      state,
+      lock: createMemoryTabLock(),
+    })
+    app.lead(() => undefined)
+    const { snapshot } = await app.sync(LOCAL_ROOT_ID)
+    const shown = snapshot.preparation
+    if (!shown) throw new Error('session 02 missing from the example vault')
+    expect(shown.sessionNumber).toBe(2)
+    expect(state.get(KEY)).toBe('2')
+    const at = (path: string) => join(dir, path)
+    return {
+      app,
+      state,
+      shown,
+      at,
+      /** Renames `Préparation.md` on the desktop, as Drive reports it. */
+      async hidePreparation() {
+        await rename(at(PREP), at(RENAMED))
+        changes.push({ fileId: PREP, removed: true }, { fileId: RENAMED, removed: false, parents: [SESSION_FOLDER] })
+      },
+      /** Gives `Préparation.md` its name back. */
+      async restorePreparation() {
+        await rename(at(RENAMED), at(PREP))
+        changes.push({ fileId: RENAMED, removed: true }, { fileId: PREP, removed: false, parents: [SESSION_FOLDER] })
+      },
+      /** Edits a sheet of the adventure, the preparation untouched. */
+      async editSheet(text: string) {
+        await writeFile(at(SHEET), text)
+        changes.push({ fileId: SHEET, removed: false, parents: [`${ADV}/Personnages`] })
+      },
+      push: changes.push,
+    }
+  }
+
+  it('Texte inchangé: a refresh that only edits a sheet gives a content equal to the one shown', async () => {
+    const tab = await leadingTab()
+    await tab.editSheet('---\ntype: personnage\nrole: pnj\nresume: Forgeron bourru.\n---\n# Grimm Forgeval\n')
+
+    const result = await tab.app.poll(LOCAL_ROOT_ID)
+
+    expect(result.status).toBe('ok')
+    if (result.status !== 'ok' || !result.snapshot.preparation) throw new Error('no preparation after the refresh')
+    expect(result.snapshot.preparation.sessionNumber).toBe(2)
+    expect(sameContent(tab.shown.content, result.snapshot.preparation.content)).toBe(true)
+  })
+
+  it('Texte changé: a line added to a scene gives another content', async () => {
+    const tab = await leadingTab()
+    const text = await readFile(tab.at(PREP), 'utf8')
+    await writeFile(tab.at(PREP), text.replace('## La porte scellée', 'Une ligne ajoutée.\n\n## La porte scellée'))
+    tab.push({ fileId: PREP, removed: false, parents: [SESSION_FOLDER] })
+
+    const result = await tab.app.poll(LOCAL_ROOT_ID)
+
+    if (result.status !== 'ok' || !result.snapshot.preparation) throw new Error('no preparation after the refresh')
+    expect(sameContent(tab.shown.content, result.snapshot.preparation.content)).toBe(false)
+  })
+
+  it('Absente une fois: unchanged, and the kept session is not written again', async () => {
+    const tab = await leadingTab()
+    const set = vi.spyOn(tab.state, 'set')
+    await tab.hidePreparation()
+
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    expect(set).not.toHaveBeenCalled()
+    expect(tab.state.get(KEY)).toBe('2')
+  })
+
+  it('Préparation sans déroulé une fois: unchanged as well', async () => {
+    const tab = await leadingTab()
+    await writeFile(tab.at(PREP), '---\ntype: preparation\n---\n')
+    tab.push({ fileId: PREP, removed: false, parents: [SESSION_FOLDER] })
+
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+  })
+
+  it('Absente deux fois: the second refresh in a row opens the proposed session and says which one left', async () => {
+    const tab = await leadingTab()
+    await tab.hidePreparation()
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    await tab.editSheet('# Grimm Forgeval\n')
+
+    const result = await tab.app.poll(LOCAL_ROOT_ID)
+
+    expect(result).toMatchObject({ status: 'ok', snapshot: { preparation: { sessionNumber: 1 }, missingSession: 2 } })
+    expect(tab.state.get(KEY)).toBe('1')
+  })
+
+  it('Retour: the session back at the next refresh shows the same content, with no notice', async () => {
+    const tab = await leadingTab()
+    await tab.hidePreparation()
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    await tab.restorePreparation()
+
+    const result = await tab.app.poll(LOCAL_ROOT_ID)
+
+    if (result.status !== 'ok' || !result.snapshot.preparation) throw new Error('no preparation after the refresh')
+    expect(result.snapshot.preparation.sessionNumber).toBe(2)
+    expect(result.snapshot.missingSession).toBeNull()
+    expect(sameContent(tab.shown.content, result.snapshot.preparation.content)).toBe(true)
+    expect(tab.state.get(KEY)).toBe('2')
+
+    // Present again: a later absence is a first one.
+    await tab.hidePreparation()
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+  })
+
+  it('Absente puis rien: the forced re-read after an absence counts as the second one', async () => {
+    const tab = await leadingTab()
+    await tab.hidePreparation()
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+
+    // Drive reports nothing new: the snapshot is read again all the same.
+    const result = await tab.app.poll(LOCAL_ROOT_ID)
+
+    expect(result).toMatchObject({ status: 'ok', snapshot: { preparation: { sessionNumber: 1 }, missingSession: 2 } })
+    // Then back to the usual: nothing changed, nothing rebuilt.
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+  })
+
+  it('Absences séparées par une synchro: the next absence after a sync that found the session is a first one', async () => {
+    const tab = await leadingTab()
+    await tab.hidePreparation()
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    await tab.restorePreparation()
+    expect((await tab.app.sync(LOCAL_ROOT_ID)).snapshot.preparation?.sessionNumber).toBe(2)
+
+    await tab.hidePreparation()
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+  })
+
+  it('Séance de remplacement: the session fixed after two absences gets its own first tolerance', async () => {
+    const tab = await leadingTab()
+    await tab.hidePreparation()
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok', snapshot: { preparation: { sessionNumber: 1 } } })
+
+    // Session 01, now fixed, leaves at the very next refresh: that is its first absence.
+    const first = `${ADV}/Séances/01 - L'arrivée/Préparation.md`
+    await rm(tab.at(first))
+    tab.push({ fileId: first, removed: true })
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+  })
+
+  it("La synchro d'Allan ne tolère rien: a sync with the session missing opens the proposed one", async () => {
+    const tab = await leadingTab()
+    await tab.hidePreparation()
+
+    const { snapshot } = await tab.app.sync(LOCAL_ROOT_ID)
+
+    expect(snapshot).toMatchObject({ preparation: { sessionNumber: 1 }, missingSession: 2 })
+  })
+})
 
 describe('createSessionApp: current session (AD-10)', () => {
   const PU = 'Aventures/Port Ulysse'
