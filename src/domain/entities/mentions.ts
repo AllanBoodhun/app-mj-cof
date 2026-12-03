@@ -1,5 +1,4 @@
-import { inlineText, type Block, type Npc, type Scene, type WikiLink } from '../preparation'
-import { inlineLinks } from '../preparation/inline'
+import { inlineLinks, inlineText, type Block, type Npc, type Scene, type WikiLink } from '../preparation'
 
 /** What a text says of an entity: a link or a `pnj` callout. */
 export type Mention = { type: 'link'; link: WikiLink } | { type: 'npc'; npc: Npc }

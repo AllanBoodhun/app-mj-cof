@@ -1,120 +1,17 @@
-import type { CalloutKind, GENERIC_CALLOUT_KIND } from '../glossary'
+import type { Block } from './blockModel'
+import type { WikiLink } from './inlineModel'
 
 // Domain model of a preparation (AD-4, AD-6). It is a whitelist: no raw HTML,
 // no remote image, only `https:` and `mailto:` external links. The interface
-// only has to display it.
+// only has to display it. Inline and block types live next door.
+
+export type * from './inlineModel'
+export type * from './blockModel'
 
 export interface Diagnostic {
   message: string
   line?: number
 }
-
-export interface Text {
-  type: 'text'
-  value: string
-}
-
-export interface Strong {
-  type: 'strong'
-  children: Inline[]
-}
-
-export interface Emphasis {
-  type: 'emphasis'
-  children: Inline[]
-}
-
-export interface InlineCode {
-  type: 'inlineCode'
-  value: string
-}
-
-export interface Break {
-  type: 'break'
-}
-
-/** Link to the outside world; `href` is always `https:` or `mailto:`. */
-export interface ExternalLink {
-  type: 'externalLink'
-  href: string
-  children: Inline[]
-}
-
-/** `[[target]]`, `[[target|alias]]` or `![[target]]` (shown as a link). */
-export interface WikiLink {
-  type: 'wikiLink'
-  target: string
-  alias?: string
-  embed: boolean
-}
-
-export type Inline = Text | Strong | Emphasis | InlineCode | Break | ExternalLink | WikiLink
-
-export interface Paragraph {
-  type: 'paragraph'
-  children: Inline[]
-}
-
-export interface ListItem {
-  /** Task list state, null for a plain item. */
-  checked: boolean | null
-  blocks: Block[]
-}
-
-export interface List {
-  type: 'list'
-  ordered: boolean
-  start: number | null
-  items: ListItem[]
-}
-
-export type CellAlign = 'left' | 'right' | 'center' | null
-
-/** GFM table; the first row is the header. */
-export interface Table {
-  type: 'table'
-  align: CellAlign[]
-  rows: Inline[][][]
-}
-
-export interface Code {
-  type: 'code'
-  lang: string | null
-  value: string
-}
-
-export interface ThematicBreak {
-  type: 'thematicBreak'
-}
-
-/** A `###` (or deeper) heading: a free sub-section inside a scene. */
-export interface Subheading {
-  type: 'subheading'
-  depth: number
-  children: Inline[]
-  line?: number
-}
-
-/** A plain blockquote, i.e. one that is not a callout. */
-export interface Quote {
-  type: 'quote'
-  blocks: Block[]
-}
-
-/** Obsidian callout `> [!type]± Title` (AD-4). */
-export interface Callout {
-  type: 'callout'
-  kind: CalloutKind | typeof GENERIC_CALLOUT_KIND
-  /** Type as written, e.g. `Règle` or `astuce`. */
-  rawKind: string
-  title: Inline[]
-  /** `-` → true (folded), `+` → false (foldable, open), no sign → null. */
-  folded: boolean | null
-  blocks: Block[]
-  line?: number
-}
-
-export type Block = Paragraph | List | Table | Code | ThematicBreak | Subheading | Quote | Callout
 
 /** A character introduced by a `pnj` callout. */
 export interface Npc {

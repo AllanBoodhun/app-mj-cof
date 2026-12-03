@@ -1,0 +1,1299 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`characterization — preparations and session reports of the example vault > Séances/01 - L'arrivée/Préparation.md > Séances/01 - L'arrivée/Préparation.md 1`] = `
+{
+  "analysis": {
+    "diagnostics": [
+      {
+        "line": 23,
+        "message": "Encadré de type inconnu : astuce",
+      },
+    ],
+    "preparation": {
+      "links": [
+        {
+          "embed": false,
+          "target": "Combe-Grise",
+          "type": "wikiLink",
+        },
+      ],
+      "npcs": [
+        {
+          "blocks": [
+            {
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Forgeron bourru qui a fabriqué une clé étrange.
+Il ment mal et se gratte la barbe quand il ment.",
+                },
+              ],
+              "type": "paragraph",
+            },
+          ],
+          "key": "grimm forgeval",
+          "line": 19,
+          "name": "Grimm Forgeval",
+          "summary": "Forgeron bourru qui a fabriqué une clé étrange.",
+        },
+      ],
+      "parts": [
+        {
+          "blocks": [],
+          "implicit": true,
+          "scenes": [
+            {
+              "blocks": [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Les personnages marchent vers ",
+                    },
+                    {
+                      "embed": false,
+                      "target": "Combe-Grise",
+                      "type": "wikiLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": ".",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "line": 8,
+              "links": [
+                {
+                  "embed": false,
+                  "target": "Combe-Grise",
+                  "type": "wikiLink",
+                },
+              ],
+              "npcs": [],
+              "number": 1,
+              "title": "Prologue sur la route",
+            },
+          ],
+          "title": "(sans partie)",
+        },
+        {
+          "blocks": [],
+          "implicit": false,
+          "line": 12,
+          "scenes": [
+            {
+              "blocks": [
+                {
+                  "blocks": [
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Une salle basse, une odeur de soupe aux poireaux et un feu qui fume plus qu'il ne chauffe.",
+                        },
+                      ],
+                      "type": "paragraph",
+                    },
+                  ],
+                  "folded": null,
+                  "kind": "lire",
+                  "line": 16,
+                  "rawKind": "lire",
+                  "title": [],
+                  "type": "callout",
+                },
+                {
+                  "blocks": [
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Forgeron bourru qui a fabriqué une clé étrange.
+Il ment mal et se gratte la barbe quand il ment.",
+                        },
+                      ],
+                      "type": "paragraph",
+                    },
+                  ],
+                  "folded": null,
+                  "kind": "pnj",
+                  "line": 19,
+                  "rawKind": "pnj",
+                  "title": [
+                    {
+                      "type": "text",
+                      "value": "Grimm Forgeval",
+                    },
+                  ],
+                  "type": "callout",
+                },
+                {
+                  "blocks": [
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Laisser les joueurs poser des questions avant de décrire la forge.",
+                        },
+                      ],
+                      "type": "paragraph",
+                    },
+                  ],
+                  "folded": null,
+                  "kind": "generique",
+                  "line": 23,
+                  "rawKind": "astuce",
+                  "title": [
+                    {
+                      "type": "text",
+                      "value": "Pour le MJ",
+                    },
+                  ],
+                  "type": "callout",
+                },
+              ],
+              "line": 14,
+              "links": [],
+              "npcs": [
+                {
+                  "blocks": [
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Forgeron bourru qui a fabriqué une clé étrange.
+Il ment mal et se gratte la barbe quand il ment.",
+                        },
+                      ],
+                      "type": "paragraph",
+                    },
+                  ],
+                  "key": "grimm forgeval",
+                  "line": 19,
+                  "name": "Grimm Forgeval",
+                  "summary": "Forgeron bourru qui a fabriqué une clé étrange.",
+                },
+              ],
+              "number": 2,
+              "title": "L'auberge du Chaudron",
+            },
+          ],
+          "title": "Le village",
+        },
+      ],
+      "preamble": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Rappel : la séance commence au crépuscule, sous une pluie fine.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "properties": {
+        "seance": "01",
+        "type": "preparation",
+      },
+    },
+  },
+  "outline": {
+    "diagnostics": [],
+    "parts": [
+      {
+        "implicit": true,
+        "scenes": [
+          "Prologue sur la route",
+        ],
+        "title": "(sans partie)",
+      },
+      {
+        "implicit": false,
+        "scenes": [
+          "L'auberge du Chaudron",
+        ],
+        "title": "Le village",
+      },
+    ],
+  },
+}
+`;
+
+exports[`characterization — preparations and session reports of the example vault > Séances/02 - La crypte/Compte-rendu.md > Séances/02 - La crypte/Compte-rendu.md 1`] = `
+{
+  "analysis": {
+    "diagnostics": [
+      {
+        "line": 1,
+        "message": "Propriété « type » inattendue : compte-rendu (attendu : preparation)",
+      },
+    ],
+    "preparation": {
+      "links": [
+        {
+          "embed": false,
+          "target": "Gardien de cendre",
+          "type": "wikiLink",
+        },
+        {
+          "alias": "le forgeron",
+          "embed": false,
+          "target": "Aventures/La Crypte d'Essai/Personnages/Grimm Forgeval",
+          "type": "wikiLink",
+        },
+        {
+          "alias": "séance 01",
+          "embed": false,
+          "target": "Aventures/La Crypte d'Essai/Séances/01 - L'arrivée/Préparation",
+          "type": "wikiLink",
+        },
+        {
+          "embed": false,
+          "target": "Carte de la lande.pdf",
+          "type": "wikiLink",
+        },
+        {
+          "embed": false,
+          "target": "Attaque surprise",
+          "type": "wikiLink",
+        },
+        {
+          "embed": false,
+          "target": "Val-Morne",
+          "type": "wikiLink",
+        },
+      ],
+      "npcs": [
+        {
+          "blocks": [
+            {
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+                },
+              ],
+              "type": "paragraph",
+            },
+          ],
+          "key": "mere ortie",
+          "line": 15,
+          "name": "Mère Ortie",
+          "summary": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+        },
+        {
+          "blocks": [
+            {
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Toujours debout derrière sa porte.",
+                },
+              ],
+              "type": "paragraph",
+            },
+          ],
+          "key": "gardien de cendre",
+          "line": 18,
+          "name": "gardien de cendre",
+          "summary": "Toujours debout derrière sa porte.",
+        },
+      ],
+      "parts": [
+        {
+          "blocks": [
+            {
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Le groupe a traversé le cimetière, ouvert la porte scellée et rencontré le
+",
+                },
+                {
+                  "embed": false,
+                  "target": "Gardien de cendre",
+                  "type": "wikiLink",
+                },
+                {
+                  "type": "text",
+                  "value": " avant de battre en retraite.",
+                },
+              ],
+              "type": "paragraph",
+            },
+            {
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Au retour, ",
+                },
+                {
+                  "alias": "le forgeron",
+                  "embed": false,
+                  "target": "Aventures/La Crypte d'Essai/Personnages/Grimm Forgeval",
+                  "type": "wikiLink",
+                },
+                {
+                  "type": "text",
+                  "value": " a reconnu sa clé. Le MJ
+avait relu la ",
+                },
+                {
+                  "alias": "séance 01",
+                  "embed": false,
+                  "target": "Aventures/La Crypte d'Essai/Séances/01 - L'arrivée/Préparation",
+                  "type": "wikiLink",
+                },
+                {
+                  "type": "text",
+                  "value": ", la
+",
+                },
+                {
+                  "embed": false,
+                  "target": "Carte de la lande.pdf",
+                  "type": "wikiLink",
+                },
+                {
+                  "type": "text",
+                  "value": " et la règle ",
+                },
+                {
+                  "embed": false,
+                  "target": "Attaque surprise",
+                  "type": "wikiLink",
+                },
+                {
+                  "type": "text",
+                  "value": ". Prochaine étape : ",
+                },
+                {
+                  "embed": false,
+                  "target": "Val-Morne",
+                  "type": "wikiLink",
+                },
+                {
+                  "type": "text",
+                  "value": ".",
+                },
+              ],
+              "type": "paragraph",
+            },
+            {
+              "blocks": [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "folded": null,
+              "kind": "pnj",
+              "line": 15,
+              "rawKind": "pnj",
+              "title": [
+                {
+                  "type": "text",
+                  "value": "Mère Ortie",
+                },
+              ],
+              "type": "callout",
+            },
+            {
+              "blocks": [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Toujours debout derrière sa porte.",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "folded": null,
+              "kind": "pnj",
+              "line": 18,
+              "rawKind": "pnj",
+              "title": [
+                {
+                  "type": "text",
+                  "value": "gardien de cendre",
+                },
+              ],
+              "type": "callout",
+            },
+          ],
+          "implicit": false,
+          "line": 6,
+          "scenes": [],
+          "title": "Compte-rendu de la séance 02",
+        },
+      ],
+      "preamble": [],
+      "properties": {
+        "seance": "02",
+        "type": "compte-rendu",
+      },
+    },
+  },
+  "outline": {
+    "diagnostics": [],
+    "parts": [
+      {
+        "implicit": false,
+        "scenes": [],
+        "title": "Compte-rendu de la séance 02",
+      },
+    ],
+  },
+}
+`;
+
+exports[`characterization — preparations and session reports of the example vault > Séances/02 - La crypte/Préparation.md > Séances/02 - La crypte/Préparation.md 1`] = `
+{
+  "analysis": {
+    "diagnostics": [],
+    "preparation": {
+      "links": [
+        {
+          "embed": false,
+          "target": "Crypte oubliée",
+          "type": "wikiLink",
+        },
+        {
+          "alias": "rats géants",
+          "embed": false,
+          "target": "Rat géant",
+          "type": "wikiLink",
+        },
+        {
+          "embed": false,
+          "target": "Veilleurs gris",
+          "type": "wikiLink",
+        },
+        {
+          "embed": true,
+          "target": "Plan du cimetière",
+          "type": "wikiLink",
+        },
+        {
+          "alias": "notre village",
+          "embed": false,
+          "target": "Combe-Grise",
+          "type": "wikiLink",
+        },
+        {
+          "embed": false,
+          "target": "Attaque surprise",
+          "type": "wikiLink",
+        },
+      ],
+      "npcs": [
+        {
+          "blocks": [
+            {
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Mort-vivant lent, qui protège l'autel.
+Il ne parle qu'en murmures.",
+                },
+              ],
+              "type": "paragraph",
+            },
+          ],
+          "key": "gardien de cendre",
+          "line": 43,
+          "name": "Gardien de cendre",
+          "summary": "Mort-vivant lent, qui protège l'autel.",
+        },
+      ],
+      "parts": [
+        {
+          "blocks": [],
+          "implicit": false,
+          "line": 9,
+          "scenes": [
+            {
+              "blocks": [
+                {
+                  "blocks": [
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Les tombes penchent comme des dents mal plantées. Au fond, la porte de la ",
+                        },
+                        {
+                          "embed": false,
+                          "target": "Crypte oubliée",
+                          "type": "wikiLink",
+                        },
+                        {
+                          "type": "text",
+                          "value": " attend.",
+                        },
+                      ],
+                      "type": "paragraph",
+                    },
+                  ],
+                  "folded": null,
+                  "kind": "lire",
+                  "line": 13,
+                  "rawKind": "lire",
+                  "title": [],
+                  "type": "callout",
+                },
+                {
+                  "blocks": [
+                    {
+                      "align": [
+                        null,
+                        null,
+                      ],
+                      "rows": [
+                        [
+                          [
+                            {
+                              "type": "text",
+                              "value": "d6",
+                            },
+                          ],
+                          [
+                            {
+                              "type": "text",
+                              "value": "Rencontre",
+                            },
+                          ],
+                        ],
+                        [
+                          [
+                            {
+                              "type": "text",
+                              "value": "1-3",
+                            },
+                          ],
+                          [
+                            {
+                              "type": "text",
+                              "value": "Rien, le vent",
+                            },
+                          ],
+                        ],
+                        [
+                          [
+                            {
+                              "type": "text",
+                              "value": "4-5",
+                            },
+                          ],
+                          [
+                            {
+                              "type": "text",
+                              "value": "Deux ",
+                            },
+                            {
+                              "alias": "rats géants",
+                              "embed": false,
+                              "target": "Rat géant",
+                              "type": "wikiLink",
+                            },
+                          ],
+                        ],
+                        [
+                          [
+                            {
+                              "type": "text",
+                              "value": "6",
+                            },
+                          ],
+                          [
+                            {
+                              "type": "text",
+                              "value": "Une patrouille des ",
+                            },
+                            {
+                              "embed": false,
+                              "target": "Veilleurs gris",
+                              "type": "wikiLink",
+                            },
+                          ],
+                        ],
+                      ],
+                      "type": "table",
+                    },
+                  ],
+                  "folded": true,
+                  "kind": "rencontres",
+                  "line": 16,
+                  "rawKind": "rencontres",
+                  "title": [
+                    {
+                      "type": "text",
+                      "value": "Tirer 1d6",
+                    },
+                  ],
+                  "type": "callout",
+                },
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Voir la carte du lieu : ",
+                    },
+                    {
+                      "embed": true,
+                      "target": "Plan du cimetière",
+                      "type": "wikiLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": " et la fiche de ",
+                    },
+                    {
+                      "alias": "notre village",
+                      "embed": false,
+                      "target": "Combe-Grise",
+                      "type": "wikiLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": ".",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "line": 11,
+              "links": [
+                {
+                  "embed": false,
+                  "target": "Crypte oubliée",
+                  "type": "wikiLink",
+                },
+                {
+                  "alias": "rats géants",
+                  "embed": false,
+                  "target": "Rat géant",
+                  "type": "wikiLink",
+                },
+                {
+                  "embed": false,
+                  "target": "Veilleurs gris",
+                  "type": "wikiLink",
+                },
+                {
+                  "embed": true,
+                  "target": "Plan du cimetière",
+                  "type": "wikiLink",
+                },
+                {
+                  "alias": "notre village",
+                  "embed": false,
+                  "target": "Combe-Grise",
+                  "type": "wikiLink",
+                },
+              ],
+              "npcs": [],
+              "number": 1,
+              "title": "Le cimetière sous la lune",
+            },
+            {
+              "blocks": [
+                {
+                  "blocks": [
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Test de DEX difficulté 15. Voir ",
+                        },
+                        {
+                          "embed": false,
+                          "target": "Attaque surprise",
+                          "type": "wikiLink",
+                        },
+                        {
+                          "type": "text",
+                          "value": " si l'échec est critique.",
+                        },
+                      ],
+                      "type": "paragraph",
+                    },
+                  ],
+                  "folded": false,
+                  "kind": "regle",
+                  "line": 27,
+                  "rawKind": "regle",
+                  "title": [
+                    {
+                      "type": "text",
+                      "value": "Crocheter une serrure",
+                    },
+                  ],
+                  "type": "callout",
+                },
+                {
+                  "blocks": [
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "La clé de Grimm ouvre la porte sans test : c'est une invention de ce vault.",
+                        },
+                      ],
+                      "type": "paragraph",
+                    },
+                  ],
+                  "folded": null,
+                  "kind": "hors-source",
+                  "line": 30,
+                  "rawKind": "hors-source",
+                  "title": [],
+                  "type": "callout",
+                },
+              ],
+              "line": 25,
+              "links": [
+                {
+                  "embed": false,
+                  "target": "Attaque surprise",
+                  "type": "wikiLink",
+                },
+              ],
+              "npcs": [],
+              "number": 2,
+              "title": "La porte scellée",
+            },
+          ],
+          "title": "L'approche",
+        },
+        {
+          "blocks": [],
+          "implicit": false,
+          "line": 33,
+          "scenes": [
+            {
+              "blocks": [
+                {
+                  "blocks": [
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Le gardien s'appelle en réalité Aldric.",
+                        },
+                      ],
+                      "type": "paragraph",
+                    },
+                    {
+                      "blocks": [
+                        {
+                          "children": [
+                            {
+                              "type": "text",
+                              "value": "Ancien veilleur, lié à la crypte.",
+                            },
+                          ],
+                          "type": "paragraph",
+                        },
+                      ],
+                      "folded": null,
+                      "kind": "pnj",
+                      "line": 40,
+                      "rawKind": "pnj",
+                      "title": [
+                        {
+                          "type": "text",
+                          "value": "Aldric",
+                        },
+                      ],
+                      "type": "callout",
+                    },
+                  ],
+                  "folded": null,
+                  "kind": "secret",
+                  "line": 37,
+                  "rawKind": "Secret",
+                  "title": [
+                    {
+                      "type": "text",
+                      "value": "Le vrai nom du gardien",
+                    },
+                  ],
+                  "type": "callout",
+                },
+                {
+                  "blocks": [
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Mort-vivant lent, qui protège l'autel.
+Il ne parle qu'en murmures.",
+                        },
+                      ],
+                      "type": "paragraph",
+                    },
+                  ],
+                  "folded": null,
+                  "kind": "pnj",
+                  "line": 43,
+                  "rawKind": "pnj",
+                  "title": [
+                    {
+                      "type": "text",
+                      "value": "Gardien de cendre",
+                    },
+                  ],
+                  "type": "callout",
+                },
+                {
+                  "blocks": [
+                    {
+                      "items": [
+                        {
+                          "blocks": [
+                            {
+                              "children": [
+                                {
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "value": "DEF",
+                                    },
+                                  ],
+                                  "type": "strong",
+                                },
+                                {
+                                  "type": "text",
+                                  "value": " 14, ",
+                                },
+                                {
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "value": "PV",
+                                    },
+                                  ],
+                                  "type": "strong",
+                                },
+                                {
+                                  "type": "text",
+                                  "value": " 30",
+                                },
+                              ],
+                              "type": "paragraph",
+                            },
+                          ],
+                          "checked": null,
+                        },
+                        {
+                          "blocks": [
+                            {
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "value": "Attaque : griffes +5, DM 1d6+3",
+                                },
+                              ],
+                              "type": "paragraph",
+                            },
+                          ],
+                          "checked": null,
+                        },
+                      ],
+                      "ordered": false,
+                      "start": null,
+                      "type": "list",
+                    },
+                  ],
+                  "folded": null,
+                  "kind": "stats",
+                  "line": 47,
+                  "rawKind": "stats",
+                  "title": [
+                    {
+                      "type": "text",
+                      "value": "Gardien de cendre",
+                    },
+                  ],
+                  "type": "callout",
+                },
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Un texte avec du HTML en ligne, un ",
+                    },
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "lien sûr",
+                        },
+                      ],
+                      "href": "https://example.org",
+                      "type": "externalLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": ",
+un lien piégé, un ",
+                    },
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "courriel",
+                        },
+                      ],
+                      "href": "mailto:mj@example.org",
+                      "type": "externalLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": " et une
+image Plan de la crypte.",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Si le groupe fuit",
+                    },
+                  ],
+                  "depth": 3,
+                  "line": 57,
+                  "type": "subheading",
+                },
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Le gardien ne quitte jamais la crypte.",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "line": 35,
+              "links": [],
+              "npcs": [
+                {
+                  "blocks": [
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Mort-vivant lent, qui protège l'autel.
+Il ne parle qu'en murmures.",
+                        },
+                      ],
+                      "type": "paragraph",
+                    },
+                  ],
+                  "key": "gardien de cendre",
+                  "line": 43,
+                  "name": "Gardien de cendre",
+                  "summary": "Mort-vivant lent, qui protège l'autel.",
+                },
+              ],
+              "number": 3,
+              "title": "La salle du gardien",
+            },
+          ],
+          "title": "La crypte",
+        },
+      ],
+      "preamble": [],
+      "properties": {
+        "aventure": "La Crypte d'Essai",
+        "seance": "02",
+        "type": "preparation",
+      },
+    },
+  },
+  "outline": {
+    "diagnostics": [],
+    "parts": [
+      {
+        "implicit": false,
+        "scenes": [
+          "Le cimetière sous la lune",
+          "La porte scellée",
+        ],
+        "title": "L'approche",
+      },
+      {
+        "implicit": false,
+        "scenes": [
+          "La salle du gardien",
+        ],
+        "title": "La crypte",
+      },
+    ],
+  },
+}
+`;
+
+exports[`characterization — sheets of the example vault > Factions/Veilleurs gris.md > Factions/Veilleurs gris.md 1`] = `
+{
+  "blocks": [],
+  "properties": {
+    "resume": "Ancien ordre qui surveillait la crypte.",
+    "type": "faction",
+  },
+}
+`;
+
+exports[`characterization — sheets of the example vault > Lieux/Combe-Grise.md > Lieux/Combe-Grise.md 1`] = `
+{
+  "blocks": [],
+  "properties": {
+    "resume": "Village de bord de lande, une auberge et une forge.",
+    "type": "lieu",
+  },
+}
+`;
+
+exports[`characterization — sheets of the example vault > Lieux/Crypte oubliée.md > Lieux/Crypte oubliée.md 1`] = `
+{
+  "blocks": [],
+  "properties": {
+    "resume": "Crypte oubliée derrière le cimetière de Combe-Grise.",
+    "type": "lieu",
+  },
+}
+`;
+
+exports[`characterization — sheets of the example vault > Personnages/Gardien de cendre.md > Personnages/Gardien de cendre.md 1`] = `
+{
+  "blocks": [
+    {
+      "children": [
+        {
+          "type": "text",
+          "value": "Il garde la ",
+        },
+        {
+          "alias": "crypte",
+          "embed": false,
+          "target": "Crypte oubliée",
+          "type": "wikiLink",
+        },
+        {
+          "type": "text",
+          "value": " depuis des siècles.",
+        },
+      ],
+      "type": "paragraph",
+    },
+  ],
+  "properties": {
+    "resume": "Mort-vivant qui protège l'autel de la crypte.",
+    "role": "pnj",
+    "type": "personnage",
+  },
+}
+`;
+
+exports[`characterization — sheets of the example vault > Personnages/Grimm Forgeval.md > Personnages/Grimm Forgeval.md 1`] = `
+{
+  "blocks": [
+    {
+      "children": [
+        {
+          "type": "text",
+          "value": "Il tient la forge de ",
+        },
+        {
+          "embed": false,
+          "target": "Combe-Grise",
+          "type": "wikiLink",
+        },
+        {
+          "type": "text",
+          "value": " depuis trente ans.",
+        },
+      ],
+      "type": "paragraph",
+    },
+    {
+      "children": [
+        {
+          "type": "text",
+          "value": "Ce qu'il sait",
+        },
+      ],
+      "depth": 2,
+      "line": 9,
+      "type": "subheading",
+    },
+    {
+      "items": [
+        {
+          "blocks": [
+            {
+              "children": [
+                {
+                  "type": "text",
+                  "value": "La clé ouvre la porte de la ",
+                },
+                {
+                  "embed": false,
+                  "target": "Crypte oubliée",
+                  "type": "wikiLink",
+                },
+                {
+                  "type": "text",
+                  "value": ".",
+                },
+              ],
+              "type": "paragraph",
+            },
+          ],
+          "checked": null,
+        },
+        {
+          "blocks": [
+            {
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Un ",
+                },
+                {
+                  "embed": false,
+                  "target": "Gardien de cendre",
+                  "type": "wikiLink",
+                },
+                {
+                  "type": "text",
+                  "value": " veille encore sur l'autel.",
+                },
+              ],
+              "type": "paragraph",
+            },
+          ],
+          "checked": null,
+        },
+      ],
+      "ordered": false,
+      "start": null,
+      "type": "list",
+    },
+    {
+      "children": [
+        {
+          "type": "text",
+          "value": "Secrets",
+        },
+      ],
+      "depth": 2,
+      "line": 14,
+      "type": "subheading",
+    },
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Un vieux veilleur lui a commandé la clé, il y a des années.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "folded": null,
+      "kind": "secret",
+      "line": 16,
+      "rawKind": "secret",
+      "title": [
+        {
+          "type": "text",
+          "value": "La commande",
+        },
+      ],
+      "type": "callout",
+    },
+  ],
+  "properties": {
+    "faction": "[[Veilleurs gris]]",
+    "lieu": "[[Combe-Grise]]",
+    "resume": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+    "role": "pnj",
+    "statut": "vivant",
+    "type": "personnage",
+  },
+}
+`;
+
+exports[`characterization — sheets of the example vault > Personnages/Héloïse Brume.md > Personnages/Héloïse Brume.md 1`] = `
+{
+  "blocks": [],
+  "properties": {
+    "resume": "Prêtresse humaine, calme et têtue.",
+    "role": "pj",
+    "type": "personnage",
+  },
+}
+`;
+
+exports[`characterization — sheets of the example vault > Personnages/Lysandre.md > Personnages/Lysandre.md 1`] = `
+{
+  "blocks": [],
+  "properties": {
+    "resume": "Voleuse elfe, curieuse et habile de ses doigts.",
+    "role": "pj",
+    "type": "personnage",
+  },
+}
+`;
+
+exports[`characterization — unreadable Markdown > returns an empty preparation and a diagnostic, without throwing > non-text input 1`] = `
+{
+  "analysis": {
+    "diagnostics": [
+      {
+        "message": "Aucune partie ni scène (titres # ou ##)",
+      },
+      {
+        "line": undefined,
+        "message": "Propriété « type » absente (attendu : preparation)",
+      },
+      {
+        "line": undefined,
+        "message": "Propriété « seance » absente (attendu : "NN")",
+      },
+    ],
+    "preparation": {
+      "links": [],
+      "npcs": [],
+      "parts": [],
+      "preamble": [],
+      "properties": {},
+    },
+  },
+  "outline": {
+    "diagnostics": [
+      {
+        "message": "Aucune partie ni scène (titres # ou ##)",
+      },
+    ],
+    "parts": [],
+  },
+}
+`;
