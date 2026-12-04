@@ -987,3 +987,120 @@ describe('SessionPage: a place lists its PNJ and its sessions (story 2.6)', () =
     expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
   })
 })
+
+describe('SessionPage: « séance N » lists the PNJ and the places of the session (story 2.7)', () => {
+  const bar = () => document.querySelector<HTMLElement>(`[role="dialog"][aria-label="${SEARCH_LABEL}"]`)
+  const field = () => {
+    const input = bar()?.querySelector('input')
+    if (!input) throw new Error('no search field')
+    return input
+  }
+  const ctrlK = () => act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })))
+  const type = (value: string) =>
+    act(() => {
+      const input = field()
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  const press = (key: string) => act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+  const groupTitles = () =>
+    [...(bar()?.querySelectorAll('[role="group"]') ?? [])].map((group) => document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent)
+  const card = (container: HTMLElement) => container.querySelector<HTMLElement>(`[aria-label="${BACK_TO_LIST_LABEL}"]`)?.closest('article') ?? null
+  const rowNames = (element: HTMLElement | null) => [...(element?.querySelectorAll('li button') ?? [])].map((button) => button.querySelector('span span')?.textContent)
+
+  /** The page on session 01 of the example vault, its reading column at `scrollTop = 400` with a spy. */
+  async function onSession01() {
+    const page = await mount()
+    const picker = page.container.querySelector<HTMLElement>('[aria-haspopup="listbox"]')
+    act(() => picker?.click())
+    const option = [...page.container.querySelectorAll<HTMLElement>('[role="option"]')].find((li) => li.textContent?.includes('Séance 01'))
+    if (!option) throw new Error('no session 01 in the picker')
+    act(() => option.click())
+    await settle()
+    expect(page.column.textContent).toContain("L'auberge du Chaudron")
+    let scrollTop = 400
+    const writes: number[] = []
+    Object.defineProperty(page.column, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: (value: number) => {
+        writes.push(value)
+        scrollTop = value
+      },
+    })
+    const scrollTo = vi.fn()
+    page.column.scrollTo = scrollTo
+    return { ...page, scrolled: () => ({ writes, scrollTo: scrollTo.mock.calls }) }
+  }
+
+  it('« séance 2 », Entrée from session 01: the card of session 02 lists Mère Ortie, a click opens her card; session 01 and the reading stay', async () => {
+    const page = await onSession01()
+    ctrlK()
+    type('séance 2')
+    expect(groupTitles()).toEqual(['Séances'])
+    const option = bar()?.querySelector('[role="option"]')
+    expect(option?.textContent).toBe(
+      'Séance 02 · La crypte' + 'Gardien de cendre, Grimm Forgeval, Mère Ortie · Combe-Grise, Crypte oubliée · Plan du cimetière, Rat géant, Val-Morne',
+    )
+    press('Enter')
+
+    expect(bar()).toBeNull()
+    const sessionCard = card(page.container)
+    expect(sessionCard?.querySelector('h2')?.textContent).toBe('Séance 02 · La crypte')
+    expect([...(sessionCard?.querySelectorAll('h3') ?? [])].map((h) => h.textContent)).toEqual(['PNJ', 'Lieux', 'Factions', 'Aussi cités'])
+    expect(rowNames(sessionCard)).toContain('Mère Ortie')
+    expect(rowNames(sessionCard)).not.toContain('Héloïse Brume')
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(BACK_TO_LIST_LABEL)
+
+    const ortie = [...(sessionCard?.querySelectorAll<HTMLElement>('li button') ?? [])].find((b) => b.textContent?.includes('Mère Ortie'))
+    act(() => ortie?.click())
+    expect(card(page.container)?.querySelector('h2')?.textContent).toBe('Mère Ortie')
+
+    // The session shown is still 01, and the reading has not moved.
+    expect(page.container.textContent).toContain("Séance 01 · L'arrivée")
+    expect(page.column.textContent).toContain("L'auberge du Chaudron")
+    expect(page.column.scrollTop).toBe(400)
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+  })
+
+  it('« ← » and Escape close the session card; « séance 99 » says that nothing matches', async () => {
+    const page = await onSession01()
+    ctrlK()
+    type('séance 99')
+    expect(bar()?.querySelector('[role="status"]')?.textContent).toBe(NO_SEARCH_RESULT)
+    type('Séance2')
+    press('Enter')
+    expect(card(page.container)?.querySelector('h2')?.textContent).toBe('Séance 02 · La crypte')
+    act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+    expect(card(page.container)).toBeNull()
+
+    ctrlK()
+    type('seance 02')
+    press('Enter')
+    act(() => card(page.container)?.querySelector<HTMLElement>(`[aria-label="${BACK_TO_LIST_LABEL}"]`)?.click())
+    expect(card(page.container)).toBeNull()
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+  })
+
+  it('Rafraîchissement: the session card stays open while its session exists', async () => {
+    const page = await onSession01()
+    ctrlK()
+    type('séance 2')
+    press('Enter')
+
+    const folder = `${ADV}/Séances/03 - Le retour`
+    await mkdir(join(dir, folder), { recursive: true })
+    await writeFile(join(dir, folder, 'Préparation.md'), '# Retour\n\n## Le port\n\nOn y croise [[Quarnelle]].\n')
+    page.changes.push({ fileId: folder, removed: false, parents: [`${ADV}/Séances`] })
+    const before = page.polls.length
+    act(() => void window.dispatchEvent(new Event('online')))
+    await settle(Promise.all(page.polls.slice(before)))
+    expect(page.polls.length).toBeGreaterThan(before)
+    expect(card(page.container)?.querySelector('h2')?.textContent).toBe('Séance 02 · La crypte')
+
+    act(() => card(page.container)?.querySelector<HTMLElement>(`[aria-label="${BACK_TO_LIST_LABEL}"]`)?.click())
+    ctrlK()
+    type('séance 3')
+    expect(bar()?.querySelector('[role="option"]')?.textContent).toBe('Séance 03 · Le retour' + 'Quarnelle')
+  })
+})

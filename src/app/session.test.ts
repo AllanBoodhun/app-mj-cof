@@ -80,6 +80,8 @@ const EXPECTED_SESSION = {
   cards: expect.any(Map),
   resolveLink: expect.any(Function),
   searchNames: expect.any(Function),
+  sessionCards: expect.any(Map),
+  search: expect.any(Function),
 }
 
 describe('createSessionApp: sign-in', () => {
@@ -898,5 +900,45 @@ describe('createSessionApp: a place lists its PNJ and its sessions (story 2.6)',
     expect(snapshot.preparation?.searchNames('combe')).toEqual([expect.objectContaining({ key: 'combe-grise', kind: 'place', place })])
     expect(snapshot.preparation?.cards.get('combe-grise')?.place).toEqual(place)
     expect(snapshot.preparation?.cards.get('grimm forgeval')?.place).toBeUndefined()
+  })
+})
+
+describe('createSessionApp: « séance N » lists the PNJ and places of a session (story 2.7)', () => {
+  it('« séance 2 » from session 01: names first, then session 02 with Mère Ortie, each name opening a card', async () => {
+    const app = appWith(localVaultReader(FIXTURE))
+    await app.sync(LOCAL_ROOT_ID)
+    const snapshot = await app.chooseSession(1)
+    const preparation = snapshot.preparation as OpenedPreparation
+    expect(preparation.sessionNumber).toBe(1)
+    const hits = preparation.search('séance 2')
+    expect(hits).toEqual([expect.objectContaining({ kind: 'session', number: 2, title: 'La crypte' })])
+    const [hit] = hits
+    const names = hit.kind === 'session' ? hit.groups.flatMap((group) => group.entities.map((entity) => entity.name)) : []
+    expect(names).toContain('Mère Ortie')
+    expect(names).not.toContain('Héloïse Brume')
+    expect(preparation.sessionCards.get(hit.key)).toEqual(expect.objectContaining({ number: 2, groups: hit.kind === 'session' ? hit.groups : [] }))
+    // Every name of every session card opens a card of the panel.
+    for (const card of preparation.sessionCards.values()) {
+      for (const group of card.groups) for (const entity of group.entities) expect(preparation.cards.has(entity.key)).toBe(true)
+    }
+    // The names stay those of the name search; « séance 99 » finds nothing.
+    expect(preparation.search('ortie')).toEqual(preparation.searchNames('ortie'))
+    expect(preparation.search('séance 99')).toEqual([])
+  })
+
+  it('Rafraîchissement: a session added is found by the next search', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'cof-seance-'))
+    try {
+      await cp(FIXTURE, dir, { recursive: true })
+      const app = appWith(localVaultReader(dir))
+      const first = await app.sync(LOCAL_ROOT_ID)
+      expect(first.snapshot.preparation?.search('séance 3')).toEqual([])
+      const folder = join(dir, ADV, 'Séances', '03 - Le retour')
+      await cp(join(dir, ADV, 'Séances', '02 - La crypte', 'Compte-rendu.md'), join(folder, 'Compte-rendu.md'), { recursive: true })
+      const second = await app.sync(LOCAL_ROOT_ID)
+      expect(second.snapshot.preparation?.search('séance 3')).toEqual([expect.objectContaining({ kind: 'session', number: 3, title: 'Le retour' })])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

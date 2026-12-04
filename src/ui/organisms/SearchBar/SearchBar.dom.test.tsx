@@ -3,6 +3,8 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { NameHit } from '../../../app/session'
+import type { SearchHit, SessionHit } from '../../../app/session'
+import type { EntityKind } from '../../../domain/entities'
 import { NO_SEARCH_RESULT, SEARCH_LABEL } from '../../labels'
 import { SearchBar } from './SearchBar'
 import { searchKeyAction } from './searchKeys'
@@ -250,6 +252,54 @@ describe('SearchBar: the PNJ and sessions of a place (story 2.6)', () => {
     expect(chapelle?.textContent).toBe('CChapelleFicheTaverne.' + 'Zéphine Cordelâche')
     expect(chai?.textContent).toBe('CChaiFicheTaverne.' + 'Séances 05')
     expect(chaume?.textContent).toBe('CChaumeFicheTaverne.')
+  })
+})
+
+describe('SearchBar: « séance N » finds the sessions (story 2.7)', () => {
+  const group = (kind: EntityKind, ...names: string[]) => ({ kind, entities: names.map((name) => ({ key: name.toLowerCase(), name, kind, sceneKeys: [] })) })
+  const session = (number: number, title: string, groups: SessionHit['groups']): SessionHit => ({ kind: 'session', key: `\u0000session/${number} - ${title}`, number, title, groups })
+  const HITS: SearchHit[] = [
+    { key: 'val-morne', name: 'Val-Morne', kind: 'mentioned' },
+    session(5, 'Main tendue', [
+      group('npc', 'Arthor Balmen', 'Ernopold', 'Zéphine', 'Brom', 'Tiss'),
+      group('place', 'Port Ulysse'),
+      group('faction', 'Veilleurs gris'),
+      group('mentioned', 'Rat géant'),
+    ]),
+    session(5, 'Calme', []),
+    session(5, 'Lieux seuls', [group('place', 'Le Phare'), group('faction', 'Veilleurs gris')]),
+  ]
+
+  function mountSessions() {
+    const bar = mountBar()
+    act(() => root?.render(<SearchBar search={(query) => (query.trim() ? HITS : [])} onChoose={bar.onChoose} onClose={bar.onClose} />))
+    bar.type('séance 5')
+    return bar
+  }
+
+  it('groups the sessions under « Séances », after « Aussi cités », in the order given', () => {
+    const bar = mountSessions()
+    expect(bar.groupTitles()).toEqual(['Aussi cités', 'Séances'])
+    expect(bar.options().map((option) => option.querySelector('span span')?.textContent)).toEqual([
+      'Val-Morne',
+      'Séance 05 · Main tendue',
+      'Séance 05 · Calme',
+      'Séance 05 · Lieux seuls',
+    ])
+  })
+
+  it('a line: the session name, then PNJ, Lieux and Aussi cités, three names each then « +N », no faction; the name alone when empty', () => {
+    const [, main, calm, places] = mountSessions().options()
+    expect(main?.textContent).toBe('Séance 05 · Main tendue' + 'Arthor Balmen, Ernopold, Zéphine +2 · Port Ulysse · Rat géant')
+    expect(calm?.textContent).toBe('Séance 05 · Calme')
+    expect(places?.textContent).toBe('Séance 05 · Lieux seuls' + 'Le Phare')
+  })
+
+  it('Enter on a session chooses its key', () => {
+    const bar = mountSessions()
+    bar.press('ArrowDown')
+    bar.press('Enter')
+    expect(bar.onChoose).toHaveBeenCalledWith('\u0000session/5 - Main tendue')
   })
 })
 

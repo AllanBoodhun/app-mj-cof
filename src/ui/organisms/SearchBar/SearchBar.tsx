@@ -1,15 +1,14 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import type { NameHit } from '../../../app/session'
-import { EntityAvatar } from '../../atoms/EntityAvatar'
-import { ENTITY_GROUP_LABELS, NO_SEARCH_RESULT, placeSummaryLabel, SEARCH_LABEL, SEARCH_PLACEHOLDER, SEARCH_RESULTS_LABEL } from '../../labels'
-import { EntityOrigin } from '../../molecules/EntityOrigin'
-import { groupHits } from './searchGroups'
+import type { SearchHit } from '../../../app/session'
+import { NO_SEARCH_RESULT, SEARCH_LABEL, SEARCH_PLACEHOLDER, SEARCH_RESULTS_LABEL } from '../../labels'
+import { HitContent } from './HitContent'
+import { groupHits, HIT_GROUP_LABELS } from './searchGroups'
 import { searchKeyAction } from './searchKeys'
 import styles from './SearchBar.module.scss'
 
 export interface SearchBarProps {
-  /** Names matching a query, best first (AD-1: given by the application). */
-  search: (query: string) => NameHit[]
+  /** Names matching a query, best first, then the sessions a « séance N » asks for (AD-1: given by the application). */
+  search: (query: string) => SearchHit[]
   /** Called with the key of the result Allan chooses. */
   onChoose: (key: string) => void
   /** Called on Escape or a click outside the bar. */
@@ -20,7 +19,8 @@ export interface SearchBarProps {
  * The Ctrl+K search bar, shown over the screen in a fixed position: nothing under it moves
  * nor scrolls. A field (combobox) and its results (listbox), grouped by kind (PJ, PNJ,
  * Lieux, Factions, Aussi cités), each with its origin and excerpt (a place: then its PNJ
- * and its sessions); one active result over the whole list, the first one shown.
+ * and its sessions), then Séances, each with its PNJ, places and names cited; one active
+ * result over the whole list, the first one shown.
  * Arrows, Home and End move, Enter or a click opens, Escape or a click outside closes;
  * Tab stays in the field (the bar is modal).
  */
@@ -104,12 +104,11 @@ export function SearchBar({ search, onChoose, onClose }: SearchBarProps) {
           return (
             <li key={group.kind} role="presentation" className={styles.group}>
               <span id={groupId} role="presentation" className={styles.groupTitle}>
-                {ENTITY_GROUP_LABELS[group.kind]}
+                {HIT_GROUP_LABELS[group.kind]}
               </span>
               <ul role="group" aria-labelledby={groupId} className={styles.groupList}>
                 {group.hits.map((hit) => {
                   const index = hits.indexOf(hit)
-                  const place = hit.place && placeSummaryLabel(hit.place.npcs.map((npc) => npc.name), hit.place.sessions.map((s) => s.number))
                   return (
                     <li
                       key={hit.key}
@@ -120,12 +119,7 @@ export function SearchBar({ search, onChoose, onClose }: SearchBarProps) {
                       onClick={() => onChoose(hit.key)}
                       onMouseMove={() => setActive(index)}
                     >
-                      <EntityAvatar name={hit.name} kind={hit.kind} />
-                      <span className={styles.text}>
-                        <span className={styles.name}>{hit.name}</span>
-                        {hit.origin && <EntityOrigin origin={hit.origin} />}
-                        {place && <span className={styles.place}>{place}</span>}
-                      </span>
+                      <HitContent hit={hit} />
                     </li>
                   )
                 })}

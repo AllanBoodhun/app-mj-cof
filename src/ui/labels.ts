@@ -224,15 +224,29 @@ export const APPEARS_IN_LABEL = 'Apparaît dans'
 export const LINKED_NPCS_LABEL = 'PNJ liés'
 /** Heading of the sessions where the group went to a place, on its card. */
 export const PLACE_SESSIONS_LABEL = 'Séances'
-/** Names of PNJ the result line of a place shows before « +N ». */
-const SUMMARY_NPCS = 3
+/** Names the result line of a place or a session shows of a list before « +N ». */
+const SUMMARY_NAMES = 3
+/** The first names of a list, then « +N » for the others, e.g. « Zéphine, Ongmar, Lise +2 »; empty for no name. */
+const namesSummary = (names: readonly string[]) => {
+  const extra = names.length - SUMMARY_NAMES
+  return names.length === 0 ? '' : `${names.slice(0, SUMMARY_NAMES).join(', ')}${extra > 0 ? ` +${extra}` : ''}`
+}
 /**
  * Result line of a place, e.g. « Zéphine Cordelâche, Henri-Thierry, Ongmar +2 · Séances 05, 03 »
  * (AD-10: `NN` on two digits); only the parts that are not empty, an empty text when both are.
  */
 export const placeSummaryLabel = (npcs: readonly string[], sessions: readonly number[]) => {
-  const extra = npcs.length - SUMMARY_NPCS
-  const names = npcs.length === 0 ? '' : `${npcs.slice(0, SUMMARY_NPCS).join(', ')}${extra > 0 ? ` +${extra}` : ''}`
+  const names = namesSummary(npcs)
   const numbers = sessions.length === 0 ? '' : `${PLACE_SESSIONS_LABEL} ${sessions.map((n) => String(n).padStart(2, '0')).join(', ')}`
   return [names, numbers].filter(Boolean).join(STATUS_SEPARATOR)
 }
+
+// Sessions (story 2.7).
+
+/** Heading of the group of the sessions a search « séance N » finds, after « Aussi cités ». */
+export const SESSION_GROUP_LABEL = 'Séances'
+/**
+ * Result line of a session, under its name: its PNJ, places and names cited, in the order given,
+ * e.g. « Grimm Forgeval, Mère Ortie · Combe-Grise · Rat géant, Val-Morne, Plan +1 »; the empty lists left out.
+ */
+export const sessionSummaryLabel = (lists: readonly (readonly string[])[]) => lists.map(namesSummary).filter(Boolean).join(STATUS_SEPARATOR)

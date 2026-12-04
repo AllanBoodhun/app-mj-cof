@@ -6,6 +6,8 @@ import { createSessionSync } from './sessionSync'
 import { snapshotFromCache } from './snapshot'
 
 export type { NameHit } from '../domain/search'
+export type { SessionCard, SessionHit } from '../domain/sessionSearch'
+export type { SearchHit } from './search'
 export type { VaultErrorKind } from '../ports'
 export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
 export type { PollState, SyncState } from './sessionSync'

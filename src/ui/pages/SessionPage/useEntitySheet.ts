@@ -8,10 +8,11 @@ import { closesSheet, isTextField, openSheet, type OpenSheet } from './sheetStat
 export const STATUS_SHEET_KEY = '\u0000vault-status'
 
 /**
- * The card open in the session panel. Never touches the reading:
- * the focus moves with `preventScroll`, and the list keeps its own position.
+ * The card open in the session panel: an entity card of `cards`, a session card of `sessionCards`
+ * (their keys never meet: a session key starts with a NUL) or « État du grimoire ». Never touches
+ * the reading: the focus moves with `preventScroll`, and the list keeps its own position.
  */
-export function useEntitySheet(cards: ReadonlyMap<string, unknown> | undefined) {
+export function useEntitySheet(cards: ReadonlyMap<string, unknown> | undefined, sessionCards?: ReadonlyMap<string, unknown>) {
   const [sheet, setSheet] = useState<OpenSheet<HTMLElement> | null>(null)
   const current = useRef(sheet)
   /** The list scroller, hidden while a card is open. */
@@ -85,11 +86,13 @@ export function useEntitySheet(cards: ReadonlyMap<string, unknown> | undefined) 
   }, [sheet])
 
   // A refresh or another session may drop the open card: close it, so that the next one starts afresh.
-  // « État du grimoire » only closes with the panel itself, when no preparation is shown.
+  // A session card stays while its session does. « État du grimoire » only closes with the panel itself,
+  // when no preparation is shown.
   useEffect(() => {
     if (!sheet) return
-    if (sheet.key === STATUS_SHEET_KEY ? !cards : !cards?.has(sheet.key)) dismiss()
-  }, [sheet, cards, dismiss])
+    const kept = sheet.key === STATUS_SHEET_KEY ? Boolean(cards) : Boolean(cards?.has(sheet.key) || sessionCards?.has(sheet.key))
+    if (!kept) dismiss()
+  }, [sheet, cards, sessionCards, dismiss])
 
   useEffect(() => {
     if (!sheet) return
