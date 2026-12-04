@@ -14,6 +14,7 @@ import { createSessionApp, type PollState } from '../../../app/session'
 import { VaultError, type VaultErrorKind } from '../../../ports'
 import { BACK_TO_LIST_LABEL, DETAILS_LABEL, NO_DIAGNOSTICS, NO_PREPARATION, READ_ERRORS, VAULT_STATUS_TITLE } from '../../labels'
 import { NO_SEARCH_RESULT, SEARCH_LABEL } from '../../labels'
+import { LINKED_NPCS_LABEL, PLACE_SESSIONS_LABEL } from '../../labels'
 import { SessionPage } from './SessionPage'
 import { useEntitySheet } from './useEntitySheet'
 
@@ -938,3 +939,51 @@ describe('SessionPage: each result shows its origin and excerpt (story 2.5)', ()
   })
 })
 
+describe('SessionPage: a place lists its PNJ and its sessions (story 2.6)', () => {
+  const bar = () => document.querySelector<HTMLElement>(`[role="dialog"][aria-label="${SEARCH_LABEL}"]`)
+  const field = () => {
+    const input = bar()?.querySelector('input')
+    if (!input) throw new Error('no search field')
+    return input
+  }
+  const ctrlK = () => act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })))
+  const type = (value: string) =>
+    act(() => {
+      const input = field()
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  const press = (key: string) => act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+  const card = (page: Awaited<ReturnType<typeof mountedPage>>) => page.cardBack()?.closest('article') ?? null
+  const section = (page: Awaited<ReturnType<typeof mountedPage>>, label: string) => card(page)?.querySelector<HTMLElement>(`section[aria-label="${label}"]`)
+  const items = (element: HTMLElement | null | undefined) => [...(element?.querySelectorAll('li') ?? [])].map((li) => li.textContent)
+
+  it('« combe », Entrée: the card of Combe-Grise lists Grimm Forgeval, « Séance 02 » and « Séance 01 »; the reading stays still', async () => {
+    const page = await mountedPage()
+    ctrlK()
+    type('combe')
+    expect(bar()?.querySelector('[role="option"]')?.textContent).toContain('Grimm Forgeval · Séances 02, 01')
+    press('Enter')
+
+    expect(card(page)?.querySelector('h2')?.textContent).toBe('Combe-Grise')
+    expect(items(section(page, LINKED_NPCS_LABEL))).toEqual(['Grimm Forgeval'])
+    expect(items(section(page, PLACE_SESSIONS_LABEL))).toEqual(["Séance 02 · La crypte", "Séance 01 · L'arrivée"])
+    expect(page.column.scrollTop).toBe(400)
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+  })
+
+  it('« crypte », Entrée, then a click on Grimm Forgeval: his card opens in the panel, the reading stays still', async () => {
+    const page = await mountedPage()
+    ctrlK()
+    type('crypte')
+    press('Enter')
+    expect(card(page)?.querySelector('h2')?.textContent).toBe('Crypte oubliée')
+    expect(items(section(page, LINKED_NPCS_LABEL))).toEqual(['Gardien de cendre', 'Grimm Forgeval'])
+
+    const grimm = [...(section(page, LINKED_NPCS_LABEL)?.querySelectorAll<HTMLElement>('button') ?? [])].find((b) => b.textContent === 'Grimm Forgeval')
+    act(() => grimm?.click())
+    expect(card(page)?.querySelector('h2')?.textContent).toBe('Grimm Forgeval')
+    expect(page.column.scrollTop).toBe(400)
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+  })
+})

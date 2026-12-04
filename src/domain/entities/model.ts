@@ -62,6 +62,16 @@ export interface EntityCard {
   sceneTitles: string[]
   /** Where the name comes from in the adventure, and its excerpt (given with the appearances of the adventure). */
   origin?: EntityOrigin
+  /** For a place sheet: its linked PNJ and its sessions (given with the relations of the adventure). */
+  place?: PlaceLinks
+}
+
+/** What a place sheet gathers over the whole adventure (AD-6). */
+export interface PlaceLinks {
+  /** PNJ linked to the place, each once, sorted by name (`fr`). */
+  npcs: { key: string; name: string }[]
+  /** Sessions whose preparation or report cites the place, the most recent first. */
+  sessions: { number: number; title: string }[]
 }
 
 /** A piece of an excerpt; `name` marks the piece that holds the name. */

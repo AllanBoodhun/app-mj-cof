@@ -217,3 +217,22 @@ export const sessionOriginLabel = (number: number, title: string, file: keyof ty
 export const otherSessionsLabel = (count: number) => (count === 1 ? '+1 séance' : `+${count} séances`)
 /** Heading of the origin of a name on its card. */
 export const APPEARS_IN_LABEL = 'Apparaît dans'
+
+// Places (story 2.6).
+
+/** Heading of the PNJ linked to a place, on its card. */
+export const LINKED_NPCS_LABEL = 'PNJ liés'
+/** Heading of the sessions where the group went to a place, on its card. */
+export const PLACE_SESSIONS_LABEL = 'Séances'
+/** Names of PNJ the result line of a place shows before « +N ». */
+const SUMMARY_NPCS = 3
+/**
+ * Result line of a place, e.g. « Zéphine Cordelâche, Henri-Thierry, Ongmar +2 · Séances 05, 03 »
+ * (AD-10: `NN` on two digits); only the parts that are not empty, an empty text when both are.
+ */
+export const placeSummaryLabel = (npcs: readonly string[], sessions: readonly number[]) => {
+  const extra = npcs.length - SUMMARY_NPCS
+  const names = npcs.length === 0 ? '' : `${npcs.slice(0, SUMMARY_NPCS).join(', ')}${extra > 0 ? ` +${extra}` : ''}`
+  const numbers = sessions.length === 0 ? '' : `${PLACE_SESSIONS_LABEL} ${sessions.map((n) => String(n).padStart(2, '0')).join(', ')}`
+  return [names, numbers].filter(Boolean).join(STATUS_SEPARATOR)
+}

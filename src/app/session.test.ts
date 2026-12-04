@@ -883,3 +883,20 @@ describe('createSessionApp: current session (AD-10)', () => {
     expect(state.get(currentSessionKey('Port Ulysse'))).toBe('3')
   })
 })
+
+describe('createSessionApp: a place lists its PNJ and its sessions (story 2.6)', () => {
+  it('« combe »: Combe-Grise, Grimm Forgeval and the sessions 02 then 01, on the result and on the card', async () => {
+    const app = appWith(localVaultReader(FIXTURE))
+    const { snapshot } = await app.sync(LOCAL_ROOT_ID)
+    const place = {
+      npcs: [{ key: 'grimm forgeval', name: 'Grimm Forgeval' }],
+      sessions: [
+        { number: 2, title: 'La crypte' },
+        { number: 1, title: "L'arrivée" },
+      ],
+    }
+    expect(snapshot.preparation?.searchNames('combe')).toEqual([expect.objectContaining({ key: 'combe-grise', kind: 'place', place })])
+    expect(snapshot.preparation?.cards.get('combe-grise')?.place).toEqual(place)
+    expect(snapshot.preparation?.cards.get('grimm forgeval')?.place).toBeUndefined()
+  })
+})

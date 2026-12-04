@@ -1,7 +1,7 @@
 import type { Npc } from '../preparation'
 import type { EntitySheet, VaultModel, VaultSession } from '../vault'
 import { linkName } from './links'
-import type { EntityAppearance, EntityCard, EntityCards, EntityKind, SessionEntities } from './model'
+import type { EntityAppearance, EntityCard, EntityCards, EntityKind, PlaceLinks, SessionEntities } from './model'
 import { sessionEntities } from './session'
 
 /**
@@ -12,13 +12,15 @@ import { sessionEntities } from './session'
  * no content in the session), and
  * each name without sheet cited by another session gets a card: the content
  * of its most recent `pnj` callout, no scene. A link of the session text
- * resolves as without them.
+ * resolves as without them. Given the `places` of the adventure, each place
+ * card also tells its linked PNJ and its sessions.
  */
 export function entityCards(
   model: VaultModel,
   session: VaultSession,
   entities: SessionEntities = sessionEntities(model, session),
   appearances?: ReadonlyMap<string, EntityAppearance>,
+  places?: ReadonlyMap<string, PlaceLinks>,
 ): EntityCards {
   const sheets = new Map<string, EntitySheet>()
   for (const sheet of model.sheets) if (!sheets.has(sheet.key)) sheets.set(sheet.key, sheet)
@@ -71,6 +73,11 @@ export function entityCards(
       const { key, name, kind, hasSheet, origin, blocks } = appearance
       cards.set(key, { key, name, kind, hasSheet, meta: [], blocks, sceneTitles: [], origin })
     }
+  }
+
+  for (const [key, place] of places ?? []) {
+    const card = cards.get(key)
+    if (card?.kind === 'place') card.place = place
   }
 
   return {

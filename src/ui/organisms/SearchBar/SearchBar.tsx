@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { NameHit } from '../../../app/session'
 import { EntityAvatar } from '../../atoms/EntityAvatar'
-import { ENTITY_GROUP_LABELS, NO_SEARCH_RESULT, SEARCH_LABEL, SEARCH_PLACEHOLDER, SEARCH_RESULTS_LABEL } from '../../labels'
+import { ENTITY_GROUP_LABELS, NO_SEARCH_RESULT, placeSummaryLabel, SEARCH_LABEL, SEARCH_PLACEHOLDER, SEARCH_RESULTS_LABEL } from '../../labels'
 import { EntityOrigin } from '../../molecules/EntityOrigin'
 import { groupHits } from './searchGroups'
 import { searchKeyAction } from './searchKeys'
@@ -19,8 +19,8 @@ export interface SearchBarProps {
 /**
  * The Ctrl+K search bar, shown over the screen in a fixed position: nothing under it moves
  * nor scrolls. A field (combobox) and its results (listbox), grouped by kind (PJ, PNJ,
- * Lieux, Factions, Aussi cités), each with its origin and excerpt; one active result over
- * the whole list, the first one shown.
+ * Lieux, Factions, Aussi cités), each with its origin and excerpt (a place: then its PNJ
+ * and its sessions); one active result over the whole list, the first one shown.
  * Arrows, Home and End move, Enter or a click opens, Escape or a click outside closes;
  * Tab stays in the field (the bar is modal).
  */
@@ -109,6 +109,7 @@ export function SearchBar({ search, onChoose, onClose }: SearchBarProps) {
               <ul role="group" aria-labelledby={groupId} className={styles.groupList}>
                 {group.hits.map((hit) => {
                   const index = hits.indexOf(hit)
+                  const place = hit.place && placeSummaryLabel(hit.place.npcs.map((npc) => npc.name), hit.place.sessions.map((s) => s.number))
                   return (
                     <li
                       key={hit.key}
@@ -123,6 +124,7 @@ export function SearchBar({ search, onChoose, onClose }: SearchBarProps) {
                       <span className={styles.text}>
                         <span className={styles.name}>{hit.name}</span>
                         {hit.origin && <EntityOrigin origin={hit.origin} />}
+                        {place && <span className={styles.place}>{place}</span>}
                       </span>
                     </li>
                   )

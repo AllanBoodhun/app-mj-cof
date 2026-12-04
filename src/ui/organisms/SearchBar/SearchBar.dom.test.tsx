@@ -227,6 +227,32 @@ describe('SearchBar: groups, origin and excerpt (story 2.5)', () => {
   })
 })
 
+describe('SearchBar: the PNJ and sessions of a place (story 2.6)', () => {
+  const npcs = ['Zéphine Cordelâche', 'Henri-Thierry', 'Ongmar', 'Brom', 'Tiss'].map((name) => ({ key: name.toLowerCase(), name }))
+  const sessions = [
+    { number: 5, title: 'Main tendue à Port Ulysse' },
+    { number: 3, title: 'Le quai' },
+  ]
+  const SHEET = { type: 'sheet' as const, excerpt: [{ text: 'Taverne.' }] }
+  const PLACES: NameHit[] = [
+    { key: 'chat pito', name: 'Chat Pito', kind: 'place', origin: SHEET, place: { npcs, sessions } },
+    { key: 'chapelle', name: 'Chapelle', kind: 'place', origin: SHEET, place: { npcs: [npcs[0]], sessions: [] } },
+    { key: 'chai', name: 'Chai', kind: 'place', origin: SHEET, place: { npcs: [], sessions: [sessions[0]] } },
+    { key: 'chaume', name: 'Chaume', kind: 'place', origin: SHEET, place: { npcs: [], sessions: [] } },
+  ]
+
+  it('after the origin and the excerpt: three names, « +N », then the sessions on two digits; only what is not empty', () => {
+    const bar = mountBar()
+    bar.render(() => PLACES)
+    bar.type('ch')
+    const [pito, chapelle, chai, chaume] = bar.options()
+    expect(pito?.textContent).toBe('CChat PitoFicheTaverne.' + 'Zéphine Cordelâche, Henri-Thierry, Ongmar +2 · Séances 05, 03')
+    expect(chapelle?.textContent).toBe('CChapelleFicheTaverne.' + 'Zéphine Cordelâche')
+    expect(chai?.textContent).toBe('CChaiFicheTaverne.' + 'Séances 05')
+    expect(chaume?.textContent).toBe('CChaumeFicheTaverne.')
+  })
+})
+
 describe('searchKeyAction', () => {
   it('without results, only Escape and Tab act', () => {
     expect(searchKeyAction('ArrowDown', -1, 0)).toEqual({ type: 'none' })

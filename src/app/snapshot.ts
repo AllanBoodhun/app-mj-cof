@@ -1,4 +1,4 @@
-import { adventureAppearances, entityCards, sessionEntities, type EntityCard, type SessionEntities } from '../domain/entities'
+import { adventureAppearances, entityCards, placeLinks, sessionEntities, type EntityCard, type SessionEntities } from '../domain/entities'
 import type { Outline, Preparation } from '../domain/preparation'
 import { nameSearch, type NameHit } from '../domain/search'
 import { buildVaultModel, proposedSession, type VaultDiagnostic, type VaultModel, type VaultSession } from '../domain/vault'
@@ -18,7 +18,7 @@ export interface OpenedPreparation {
   entities: SessionEntities
   /**
    * Every card the panel can open, by entity key: the session entities, every sheet of the adventure
-   * and every name the other sessions cite; each with its origin and excerpt.
+   * and every name the other sessions cite; each with its origin and excerpt, a place with its PNJ and sessions.
    */
   cards: ReadonlyMap<string, EntityCard>
   /** Key of the card a `[[…]]` target opens, or null when the link names none (AD-1: the UI calls the domain through here). */
@@ -59,7 +59,8 @@ function openPreparation(model: VaultModel, adventure: string, session: VaultSes
   if (!session.outline || !session.preparation) return null
   const entities = sessionEntities(model, session)
   // Built at each snapshot over the whole adventure, never kept on the device (AD-8).
-  const { cards, resolve } = entityCards(model, session, entities, adventureAppearances(model))
+  const appearances = adventureAppearances(model)
+  const { cards, resolve } = entityCards(model, session, entities, appearances, placeLinks(model, appearances))
   return {
     adventure,
     sessionNumber: session.number,

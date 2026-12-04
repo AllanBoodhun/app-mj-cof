@@ -1,7 +1,7 @@
 // Search by name (AD-6): an in-memory MiniSearch index, rebuilt from the cards of
 // each snapshot and never kept on the device (AD-8).
 import MiniSearch from 'minisearch'
-import type { EntityCard, EntityKind, EntityOrigin } from './entities'
+import type { EntityCard, EntityKind, EntityOrigin, PlaceLinks } from './entities'
 import { entityKey } from './names'
 
 /** A card the search found: what the result list shows, and the key that opens it. */
@@ -11,6 +11,8 @@ export interface NameHit {
   kind: EntityKind
   /** Where the name comes from, and its excerpt, when the card tells it. */
   origin?: EntityOrigin
+  /** For a place: its linked PNJ and its sessions, when the card tells them. */
+  place?: PlaceLinks
 }
 
 /** At most this many results: the list stays short enough to read at a glance. */
@@ -46,6 +48,6 @@ export function nameSearch(cards: Iterable<EntityCard>): (query: string) => Name
       })
       .sort((a, b) => b.score - a.score || a.card.name.localeCompare(b.card.name, 'fr') || (a.card.key < b.card.key ? -1 : a.card.key > b.card.key ? 1 : 0))
       .slice(0, MAX_NAME_HITS)
-      .map(({ card: { key, name, kind, origin } }) => (origin ? { key, name, kind, origin } : { key, name, kind }))
+      .map(({ card: { key, name, kind, origin, place } }) => ({ key, name, kind, ...(origin ? { origin } : {}), ...(place ? { place } : {}) }))
   }
 }

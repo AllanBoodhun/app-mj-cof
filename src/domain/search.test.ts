@@ -96,3 +96,13 @@ describe('nameSearch: origin and excerpt (story 2.5)', () => {
     expect(search('hélo')).toEqual([{ key: 'heloise brume', name: 'Héloïse Brume', kind: 'pc', origin: helo.origin }])
   })
 })
+
+describe('nameSearch: PNJ and sessions of a place (story 2.6)', () => {
+  it('gives the place relations of a card that has them, and nothing else for the others', () => {
+    const place = { npcs: [{ key: 'grimm forgeval', name: 'Grimm Forgeval' }], sessions: [{ number: 2, title: 'La crypte' }] }
+    const combe: EntityCard = { ...card('Combe-Grise', 'place'), origin: { type: 'sheet', excerpt: [] }, place }
+    const search = nameSearch([combe, card('Combe Haute', 'place')])
+    expect(search('grise')).toEqual([{ key: 'combe-grise', name: 'Combe-Grise', kind: 'place', origin: combe.origin, place }])
+    expect(search('haute')).toEqual([{ key: 'combe haute', name: 'Combe Haute', kind: 'place' }])
+  })
+})

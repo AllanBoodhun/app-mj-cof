@@ -91,6 +91,12 @@
   font-weight: var(--font-weight-bold);
 }
 
+// The PNJ and sessions of a place, under its origin.
+.place {
+  @include text-meta;
+  overflow-wrap: anywhere;
+}
+
 .empty {
   @include text-body;
   margin: 0;
