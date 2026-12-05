@@ -22,8 +22,6 @@ export interface OpenedPreparation extends AdventureSearch {
    * and every name the other sessions cite; each with its origin and excerpt, a place with its PNJ and sessions.
    */
   cards: ReadonlyMap<string, EntityCard>
-  /** Key of the card a `[[…]]` target opens, or null when the link names none (AD-1: the UI calls the domain through here). */
-  resolveLink: (target: string) => string | null
 }
 
 /** A session the picker offers: one that has a preparation (AD-10). */
@@ -66,8 +64,7 @@ function openPreparation(model: VaultModel, adventure: string, session: VaultSes
     content: session.preparation.preparation,
     entities,
     cards,
-    resolveLink: resolve,
-    ...adventureSearch(model, cards),
+    ...adventureSearch(model, cards, resolve),
   }
 }
 

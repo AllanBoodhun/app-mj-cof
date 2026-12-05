@@ -250,3 +250,17 @@ export const SESSION_GROUP_LABEL = 'Séances'
  * e.g. « Grimm Forgeval, Mère Ortie · Combe-Grise · Rat géant, Val-Morne, Plan +1 »; the empty lists left out.
  */
 export const sessionSummaryLabel = (lists: readonly (readonly string[])[]) => lists.map(namesSummary).filter(Boolean).join(STATUS_SEPARATOR)
+
+// Rules of the grimoire (story 2.9).
+
+/** Heading of the group of the rules: first when a rule is the very text typed, else after « Séances ». */
+export const RULE_GROUP_LABEL = 'Règles'
+/** Source of a rule whose `source` is `maison`. */
+export const HOUSE_RULE_LABEL = 'Règle maison'
+/** Source of a rule whose sheet gives none. */
+export const NO_RULE_SOURCE_LABEL = 'Source non indiquée'
+/** Line under the title of a rule, in its result and on its card: « COF p. 220-222 », « Règle maison » or « Source non indiquée ». */
+export const ruleSourceLabel = (source: string | undefined) => {
+  if (!source?.trim()) return NO_RULE_SOURCE_LABEL
+  return source.trim().toLocaleLowerCase('fr') === 'maison' ? HOUSE_RULE_LABEL : source.trim()
+}

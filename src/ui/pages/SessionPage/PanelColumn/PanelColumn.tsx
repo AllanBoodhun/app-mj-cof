@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { OpenedPreparation } from '../../../../app/session'
 import type { Block } from '../../../../domain/preparation'
 import { EntitySheetView } from '../../../organisms/EntitySheetView'
+import { RuleSheetView } from '../../../organisms/RuleSheetView'
 import { SessionCardView } from '../../../organisms/SessionCardView'
 import { SessionPanel } from '../../../organisms/SessionPanel'
 import { STATUS_SHEET_KEY, type EntitySheet } from '../useEntitySheet'
@@ -15,21 +16,27 @@ export interface PanelColumnProps {
   status: ReactNode
 }
 
-/** The session panel, or the card, the session card or « État du grimoire » open in it; the list keeps its position behind. */
+/** The session panel, or the card, the session card, the rule card or « État du grimoire » open in it; the list keeps its position behind. */
 export function PanelColumn({ preparation, entitySheet, renderBlocks, status }: PanelColumnProps) {
   const key = entitySheet.sheet?.key
   const statusOpen = key === STATUS_SHEET_KEY
   const card = key !== undefined && !statusOpen ? preparation.cards.get(key) : undefined
   const sessionCard = key !== undefined && !statusOpen ? preparation.sessionCards.get(key) : undefined
+  const ruleCard = key !== undefined && !statusOpen ? preparation.ruleCards.get(key) : undefined
   return (
     <>
-      <div ref={entitySheet.listRef} className={styles.panelView} hidden={card !== undefined || sessionCard !== undefined || statusOpen}>
+      <div ref={entitySheet.listRef} className={styles.panelView} hidden={card !== undefined || sessionCard !== undefined || ruleCard !== undefined || statusOpen}>
         <SessionPanel groups={preparation.entities.groups} onOpen={entitySheet.open} />
       </div>
       {statusOpen && <div className={styles.panelView}>{status}</div>}
       {sessionCard && (
         <div key={sessionCard.key} className={styles.panelView}>
           <SessionCardView card={sessionCard} onClose={entitySheet.close} backRef={entitySheet.backRef} />
+        </div>
+      )}
+      {ruleCard && (
+        <div key={ruleCard.key} className={styles.panelView}>
+          <RuleSheetView card={ruleCard} onClose={entitySheet.close} backRef={entitySheet.backRef} renderBlocks={renderBlocks} />
         </div>
       )}
       {card && (

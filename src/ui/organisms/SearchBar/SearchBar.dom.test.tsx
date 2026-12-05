@@ -4,8 +4,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { NameHit } from '../../../app/session'
 import type { SearchHit, SessionHit } from '../../../app/session'
+import type { RuleHit } from '../../../app/session'
 import type { EntityKind } from '../../../domain/entities'
 import { NO_SEARCH_RESULT, SEARCH_LABEL } from '../../labels'
+import { HOUSE_RULE_LABEL, NO_RULE_SOURCE_LABEL } from '../../labels'
 import { SearchBar } from './SearchBar'
 import { searchKeyAction } from './searchKeys'
 
@@ -300,6 +302,51 @@ describe('SearchBar: « séance N » finds the sessions (story 2.7)', () => {
     bar.press('ArrowDown')
     bar.press('Enter')
     expect(bar.onChoose).toHaveBeenCalledWith('\u0000session/5 - Main tendue')
+  })
+})
+
+describe('SearchBar: the rules of the grimoire (story 2.9)', () => {
+  const rule = (name: string, exact: boolean, source?: string, excerpt = ''): RuleHit => ({
+    kind: 'rule',
+    key: `\u0000regle/${name.toLowerCase()}`,
+    name,
+    ...(source ? { source } : {}),
+    excerpt,
+    exact,
+  })
+  const NAME: SearchHit = { key: 'repose-tete', name: 'Repose-Tête', kind: 'mentioned' }
+  const SESSION: SessionHit = { kind: 'session', key: '\u0000session/5 - Calme', number: 5, title: 'Calme', groups: [] }
+
+  function mountWith(hits: SearchHit[]) {
+    const bar = mountBar()
+    act(() => root?.render(<SearchBar search={(query) => (query.trim() ? hits : [])} onChoose={bar.onChoose} onClose={bar.onClose} />))
+    bar.type('repos')
+    return bar
+  }
+  const names = (bar: ReturnType<typeof mountBar>) => bar.options().map((option) => option.querySelector('span span')?.textContent)
+
+  it('Titre exact: « Règles » first, its first rule active; Enter chooses it', () => {
+    const bar = mountWith([rule('Repos', true, 'COF p. 220-222', 'Récupération rapide'), NAME, SESSION])
+    expect(bar.groupTitles()).toEqual(['Règles', 'Aussi cités', 'Séances'])
+    expect(names(bar)).toEqual(['Repos', 'Repose-Tête', 'Séance 05 · Calme'])
+    expect(bar.activeOption()).toBe('Repos' + 'COF p. 220-222' + 'Récupération rapide')
+    bar.press('Enter')
+    expect(bar.onChoose).toHaveBeenCalledWith('\u0000regle/repos')
+  })
+
+  it('Début de mot: « Règles » last, after « Séances »; the first name stays active', () => {
+    const bar = mountWith([NAME, SESSION, rule('Repos', false, 'COF p. 220-222')])
+    expect(bar.groupTitles()).toEqual(['Aussi cités', 'Séances', 'Règles'])
+    expect(bar.activeOption()).toContain('Repose-Tête')
+  })
+
+  it('a line: the title, the source (« Règle maison », « Source non indiquée »), then the first line when there is one', () => {
+    const bar = mountWith([rule('Attaque surprise', true, 'maison', 'Un personnage surpris…'), rule('Mana', true), rule('Repos', false, 'COF p. 221')])
+    expect(bar.options().map((option) => option.textContent)).toEqual([
+      'Attaque surprise' + HOUSE_RULE_LABEL + 'Un personnage surpris…',
+      'Mana' + NO_RULE_SOURCE_LABEL,
+      'Repos' + 'COF p. 221',
+    ])
   })
 })
 

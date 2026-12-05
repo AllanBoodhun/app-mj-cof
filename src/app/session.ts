@@ -6,6 +6,7 @@ import { createSessionSync } from './sessionSync'
 import { snapshotFromCache } from './snapshot'
 
 export type { NameHit } from '../domain/search'
+export type { RuleCard, RuleHit } from '../domain/ruleSearch'
 export type { SessionCard, SessionHit } from '../domain/sessionSearch'
 export type { SearchHit } from './search'
 export type { VaultErrorKind } from '../ports'

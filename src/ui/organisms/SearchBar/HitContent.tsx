@@ -1,12 +1,21 @@
 import type { SearchHit } from '../../../app/session'
 import { EntityAvatar } from '../../atoms/EntityAvatar'
-import { placeSummaryLabel, sessionLabel, sessionSummaryLabel } from '../../labels'
+import { placeSummaryLabel, ruleSourceLabel, sessionLabel, sessionSummaryLabel } from '../../labels'
 import { EntityOrigin } from '../../molecules/EntityOrigin'
 import { sessionSummaryNames } from './searchGroups'
 import styles from './SearchBar.module.scss'
 
-/** What an option shows: a name with its avatar, origin and place links; a session with its names. */
+/** What an option shows: a name with its avatar, origin and place links; a session with its names; a rule with its source and first line. */
 export function HitContent({ hit }: { hit: SearchHit }) {
+  if (hit.kind === 'rule') {
+    return (
+      <span className={styles.text}>
+        <span className={styles.name}>{hit.name}</span>
+        <span className={styles.source}>{ruleSourceLabel(hit.source)}</span>
+        {hit.excerpt && <span className={styles.excerpt}>{hit.excerpt}</span>}
+      </span>
+    )
+  }
   if (hit.kind === 'session') {
     const summary = sessionSummaryLabel(sessionSummaryNames(hit))
     return (

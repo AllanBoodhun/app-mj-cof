@@ -39,6 +39,21 @@ export interface SessionReport {
 /** Kind of a sheet of the adventure: character (by its `role`), place or faction. */
 export type SheetKind = 'pc' | 'npc' | 'place' | 'faction'
 
+/** A rule sheet of `Grimoire/` (AD-6: shared by every adventure): a `.md` file whose `type` is `regle`. */
+export interface RuleSheet {
+  /** Entity key of the file name (AD-6). */
+  key: string
+  /** File name without its extension, NFC. */
+  name: string
+  /** The `mots_cles` property: its texts, a single value as a list of one; blanks left out. */
+  keywords: string[]
+  /** The `source` property, trimmed, when it is a non-empty text. */
+  source?: string
+  /** Body of the sheet, without its properties nor its `#` title. */
+  blocks: Block[]
+  path: string
+}
+
 /** A sheet of `Personnages/`, `Lieux/` or `Factions/` of the open adventure (AD-2, AD-5). */
 export interface EntitySheet {
   /** Entity key of the file name (AD-6). */
@@ -71,6 +86,8 @@ export interface VaultModel {
   sheets: EntitySheet[]
   /** Entity keys of the rules of `Grimoire/` (a link to a rule is not an entity). */
   ruleKeys: string[]
+  /** Rule sheets of `Grimoire/` (`type: regle`), by path. */
+  rules: RuleSheet[]
   diagnostics: VaultDiagnostic[]
 }
 

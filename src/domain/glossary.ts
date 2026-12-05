@@ -45,3 +45,8 @@ export const ATTACHMENT_EXTENSIONS = [
   'mp3', 'wav', 'ogg', 'm4a', 'flac', 'mp4', 'webm', 'mov', 'mkv', 'avi', 'ogv',
   'canvas', 'base', 'zip', 'txt', 'csv', 'doc', 'docx', 'xls', 'xlsx', 'odt', 'epub',
 ] as const
+
+/** `type` of a rule sheet of `Grimoire/` (AD-5); its keywords and its source are these properties. */
+export const RULE_TYPE = 'regle'
+export const RULE_KEYWORDS_KEY = 'mots_cles'
+export const RULE_SOURCE_KEY = 'source'

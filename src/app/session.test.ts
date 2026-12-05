@@ -81,6 +81,7 @@ const EXPECTED_SESSION = {
   resolveLink: expect.any(Function),
   searchNames: expect.any(Function),
   sessionCards: expect.any(Map),
+  ruleCards: expect.any(Map),
   search: expect.any(Function),
 }
 
@@ -133,7 +134,7 @@ describe('createSessionApp: cache first, then sync', () => {
     expect(preparation?.cards.get('grimm forgeval')).toMatchObject({ name: 'Grimm Forgeval', kind: 'npc', hasSheet: true })
     expect(preparation?.cards.get('val-morne')).toMatchObject({ kind: 'mentioned', hasSheet: false })
     expect(preparation?.resolveLink("Aventures/La Crypte d'Essai/Personnages/Grimm Forgeval")).toBe('grimm forgeval')
-    expect(preparation?.resolveLink('Attaque surprise')).toBeNull()
+    expect(preparation?.resolveLink('Attaque surprise')).toBe('\u0000regle/attaque surprise')
     expect(preparation?.resolveLink('Carte de la lande.pdf')).toBeNull()
   })
 

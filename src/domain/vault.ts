@@ -4,7 +4,8 @@ import { pathSegments, withoutMarkdownExtension } from './paths'
 import { analyzePreparation, analyzePreparationWithOutline } from './preparation'
 import { parseSessionFolderName } from './sessions'
 import { adventureOf, isInScope } from './vault/adventure'
-import type { EntitySheet, VaultFile, VaultModel, VaultSession } from './vault/model'
+import type { EntitySheet, RuleSheet, VaultFile, VaultModel, VaultSession } from './vault/model'
+import { readRule } from './vault/rules'
 import { homonyms, readSheet } from './vault/sheets'
 
 // The vault model (AD-6). This file is the door of the domain: the modules
@@ -17,15 +18,16 @@ const byName = (a: string, b: string) => a.localeCompare(b, 'fr')
 /**
  * Builds the vault model from raw files (AD-6): the adventure, its sessions
  * with their analysed preparation and report, its sheets, the rules of the
- * grimoire, and diagnostics. Total: never throws.
+ * grimoire (their keys and their rule sheets), and diagnostics. Total: never throws.
  */
 export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
   const { adventure, diagnostics } = adventureOf(files)
   const sessions = new Map<string, VaultSession>()
   const sheets: EntitySheet[] = []
   const ruleKeys = new Set<string>()
+  const rules: RuleSheet[] = []
   const unnumbered = new Set<string>()
-  if (adventure === null) return { adventure, sessions: [], sheets: [], ruleKeys: [], diagnostics }
+  if (adventure === null) return { adventure, sessions: [], sheets: [], ruleKeys: [], rules: [], diagnostics }
 
   // Files are visited by path so that diagnostics come in a stable order.
   for (const { path, text } of [...files].sort((a, b) => byName(a.path, b.path))) {
@@ -33,6 +35,9 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
     if (!isInScope(path, adventure)) continue
     if (sameName(segments[0], GRIMOIRE_DIR)) {
       ruleKeys.add(entityKey(withoutMarkdownExtension(segments.at(-1) ?? '')))
+      const read = readRule(segments, path.normalize('NFC'), text)
+      if (read) rules.push(read.rule)
+      diagnostics.push(...(read?.diagnostics ?? []))
       continue
     }
     const sheet = readSheet(segments, path.normalize('NFC'), text)
@@ -66,6 +71,7 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
     sessions: [...sessions.values()].sort((a, b) => a.number - b.number),
     sheets,
     ruleKeys: [...ruleKeys],
+    rules,
     diagnostics,
   }
 }

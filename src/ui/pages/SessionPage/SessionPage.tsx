@@ -35,7 +35,7 @@ export function SessionPage({ app }: SessionPageProps) {
   const vault = useVault(app)
   const { readingRef, scrollToScene } = useSceneScroll()
   const { snapshot, signedIn, signingIn, signInError, syncError } = vault
-  const entitySheet = useEntitySheet(snapshot?.preparation?.cards, snapshot?.preparation?.sessionCards)
+  const entitySheet = useEntitySheet(snapshot?.preparation?.cards, snapshot?.preparation?.sessionCards, snapshot?.preparation?.ruleCards)
   // Ctrl+K: only over a preparation, whose result opens in the panel like a link of the text.
   const search = useSearch(entitySheet.open, Boolean(snapshot?.preparation))
   // Adventure and `NN` of the session shown: the open card and the reading both follow it.

@@ -35,7 +35,7 @@ describe('buildVaultModel', () => {
   })
 
   it('has no adventure for a vault without Aventures/', () => {
-    expect(buildVaultModel([file('Grimoire/R.md')])).toEqual({ adventure: null, sessions: [], sheets: [], ruleKeys: [], diagnostics: [] })
+    expect(buildVaultModel([file('Grimoire/R.md')])).toEqual({ adventure: null, sessions: [], sheets: [], ruleKeys: [], rules: [], diagnostics: [] })
   })
 
   it('opens the first adventure by alphabetical order, with a diagnostic', () => {
@@ -178,5 +178,39 @@ describe('sheets, rules and reports', () => {
     expect(model.sessions[0].hasReport).toBe(true)
     expect(model.sessions[0].report?.links.map((l) => l.target)).toEqual(['Zéphine'])
     expect(model.sessions[0].report?.npcs.map((n) => n.name)).toEqual(['Brom'])
+  })
+})
+
+describe('rule sheets of the grimoire (story 2.9)', () => {
+  const rule = (path: string, properties: string, body = '') => file(`Grimoire/${path}`, `---\n${properties}\n---\n${body}`)
+  const model = buildVaultModel([
+    file(`${A}/Aventure.md`),
+    rule('Repos.md', 'type: regle\nmots_cles: [repos, récupération rapide, 3]\nsource: "  COF p. 220-222 "', '# Repos\n\n## Récupération rapide\nUn texte.'),
+    rule('Combat/Attaque surprise.md', 'type: Règle\nmots_cles: surprise\nsource: maison'),
+    rule('Sans source.md', 'type: regle\nsource: "  "'),
+    rule('Pas une règle.md', 'type: note\nsource: COF'),
+    file('Grimoire/Sans propriétés.md', '# Rien'),
+  ])
+
+  it('reads every `type: regle` file of Grimoire/, at any depth: name, keywords as a list, source, body without its # title', () => {
+    expect(model.rules.map(({ key, name, keywords, source, path }) => ({ key, name, keywords, source, path }))).toEqual([
+      { key: 'attaque surprise', name: 'Attaque surprise', keywords: ['surprise'], source: 'maison', path: 'Grimoire/Combat/Attaque surprise.md' },
+      { key: 'repos', name: 'Repos', keywords: ['repos', 'récupération rapide', '3'], source: 'COF p. 220-222', path: 'Grimoire/Repos.md' },
+      { key: 'sans source', name: 'Sans source', keywords: [], source: undefined, path: 'Grimoire/Sans source.md' },
+    ])
+    expect(model.rules[1].blocks.map((b) => b.type)).toEqual(['subheading', 'paragraph'])
+  })
+
+  it('reports a rule without source, its path given; the rule keys stay those of every file of Grimoire/', () => {
+    expect(model.diagnostics).toEqual([{ message: expect.stringContaining('source'), path: 'Grimoire/Sans source.md' }])
+    expect(model.ruleKeys.sort()).toEqual(['attaque surprise', 'pas une regle', 'repos', 'sans proprietes', 'sans source'])
+  })
+
+  it('reads the same rules whatever the adventure (AD-6: the grimoire is shared)', () => {
+    const files = [rule('Repos.md', 'type: regle\nsource: COF')]
+    const a = buildVaultModel([file('Aventures/A/Aventure.md'), ...files])
+    const b = buildVaultModel([file('Aventures/B/Aventure.md'), ...files])
+    expect(a.rules).toEqual(b.rules)
+    expect(a.rules.map((r) => r.name)).toEqual(['Repos'])
   })
 })

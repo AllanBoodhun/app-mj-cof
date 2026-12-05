@@ -15,6 +15,7 @@ import { VaultError, type VaultErrorKind } from '../../../ports'
 import { BACK_TO_LIST_LABEL, DETAILS_LABEL, NO_DIAGNOSTICS, NO_PREPARATION, READ_ERRORS, VAULT_STATUS_TITLE } from '../../labels'
 import { NO_SEARCH_RESULT, SEARCH_LABEL } from '../../labels'
 import { LINKED_NPCS_LABEL, PLACE_SESSIONS_LABEL } from '../../labels'
+import { HOUSE_RULE_LABEL } from '../../labels'
 import { SessionPage } from './SessionPage'
 import { useEntitySheet } from './useEntitySheet'
 
@@ -1102,5 +1103,64 @@ describe('SessionPage: « séance N » lists the PNJ and the places of the sessi
     ctrlK()
     type('séance 3')
     expect(bar()?.querySelector('[role="option"]')?.textContent).toBe('Séance 03 · Le retour' + 'Quarnelle')
+  })
+})
+
+describe('SessionPage: a rule comes first and opens in the panel with its source (story 2.9)', () => {
+  const bar = () => document.querySelector<HTMLElement>(`[role="dialog"][aria-label="${SEARCH_LABEL}"]`)
+  const field = () => {
+    const input = bar()?.querySelector('input')
+    if (!input) throw new Error('no search field')
+    return input
+  }
+  const ctrlK = () => act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })))
+  const type = (value: string) =>
+    act(() => {
+      const input = field()
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  const press = (key: string) => act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+  const groupTitles = () =>
+    [...(bar()?.querySelectorAll('[role="group"]') ?? [])].map((group) => document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent)
+  const card = (page: Awaited<ReturnType<typeof mountedPage>>) => page.cardBack()?.closest('article') ?? null
+
+  it('« surprise », Entrée: the card « Attaque surprise » opens, « Règle maison » under its title; the reading stays still', async () => {
+    const page = await mountedPage()
+    ctrlK()
+    type('surprise')
+    expect(groupTitles()[0]).toBe('Règles')
+    press('Enter')
+
+    expect(bar()).toBeNull()
+    const title = card(page)?.querySelector('h2')
+    expect(title?.textContent).toBe('Attaque surprise')
+    expect(title?.nextElementSibling?.textContent).toBe(HOUSE_RULE_LABEL)
+    expect(card(page)?.textContent).toContain('Un personnage surpris ne peut pas agir au premier tour.')
+    expect(document.activeElement).toBe(page.cardBack())
+    expect(page.column.scrollTop).toBe(400)
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+
+    // Escape closes it, as any card.
+    act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+    expect(card(page)).toBeNull()
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+  })
+
+  it('a click on the link « Attaque surprise » of the reading opens the same card; the reading stays still', async () => {
+    const page = await mountedPage()
+    const link = [...page.column.querySelectorAll<HTMLElement>('button')].find((button) => button.textContent === 'Attaque surprise')
+    if (!link) throw new Error('no link to Attaque surprise in the reading')
+    act(() => link.click())
+
+    const title = card(page)?.querySelector('h2')
+    expect(title?.textContent).toBe('Attaque surprise')
+    expect(title?.nextElementSibling?.textContent).toBe(HOUSE_RULE_LABEL)
+    expect(page.column.scrollTop).toBe(400)
+    expect(page.scrolled()).toEqual({ writes: [], scrollTo: [] })
+
+    act(() => page.cardBack()?.click())
+    expect(card(page)).toBeNull()
+    expect(document.activeElement).toBe(link)
   })
 })

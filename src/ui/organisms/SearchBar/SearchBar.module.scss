@@ -97,6 +97,17 @@
   overflow-wrap: anywhere;
 }
 
+// The source of a rule and its first line, as the origin and excerpt of a name.
+.source {
+  @include text-meta;
+}
+
+.excerpt {
+  @include text-meta;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
 .empty {
   @include text-body;
   margin: 0;

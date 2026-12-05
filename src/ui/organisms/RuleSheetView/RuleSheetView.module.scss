@@ -1,0 +1,37 @@
+@use '../../styles/mixins' as *;
+
+// The page gives the card its own scroller: opening it never moves the reading nor the list.
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 100%;
+  padding: var(--space-4) var(--space-3);
+  color: var(--color-ink);
+}
+
+.back {
+  align-self: flex-start;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.name {
+  @include text-section-title;
+  min-width: 0;
+}
+
+// Just under the title: the source is seen without scrolling.
+.source {
+  @include text-meta;
+}
+
+.body {
+  @include text-body;
+  padding-top: var(--space-3);
+  border-top: var(--border-thin) solid var(--color-line);
+}

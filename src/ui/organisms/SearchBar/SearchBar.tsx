@@ -7,7 +7,7 @@ import { searchKeyAction } from './searchKeys'
 import styles from './SearchBar.module.scss'
 
 export interface SearchBarProps {
-  /** Names matching a query, best first, then the sessions a « séance N » asks for (AD-1: given by the application). */
+  /** Names matching a query, best first, the sessions a « séance N » asks for and the rules (AD-1: given by the application). */
   search: (query: string) => SearchHit[]
   /** Called with the key of the result Allan chooses. */
   onChoose: (key: string) => void
@@ -19,8 +19,9 @@ export interface SearchBarProps {
  * The Ctrl+K search bar, shown over the screen in a fixed position: nothing under it moves
  * nor scrolls. A field (combobox) and its results (listbox), grouped by kind (PJ, PNJ,
  * Lieux, Factions, Aussi cités), each with its origin and excerpt (a place: then its PNJ
- * and its sessions), then Séances, each with its PNJ, places and names cited; one active
- * result over the whole list, the first one shown.
+ * and its sessions), then Séances, each with its PNJ, places and names cited, then Règles,
+ * each with its source and first line (first of all when a rule is the very text typed);
+ * one active result over the whole list, the first one shown.
  * Arrows, Home and End move, Enter or a click opens, Escape or a click outside closes;
  * Tab stays in the field (the bar is modal).
  */

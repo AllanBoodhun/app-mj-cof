@@ -1,10 +1,11 @@
 import type { EntityCard } from '../domain/entities'
+import { ruleCards, ruleLink, ruleSearch, type RuleCard, type RuleHit } from '../domain/ruleSearch'
 import { nameSearch, type NameHit } from '../domain/search'
 import { sessionCards, sessionSearch, type SessionCard, type SessionHit } from '../domain/sessionSearch'
 import type { VaultModel } from '../domain/vault'
 
-/** A result of the Ctrl+K search: a name, or a session asked by its number. */
-export type SearchHit = NameHit | SessionHit
+/** A result of the Ctrl+K search: a name, a session asked by its number, or a rule of the grimoire. */
+export type SearchHit = NameHit | SessionHit | RuleHit
 
 /** The searches of a snapshot. Rebuilt with each snapshot, never kept on the device (AD-8). */
 export interface AdventureSearch {
@@ -15,18 +16,41 @@ export interface AdventureSearch {
   searchNames: (query: string) => NameHit[]
   /** A card for each session of the adventure, by key: its PNJ, places, factions and names, without the PJ. */
   sessionCards: ReadonlyMap<string, SessionCard>
-  /** The names `searchNames` finds, then the sessions a query « séance N » asks for, in the order of the folders. */
+  /** A card for each rule of the grimoire, by key: its title, its source and its text. */
+  ruleCards: ReadonlyMap<string, RuleCard>
+  /**
+   * The rules whose whole title or keyword is the query, then the names `searchNames` finds, then the
+   * sessions a query « séance N » asks for, in the order of the folders, then the other rules found.
+   */
   search: (query: string) => SearchHit[]
+  /**
+   * Key of the card a `[[…]]` target opens, or null when the link names none (AD-1: the UI calls the domain through here):
+   * the entity card `resolveEntity` gives, else the rule its last segment names.
+   */
+  resolveLink: (target: string) => string | null
 }
 
-/** The searches over the entity `cards` and the sessions of `model`. */
-export function adventureSearch(model: VaultModel, cards: ReadonlyMap<string, EntityCard>): AdventureSearch {
+/** The searches over the entity `cards`, the sessions and the rules of `model`; `resolveEntity` resolves a link to an entity card. */
+export function adventureSearch(
+  model: VaultModel,
+  cards: ReadonlyMap<string, EntityCard>,
+  resolveEntity: (target: string) => string | null = () => null,
+): AdventureSearch {
   const searchNames = nameSearch(cards.values())
   const sessions = sessionCards(model)
   const searchSessions = sessionSearch(sessions)
+  const rules = ruleCards(model.rules)
+  const searchRules = ruleSearch(model.rules)
   return {
     searchNames,
     sessionCards: sessions,
-    search: (query) => [...searchNames(query), ...searchSessions(query)],
+    ruleCards: rules,
+    search: (query) => {
+      const found = searchRules(query)
+      const exact = found.filter((hit) => hit.exact)
+      const others = found.filter((hit) => !hit.exact)
+      return [...exact, ...searchNames(query), ...searchSessions(query), ...others]
+    },
+    resolveLink: (target) => resolveEntity(target) ?? ruleLink(rules, target),
   }
 }
