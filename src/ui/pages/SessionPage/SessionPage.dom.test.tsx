@@ -12,10 +12,19 @@ import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
 import { createSessionApp, type PollState } from '../../../app/session'
 import { VaultError, type VaultErrorKind } from '../../../ports'
-import { BACK_TO_LIST_LABEL, DETAILS_LABEL, NO_DIAGNOSTICS, NO_PREPARATION, READ_ERRORS, VAULT_STATUS_TITLE } from '../../labels'
-import { NO_SEARCH_RESULT, SEARCH_LABEL } from '../../labels'
-import { LINKED_NPCS_LABEL, PLACE_SESSIONS_LABEL } from '../../labels'
-import { HOUSE_RULE_LABEL } from '../../labels'
+import {
+  BACK_TO_LIST_LABEL,
+  DETAILS_LABEL,
+  HOUSE_RULE_LABEL,
+  LINKED_NPCS_LABEL,
+  NO_DIAGNOSTICS,
+  NO_PREPARATION,
+  NO_SEARCH_RESULT,
+  PLACE_SESSIONS_LABEL,
+  READ_ERRORS,
+  SEARCH_LABEL,
+  VAULT_STATUS_TITLE,
+} from '../../labels'
 import { SessionPage } from './SessionPage'
 import { useEntitySheet } from './useEntitySheet'
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entityKey, nameKey } from './names'
-import { sameName, sameSceneTitle, sceneTitleKey } from './names'
+import { entityKey, nameKey, sameName, sameSceneTitle, sceneTitleKey } from './names'
 
 describe('entityKey (AD-6)', () => {
   it('ignores case, accents, Unicode form and extra spaces', () => {

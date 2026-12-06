@@ -1,79 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { locateScene, readingSceneAt, sceneAt, type SceneKey } from '../../../app/scenes'
+import { readingSceneAt } from '../../../app/scenes'
 import type { Part } from '../../../domain/preparation'
-import {
-  ALL_SCENES_SELECTOR,
-  anchorBlocks,
-  PREAMBLE_SELECTOR,
-  READING_REGIONS_SELECTOR,
-  regionScene,
-  sceneSelector,
-} from '../../organisms/ReadingColumn'
+import { ALL_SCENES_SELECTOR } from '../../organisms/ReadingColumn'
 import { offsetInColumn } from './columnOffset'
+import { anchorBlock, measureBeforeRender, type Anchor } from './readingAnchor'
 
 /** Rounding slack: a scene brought to the top by the outline counts as read. */
 const TOP_TOLERANCE = 1
-
-/**
- * Where the reading is (AD-10): the first block visible at the top of the
- * column, by its region (a scene, or the preamble), its index in the region,
- * and how far its top is above the top of the column.
- */
-interface Anchor {
-  /** Scene of the block, or null for the preamble. */
-  scene: SceneKey | null
-  index: number
-  offset: number
-}
 
 /** Tops of the scene sections, by rank, relative to the top of the column. */
 function sceneTops(column: HTMLElement, columnTop: number): number[] {
   return [...column.querySelectorAll<HTMLElement>(ALL_SCENES_SELECTOR)].map(
     (scene) => scene.getBoundingClientRect().top - columnTop,
   )
-}
-
-/** The first block that reaches below the top of the column, or null when none does. */
-function findAnchor(column: HTMLElement, columnTop: number, parts: readonly Part[]): Anchor | null {
-  for (const region of column.querySelectorAll(READING_REGIONS_SELECTOR)) {
-    if (region.getBoundingClientRect().bottom <= columnTop) continue
-    const blocks = anchorBlocks(region)
-    const index = blocks.findIndex((block) => block.getBoundingClientRect().bottom > columnTop)
-    if (index < 0) continue
-    const number = regionScene(region)
-    const scene = number === null ? null : sceneAt(parts, number)?.key
-    if (scene === undefined) continue
-    return { scene, index, offset: columnTop - blocks[index].getBoundingClientRect().top }
-  }
-  return null
-}
-
-/** The block of an anchor in the new content: same region, same index (or its last block). */
-function anchorBlock(column: HTMLElement, parts: readonly Part[], anchor: Anchor): Element | null {
-  const located = anchor.scene && locateScene(parts, anchor.scene)
-  const region = anchor.scene
-    ? located && column.querySelector(sceneSelector(located.number))
-    : column.querySelector(PREAMBLE_SELECTOR)
-  if (!region) return null
-  const blocks = anchorBlocks(region)
-  return blocks[Math.min(anchor.index, blocks.length - 1)] ?? null
-}
-
-/**
- * Measures the anchor on the content still in the DOM when `parts` replace
- * another content of the same session; leaves it untouched otherwise.
- */
-function measureBeforeRender(
-  column: HTMLElement | null,
-  shownParts: RefObject<readonly Part[] | undefined>,
-  shownSession: RefObject<string | null>,
-  pendingAnchor: RefObject<Anchor | null>,
-  parts: readonly Part[] | undefined,
-  session: string | null,
-) {
-  const previous = shownParts.current
-  if (!parts || !previous || parts === previous || session !== shownSession.current) return
-  pendingAnchor.current = column ? findAnchor(column, column.getBoundingClientRect().top, previous) : null
 }
 
 /** Smallest gap, in pixels, worth writing back to the scroll position: below it the reading stays put. */
