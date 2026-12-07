@@ -2,7 +2,7 @@
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { act, StrictMode } from 'react'
+import { act, StrictMode, useMemo } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../../../adapters/local/localVaultReader'
@@ -530,7 +530,8 @@ describe('SessionPage: the reading header keeps its height (story 14)', () => {
 
 /** `useEntitySheet` alone: a card « a » kept open in an `<article>` until it closes, an opener, a field elsewhere. */
 function SheetHarness({ cards }: { cards: ReadonlyMap<string, unknown> }) {
-  const sheet = useEntitySheet(cards)
+  const cardOf = useMemo(() => (key: string) => cards.get(key), [cards])
+  const sheet = useEntitySheet(cardOf)
   return (
     <>
       <div ref={sheet.listRef}>

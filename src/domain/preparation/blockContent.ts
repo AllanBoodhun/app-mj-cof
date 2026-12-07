@@ -1,7 +1,7 @@
 import { entityKey } from '../names'
 import type { Report } from './blocks'
-import { inlineLinks, inlineText } from './inline'
-import type { Block, Npc, WikiLink } from './model'
+import { inlineLinks, inlineText, inlineTextWith, type ShowLink } from './inline'
+import type { Block, Inline, Npc, WikiLink } from './model'
 
 // What the analysis gathers from converted blocks: their links and their characters.
 
@@ -26,13 +26,23 @@ export function blockLinks(blocks: readonly Block[]): WikiLink[] {
   })
 }
 
-/** First non-blank line of text of the blocks, on one line; empty when they hold no text. */
-export function firstLine(blocks: readonly Block[]): string {
+/** How `firstLine` reads: how a wikilink shows, and how the first row of a table reads (by default a table does not count). */
+export interface LineReading {
+  showLink?: ShowLink
+  tables?: (row: readonly Inline[][]) => string
+}
+
+/**
+ * First non-blank line of text of the blocks, on one line; empty when they hold no text.
+ * Lists, quotes and callouts are read inside; the first row of a table counts with `tables` only.
+ */
+export function firstLine(blocks: readonly Block[], reading: LineReading = {}): string {
   for (const block of blocks) {
     let text = ''
-    if (block.type === 'paragraph' || block.type === 'subheading') text = inlineText(block.children)
-    else if (block.type === 'list') text = firstLine(block.items.flatMap((item) => item.blocks))
-    else if (block.type === 'quote' || block.type === 'callout') text = firstLine(block.blocks)
+    if (block.type === 'paragraph' || block.type === 'subheading') text = inlineTextWith(block.children, reading.showLink)
+    else if (block.type === 'table' && reading.tables) text = block.rows[0] ? reading.tables(block.rows[0]) : ''
+    else if (block.type === 'list') text = firstLine(block.items.flatMap((item) => item.blocks), reading)
+    else if (block.type === 'quote' || block.type === 'callout') text = firstLine(block.blocks, reading)
     const line = text.split('\n').find((l) => l.trim() !== '')
     if (line) return line.replace(/\s+/g, ' ').trim()
   }

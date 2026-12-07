@@ -1,6 +1,6 @@
 // Excerpts of the search (AD-6): the plain text of a block, as read, around a name.
 import { entityKey } from '../names'
-import type { Block, Inline, WikiLink } from '../preparation'
+import { firstLine, inlineTextWith, type Block, type Inline, type WikiLink } from '../preparation'
 import { linkName } from './links'
 import type { ExcerptPart } from './model'
 
@@ -12,23 +12,7 @@ const ELLIPSIS = '…'
 export const linkText = (link: WikiLink) => link.alias ?? linkName(link.target)?.name ?? link.target
 
 /** Plain text of inlines, as read: a wikilink shows its alias, else the name it points to. */
-export function plainText(nodes: readonly Inline[]): string {
-  return nodes
-    .map((node) => {
-      switch (node.type) {
-        case 'text':
-        case 'inlineCode':
-          return node.value
-        case 'break':
-          return '\n'
-        case 'wikiLink':
-          return linkText(node)
-        default:
-          return plainText(node.children)
-      }
-    })
-    .join('')
-}
+export const plainText = (nodes: readonly Inline[]): string => inlineTextWith(nodes, linkText)
 
 /** Between two cells of a table row, in the plain text of the row. */
 export const CELL_SEPARATOR: Inline = { type: 'text', value: ' · ' }
@@ -58,18 +42,7 @@ export function titleText(title: string, links: readonly WikiLink[]): string {
  * First non-blank line of text of blocks, as read (`plainText`): the first row
  * of a table counts; lists, quotes and callouts are read inside.
  */
-export function firstPlainLine(blocks: readonly Block[]): string {
-  for (const block of blocks) {
-    let text = ''
-    if (block.type === 'paragraph' || block.type === 'subheading') text = plainText(block.children)
-    else if (block.type === 'table') text = block.rows[0] ? rowText(block.rows[0]) : ''
-    else if (block.type === 'list') text = firstPlainLine(block.items.flatMap((item) => item.blocks))
-    else if (block.type === 'quote' || block.type === 'callout') text = firstPlainLine(block.blocks)
-    const line = text.split('\n').find((l) => l.trim() !== '')
-    if (line) return line.replace(/\s+/g, ' ').trim()
-  }
-  return ''
-}
+export const firstPlainLine = (blocks: readonly Block[]): string => firstLine(blocks, { showLink: linkText, tables: rowText })
 
 /** Range of `text` whose entity key is `key` (accents, case and Unicode form do not count), or null. */
 function findKey(text: string, key: string): [number, number] | null {

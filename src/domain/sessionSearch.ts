@@ -1,12 +1,13 @@
 // Search by session number (R9): « séance 5 » finds the sessions of that `NN` and
 // what they hold. Built from the model of each snapshot, never kept on the device (AD-8).
+import { syntheticKey } from './cardKeys'
 import { sessionEntities, type EntityGroup } from './entities'
 import { entityKey } from './names'
 import type { VaultModel } from './vault'
 
 /** What the panel shows of a session opened from the search: its PNJ, places, factions and names, without the PJ. */
 export interface SessionCard {
-  /** Starts with a NUL, which no file name nor link gives: never the key of an entity card. */
+  /** A synthetic key (`syntheticKey`): never the key of an entity card. */
   key: string
   /** The integer `NN` of the folder name (AD-2). */
   number: number
@@ -19,7 +20,7 @@ export interface SessionCard {
 export type SessionHit = SessionCard & { kind: 'session' }
 
 /** Start of the key of a session card. */
-export const SESSION_CARD_PREFIX = '\u0000session/'
+export const SESSION_CARD_PREFIX = syntheticKey('session/')
 
 /**
  * The number a query asks for: the whole query is `séance` (accents and case ignored),

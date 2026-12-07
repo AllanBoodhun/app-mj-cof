@@ -1,0 +1,3654 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`characterization — links and tables (rules and sheets in memory) > cards of session 1 1`] = `
+{
+  "entities": [
+    {
+      "blocks": [
+        {
+          "align": [
+            null,
+            null,
+          ],
+          "rows": [
+            [
+              [
+                {
+                  "type": "text",
+                  "value": "Âge",
+                },
+              ],
+              [
+                {
+                  "type": "text",
+                  "value": "Humeur",
+                },
+              ],
+            ],
+            [
+              [
+                {
+                  "type": "text",
+                  "value": "80",
+                },
+              ],
+              [
+                {
+                  "alias": "grognon",
+                  "embed": false,
+                  "target": "Rat géant",
+                  "type": "wikiLink",
+                },
+              ],
+            ],
+          ],
+          "type": "table",
+        },
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Vit à ",
+            },
+            {
+              "alias": "la combe",
+              "embed": false,
+              "target": "Lieux/Combe-Grise",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": ", près de ",
+            },
+            {
+              "embed": false,
+              "target": "Lieux/Moulin",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": ".",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "hasSheet": false,
+      "key": "mere ortie",
+      "kind": "npc",
+      "meta": [],
+      "name": "Mère Ortie",
+      "origin": {
+        "excerpt": [
+          {
+            "name": true,
+            "text": "la vieille",
+          },
+          {
+            "text": " revoit Pied-Gris et Tobias.",
+          },
+        ],
+        "file": "preparation",
+        "otherSessions": 1,
+        "sessionNumber": 2,
+        "sessionTitle": "Deux",
+        "type": "session",
+      },
+      "sceneTitles": [
+        "À la meule",
+      ],
+    },
+    {
+      "blocks": [
+        {
+          "align": [
+            null,
+            null,
+          ],
+          "rows": [
+            [
+              [
+                {
+                  "embed": false,
+                  "target": "Lieux/Combe-Grise",
+                  "type": "wikiLink",
+                },
+              ],
+              [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "garde",
+                    },
+                  ],
+                  "type": "strong",
+                },
+              ],
+            ],
+            [
+              [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "veille",
+                    },
+                  ],
+                  "type": "emphasis",
+                },
+              ],
+              [
+                {
+                  "alias": "meunier",
+                  "embed": false,
+                  "target": "Tobias",
+                  "type": "wikiLink",
+                },
+              ],
+            ],
+          ],
+          "type": "table",
+        },
+      ],
+      "hasSheet": false,
+      "key": "pied-gris",
+      "kind": "npc",
+      "meta": [],
+      "name": "Pied-Gris",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "la vieille revoit ",
+          },
+          {
+            "name": true,
+            "text": "Pied-Gris",
+          },
+          {
+            "text": " et Tobias.",
+          },
+        ],
+        "file": "preparation",
+        "otherSessions": 1,
+        "sessionNumber": 2,
+        "sessionTitle": "Deux",
+        "type": "session",
+      },
+      "sceneTitles": [
+        "À la meule",
+      ],
+    },
+    {
+      "blocks": [
+        {
+          "items": [
+            {
+              "blocks": [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Meunier de ",
+                    },
+                    {
+                      "alias": "la combe",
+                      "embed": false,
+                      "target": "Lieux/Combe-Grise",
+                      "type": "wikiLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": ", ",
+                    },
+                    {
+                      "type": "inlineCode",
+                      "value": "farine",
+                    },
+                    {
+                      "type": "text",
+                      "value": " et ",
+                    },
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "grain",
+                        },
+                      ],
+                      "type": "strong",
+                    },
+                    {
+                      "type": "text",
+                      "value": ".",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "checked": null,
+            },
+          ],
+          "ordered": false,
+          "start": null,
+          "type": "list",
+        },
+      ],
+      "hasSheet": true,
+      "key": "tobias",
+      "kind": "npc",
+      "meta": [
+        {
+          "key": "lieu",
+          "value": [
+            {
+              "embed": false,
+              "target": "Lieux/Moulin",
+              "type": "wikiLink",
+            },
+          ],
+        },
+      ],
+      "name": "Tobias",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Meunier de la combe, farine et grain.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+    },
+    {
+      "blocks": [
+        {
+          "align": [
+            null,
+            null,
+          ],
+          "rows": [
+            [
+              [
+                {
+                  "type": "text",
+                  "value": "Habitants",
+                },
+              ],
+              [
+                {
+                  "type": "text",
+                  "value": "Chef",
+                },
+              ],
+            ],
+            [
+              [
+                {
+                  "alias": "meunier",
+                  "embed": false,
+                  "target": "Personnages/Tobias",
+                  "type": "wikiLink",
+                },
+              ],
+              [
+                {
+                  "embed": false,
+                  "target": "Mère Ortie",
+                  "type": "wikiLink",
+                },
+              ],
+            ],
+          ],
+          "type": "table",
+        },
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Un village.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "hasSheet": true,
+      "key": "combe-grise",
+      "kind": "place",
+      "meta": [],
+      "name": "Combe-Grise",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Habitants · Chef",
+          },
+        ],
+        "type": "sheet",
+      },
+      "place": {
+        "npcs": [
+          {
+            "key": "mere ortie",
+            "name": "Mère Ortie",
+          },
+          {
+            "key": "pied-gris",
+            "name": "Pied-Gris",
+          },
+          {
+            "key": "tobias",
+            "name": "Tobias",
+          },
+        ],
+        "sessions": [
+          {
+            "number": 1,
+            "title": "Une",
+          },
+        ],
+      },
+      "sceneTitles": [],
+    },
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Au bord de ",
+            },
+            {
+              "embed": false,
+              "target": "Lieux/Combe-Grise",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": ", tenu par ",
+            },
+            {
+              "alias": "le meunier",
+              "embed": false,
+              "target": "Tobias",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": ".",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "hasSheet": true,
+      "key": "moulin",
+      "kind": "place",
+      "meta": [],
+      "name": "Moulin",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Au bord de Combe-Grise, tenu par le meunier.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "place": {
+        "npcs": [
+          {
+            "key": "mere ortie",
+            "name": "Mère Ortie",
+          },
+          {
+            "key": "pied-gris",
+            "name": "Pied-Gris",
+          },
+          {
+            "key": "tobias",
+            "name": "Tobias",
+          },
+        ],
+        "sessions": [
+          {
+            "number": 1,
+            "title": "Une",
+          },
+        ],
+      },
+      "sceneTitles": [],
+    },
+    {
+      "blocks": [],
+      "hasSheet": false,
+      "key": "rat geant",
+      "kind": "mentioned",
+      "meta": [],
+      "name": "Rat géant",
+      "origin": {
+        "excerpt": [
+          {
+            "name": true,
+            "text": "Rat géant",
+          },
+          {
+            "text": " · mord",
+          },
+        ],
+        "file": "preparation",
+        "otherSessions": 1,
+        "sessionNumber": 2,
+        "sessionTitle": "Deux",
+        "type": "session",
+      },
+      "sceneTitles": [
+        "À la meule",
+      ],
+    },
+  ],
+  "rules": [
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "À ",
+            },
+            {
+              "embed": false,
+              "target": "Lieux/Combe-Grise",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": ", après un ",
+            },
+            {
+              "alias": "bon repos",
+              "embed": false,
+              "target": "Grimoire/Repos",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": " :
+une ligne de plus.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "key": " regle/attaque",
+      "name": "Attaque",
+    },
+    {
+      "blocks": [
+        {
+          "align": [
+            null,
+            null,
+          ],
+          "rows": [
+            [
+              [
+                {
+                  "type": "text",
+                  "value": "Durée",
+                },
+              ],
+              [
+                {
+                  "alias": "Effet",
+                  "embed": false,
+                  "target": "Grimoire/Récupération",
+                  "type": "wikiLink",
+                },
+              ],
+            ],
+            [
+              [
+                {
+                  "type": "text",
+                  "value": "Court",
+                },
+              ],
+              [
+                {
+                  "type": "text",
+                  "value": "1 ",
+                },
+                {
+                  "embed": false,
+                  "target": "DV",
+                  "type": "wikiLink",
+                },
+              ],
+            ],
+          ],
+          "type": "table",
+        },
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Un repos rend des PV.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "key": " regle/repos",
+      "name": "Repos",
+      "source": "COF",
+    },
+  ],
+  "sessions": [
+    {
+      "groups": [
+        {
+          "entities": [
+            {
+              "key": "mere ortie",
+              "kind": "npc",
+              "name": "Mère Ortie",
+              "sceneKeys": [
+                "1/1/À la meule",
+              ],
+              "summary": "Vit à la combe, près de Lieux/Moulin.",
+            },
+            {
+              "key": "pied-gris",
+              "kind": "npc",
+              "name": "Pied-Gris",
+              "sceneKeys": [
+                "1/1/À la meule",
+              ],
+            },
+            {
+              "key": "tobias",
+              "kind": "npc",
+              "name": "Tobias",
+              "sceneKeys": [
+                "1/1/À la meule",
+              ],
+            },
+          ],
+          "kind": "npc",
+        },
+        {
+          "entities": [
+            {
+              "key": "combe-grise",
+              "kind": "place",
+              "name": "Combe-Grise",
+              "sceneKeys": [
+                "1/1/À la meule",
+              ],
+            },
+            {
+              "key": "moulin",
+              "kind": "place",
+              "name": "Moulin",
+              "sceneKeys": [
+                "1/1/À la meule",
+              ],
+            },
+          ],
+          "kind": "place",
+        },
+        {
+          "entities": [
+            {
+              "key": "rat geant",
+              "kind": "mentioned",
+              "name": "Rat géant",
+              "sceneKeys": [
+                "1/1/À la meule",
+              ],
+            },
+          ],
+          "kind": "mentioned",
+        },
+      ],
+      "key": " session/01 - Une",
+      "number": 1,
+      "title": "Une",
+    },
+    {
+      "groups": [
+        {
+          "entities": [
+            {
+              "key": "tobias",
+              "kind": "npc",
+              "name": "Tobias",
+              "sceneKeys": [
+                "1/1/R",
+              ],
+            },
+          ],
+          "kind": "npc",
+        },
+        {
+          "entities": [
+            {
+              "key": "mere ortie",
+              "kind": "mentioned",
+              "name": "Mère Ortie",
+              "sceneKeys": [
+                "1/1/R",
+              ],
+            },
+            {
+              "key": "pied-gris",
+              "kind": "mentioned",
+              "name": "Pied-Gris",
+              "sceneKeys": [
+                "1/1/R",
+              ],
+            },
+            {
+              "key": "rat geant",
+              "kind": "mentioned",
+              "name": "Rat géant",
+              "sceneKeys": [
+                "1/1/R",
+              ],
+            },
+          ],
+          "kind": "mentioned",
+        },
+      ],
+      "key": " session/02 - Deux",
+      "number": 2,
+      "title": "Deux",
+    },
+  ],
+  "summaries": [
+    {
+      "key": "mere ortie",
+      "summary": "Vit à la combe, près de Lieux/Moulin.",
+    },
+    {
+      "key": "pied-gris",
+      "summary": undefined,
+    },
+    {
+      "key": "tobias",
+      "summary": undefined,
+    },
+    {
+      "key": "combe-grise",
+      "summary": undefined,
+    },
+    {
+      "key": "moulin",
+      "summary": undefined,
+    },
+    {
+      "key": "rat geant",
+      "summary": undefined,
+    },
+  ],
+}
+`;
+
+exports[`characterization — links and tables (rules and sheets in memory) > cards of session 2 1`] = `
+{
+  "entities": [
+    {
+      "blocks": [
+        {
+          "items": [
+            {
+              "blocks": [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Meunier de ",
+                    },
+                    {
+                      "alias": "la combe",
+                      "embed": false,
+                      "target": "Lieux/Combe-Grise",
+                      "type": "wikiLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": ", ",
+                    },
+                    {
+                      "type": "inlineCode",
+                      "value": "farine",
+                    },
+                    {
+                      "type": "text",
+                      "value": " et ",
+                    },
+                    {
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "grain",
+                        },
+                      ],
+                      "type": "strong",
+                    },
+                    {
+                      "type": "text",
+                      "value": ".",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "checked": null,
+            },
+          ],
+          "ordered": false,
+          "start": null,
+          "type": "list",
+        },
+      ],
+      "hasSheet": true,
+      "key": "tobias",
+      "kind": "npc",
+      "meta": [
+        {
+          "key": "lieu",
+          "value": [
+            {
+              "embed": false,
+              "target": "Lieux/Moulin",
+              "type": "wikiLink",
+            },
+          ],
+        },
+      ],
+      "name": "Tobias",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Meunier de la combe, farine et grain.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+    },
+    {
+      "blocks": [
+        {
+          "align": [
+            null,
+            null,
+          ],
+          "rows": [
+            [
+              [
+                {
+                  "type": "text",
+                  "value": "Âge",
+                },
+              ],
+              [
+                {
+                  "type": "text",
+                  "value": "Humeur",
+                },
+              ],
+            ],
+            [
+              [
+                {
+                  "type": "text",
+                  "value": "80",
+                },
+              ],
+              [
+                {
+                  "alias": "grognon",
+                  "embed": false,
+                  "target": "Rat géant",
+                  "type": "wikiLink",
+                },
+              ],
+            ],
+          ],
+          "type": "table",
+        },
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Vit à ",
+            },
+            {
+              "alias": "la combe",
+              "embed": false,
+              "target": "Lieux/Combe-Grise",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": ", près de ",
+            },
+            {
+              "embed": false,
+              "target": "Lieux/Moulin",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": ".",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "hasSheet": false,
+      "key": "mere ortie",
+      "kind": "npc",
+      "meta": [],
+      "name": "Mère Ortie",
+      "origin": {
+        "excerpt": [
+          {
+            "name": true,
+            "text": "la vieille",
+          },
+          {
+            "text": " revoit Pied-Gris et Tobias.",
+          },
+        ],
+        "file": "preparation",
+        "otherSessions": 1,
+        "sessionNumber": 2,
+        "sessionTitle": "Deux",
+        "type": "session",
+      },
+      "sceneTitles": [
+        "R",
+      ],
+    },
+    {
+      "blocks": [
+        {
+          "align": [
+            null,
+            null,
+          ],
+          "rows": [
+            [
+              [
+                {
+                  "embed": false,
+                  "target": "Lieux/Combe-Grise",
+                  "type": "wikiLink",
+                },
+              ],
+              [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "garde",
+                    },
+                  ],
+                  "type": "strong",
+                },
+              ],
+            ],
+            [
+              [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "veille",
+                    },
+                  ],
+                  "type": "emphasis",
+                },
+              ],
+              [
+                {
+                  "alias": "meunier",
+                  "embed": false,
+                  "target": "Tobias",
+                  "type": "wikiLink",
+                },
+              ],
+            ],
+          ],
+          "type": "table",
+        },
+      ],
+      "hasSheet": false,
+      "key": "pied-gris",
+      "kind": "npc",
+      "meta": [],
+      "name": "Pied-Gris",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "la vieille revoit ",
+          },
+          {
+            "name": true,
+            "text": "Pied-Gris",
+          },
+          {
+            "text": " et Tobias.",
+          },
+        ],
+        "file": "preparation",
+        "otherSessions": 1,
+        "sessionNumber": 2,
+        "sessionTitle": "Deux",
+        "type": "session",
+      },
+      "sceneTitles": [
+        "R",
+      ],
+    },
+    {
+      "blocks": [],
+      "hasSheet": false,
+      "key": "rat geant",
+      "kind": "mentioned",
+      "meta": [],
+      "name": "Rat géant",
+      "origin": {
+        "excerpt": [
+          {
+            "name": true,
+            "text": "Rat géant",
+          },
+          {
+            "text": " · mord",
+          },
+        ],
+        "file": "preparation",
+        "otherSessions": 1,
+        "sessionNumber": 2,
+        "sessionTitle": "Deux",
+        "type": "session",
+      },
+      "sceneTitles": [
+        "R",
+      ],
+    },
+    {
+      "blocks": [
+        {
+          "align": [
+            null,
+            null,
+          ],
+          "rows": [
+            [
+              [
+                {
+                  "type": "text",
+                  "value": "Habitants",
+                },
+              ],
+              [
+                {
+                  "type": "text",
+                  "value": "Chef",
+                },
+              ],
+            ],
+            [
+              [
+                {
+                  "alias": "meunier",
+                  "embed": false,
+                  "target": "Personnages/Tobias",
+                  "type": "wikiLink",
+                },
+              ],
+              [
+                {
+                  "embed": false,
+                  "target": "Mère Ortie",
+                  "type": "wikiLink",
+                },
+              ],
+            ],
+          ],
+          "type": "table",
+        },
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Un village.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "hasSheet": true,
+      "key": "combe-grise",
+      "kind": "place",
+      "meta": [],
+      "name": "Combe-Grise",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Habitants · Chef",
+          },
+        ],
+        "type": "sheet",
+      },
+      "place": {
+        "npcs": [
+          {
+            "key": "mere ortie",
+            "name": "Mère Ortie",
+          },
+          {
+            "key": "pied-gris",
+            "name": "Pied-Gris",
+          },
+          {
+            "key": "tobias",
+            "name": "Tobias",
+          },
+        ],
+        "sessions": [
+          {
+            "number": 1,
+            "title": "Une",
+          },
+        ],
+      },
+      "sceneTitles": [],
+    },
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Au bord de ",
+            },
+            {
+              "embed": false,
+              "target": "Lieux/Combe-Grise",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": ", tenu par ",
+            },
+            {
+              "alias": "le meunier",
+              "embed": false,
+              "target": "Tobias",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": ".",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "hasSheet": true,
+      "key": "moulin",
+      "kind": "place",
+      "meta": [],
+      "name": "Moulin",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Au bord de Combe-Grise, tenu par le meunier.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "place": {
+        "npcs": [
+          {
+            "key": "mere ortie",
+            "name": "Mère Ortie",
+          },
+          {
+            "key": "pied-gris",
+            "name": "Pied-Gris",
+          },
+          {
+            "key": "tobias",
+            "name": "Tobias",
+          },
+        ],
+        "sessions": [
+          {
+            "number": 1,
+            "title": "Une",
+          },
+        ],
+      },
+      "sceneTitles": [],
+    },
+  ],
+  "rules": [
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "À ",
+            },
+            {
+              "embed": false,
+              "target": "Lieux/Combe-Grise",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": ", après un ",
+            },
+            {
+              "alias": "bon repos",
+              "embed": false,
+              "target": "Grimoire/Repos",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": " :
+une ligne de plus.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "key": " regle/attaque",
+      "name": "Attaque",
+    },
+    {
+      "blocks": [
+        {
+          "align": [
+            null,
+            null,
+          ],
+          "rows": [
+            [
+              [
+                {
+                  "type": "text",
+                  "value": "Durée",
+                },
+              ],
+              [
+                {
+                  "alias": "Effet",
+                  "embed": false,
+                  "target": "Grimoire/Récupération",
+                  "type": "wikiLink",
+                },
+              ],
+            ],
+            [
+              [
+                {
+                  "type": "text",
+                  "value": "Court",
+                },
+              ],
+              [
+                {
+                  "type": "text",
+                  "value": "1 ",
+                },
+                {
+                  "embed": false,
+                  "target": "DV",
+                  "type": "wikiLink",
+                },
+              ],
+            ],
+          ],
+          "type": "table",
+        },
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Un repos rend des PV.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "key": " regle/repos",
+      "name": "Repos",
+      "source": "COF",
+    },
+  ],
+  "sessions": [
+    {
+      "groups": [
+        {
+          "entities": [
+            {
+              "key": "mere ortie",
+              "kind": "npc",
+              "name": "Mère Ortie",
+              "sceneKeys": [
+                "1/1/À la meule",
+              ],
+              "summary": "Vit à la combe, près de Lieux/Moulin.",
+            },
+            {
+              "key": "pied-gris",
+              "kind": "npc",
+              "name": "Pied-Gris",
+              "sceneKeys": [
+                "1/1/À la meule",
+              ],
+            },
+            {
+              "key": "tobias",
+              "kind": "npc",
+              "name": "Tobias",
+              "sceneKeys": [
+                "1/1/À la meule",
+              ],
+            },
+          ],
+          "kind": "npc",
+        },
+        {
+          "entities": [
+            {
+              "key": "combe-grise",
+              "kind": "place",
+              "name": "Combe-Grise",
+              "sceneKeys": [
+                "1/1/À la meule",
+              ],
+            },
+            {
+              "key": "moulin",
+              "kind": "place",
+              "name": "Moulin",
+              "sceneKeys": [
+                "1/1/À la meule",
+              ],
+            },
+          ],
+          "kind": "place",
+        },
+        {
+          "entities": [
+            {
+              "key": "rat geant",
+              "kind": "mentioned",
+              "name": "Rat géant",
+              "sceneKeys": [
+                "1/1/À la meule",
+              ],
+            },
+          ],
+          "kind": "mentioned",
+        },
+      ],
+      "key": " session/01 - Une",
+      "number": 1,
+      "title": "Une",
+    },
+    {
+      "groups": [
+        {
+          "entities": [
+            {
+              "key": "tobias",
+              "kind": "npc",
+              "name": "Tobias",
+              "sceneKeys": [
+                "1/1/R",
+              ],
+            },
+          ],
+          "kind": "npc",
+        },
+        {
+          "entities": [
+            {
+              "key": "mere ortie",
+              "kind": "mentioned",
+              "name": "Mère Ortie",
+              "sceneKeys": [
+                "1/1/R",
+              ],
+            },
+            {
+              "key": "pied-gris",
+              "kind": "mentioned",
+              "name": "Pied-Gris",
+              "sceneKeys": [
+                "1/1/R",
+              ],
+            },
+            {
+              "key": "rat geant",
+              "kind": "mentioned",
+              "name": "Rat géant",
+              "sceneKeys": [
+                "1/1/R",
+              ],
+            },
+          ],
+          "kind": "mentioned",
+        },
+      ],
+      "key": " session/02 - Deux",
+      "number": 2,
+      "title": "Deux",
+    },
+  ],
+  "summaries": [
+    {
+      "key": "tobias",
+      "summary": undefined,
+    },
+    {
+      "key": "mere ortie",
+      "summary": undefined,
+    },
+    {
+      "key": "pied-gris",
+      "summary": undefined,
+    },
+    {
+      "key": "rat geant",
+      "summary": undefined,
+    },
+  ],
+}
+`;
+
+exports[`characterization — links and tables (rules and sheets in memory) > « attaque » 1`] = `
+[
+  {
+    "exact": true,
+    "excerpt": "À Combe-Grise, après un bon repos :",
+    "key": " regle/attaque",
+    "kind": "rule",
+    "name": "Attaque",
+  },
+]
+`;
+
+exports[`characterization — links and tables (rules and sheets in memory) > « combe » 1`] = `
+[
+  {
+    "key": "combe-grise",
+    "kind": "place",
+    "name": "Combe-Grise",
+    "origin": {
+      "excerpt": [
+        {
+          "text": "Habitants · Chef",
+        },
+      ],
+      "type": "sheet",
+    },
+    "place": {
+      "npcs": [
+        {
+          "key": "mere ortie",
+          "name": "Mère Ortie",
+        },
+        {
+          "key": "pied-gris",
+          "name": "Pied-Gris",
+        },
+        {
+          "key": "tobias",
+          "name": "Tobias",
+        },
+      ],
+      "sessions": [
+        {
+          "number": 1,
+          "title": "Une",
+        },
+      ],
+    },
+  },
+]
+`;
+
+exports[`characterization — links and tables (rules and sheets in memory) > « moulin » 1`] = `
+[
+  {
+    "key": "moulin",
+    "kind": "place",
+    "name": "Moulin",
+    "origin": {
+      "excerpt": [
+        {
+          "text": "Au bord de Combe-Grise, tenu par le meunier.",
+        },
+      ],
+      "type": "sheet",
+    },
+    "place": {
+      "npcs": [
+        {
+          "key": "mere ortie",
+          "name": "Mère Ortie",
+        },
+        {
+          "key": "pied-gris",
+          "name": "Pied-Gris",
+        },
+        {
+          "key": "tobias",
+          "name": "Tobias",
+        },
+      ],
+      "sessions": [
+        {
+          "number": 1,
+          "title": "Une",
+        },
+      ],
+    },
+  },
+]
+`;
+
+exports[`characterization — links and tables (rules and sheets in memory) > « ortie » 1`] = `
+[
+  {
+    "key": "mere ortie",
+    "kind": "npc",
+    "name": "Mère Ortie",
+    "origin": {
+      "excerpt": [
+        {
+          "name": true,
+          "text": "la vieille",
+        },
+        {
+          "text": " revoit Pied-Gris et Tobias.",
+        },
+      ],
+      "file": "preparation",
+      "otherSessions": 1,
+      "sessionNumber": 2,
+      "sessionTitle": "Deux",
+      "type": "session",
+    },
+  },
+]
+`;
+
+exports[`characterization — links and tables (rules and sheets in memory) > « pied » 1`] = `
+[
+  {
+    "key": "pied-gris",
+    "kind": "npc",
+    "name": "Pied-Gris",
+    "origin": {
+      "excerpt": [
+        {
+          "text": "la vieille revoit ",
+        },
+        {
+          "name": true,
+          "text": "Pied-Gris",
+        },
+        {
+          "text": " et Tobias.",
+        },
+      ],
+      "file": "preparation",
+      "otherSessions": 1,
+      "sessionNumber": 2,
+      "sessionTitle": "Deux",
+      "type": "session",
+    },
+  },
+]
+`;
+
+exports[`characterization — links and tables (rules and sheets in memory) > « rat » 1`] = `
+[
+  {
+    "key": "rat geant",
+    "kind": "mentioned",
+    "name": "Rat géant",
+    "origin": {
+      "excerpt": [
+        {
+          "name": true,
+          "text": "Rat géant",
+        },
+        {
+          "text": " · mord",
+        },
+      ],
+      "file": "preparation",
+      "otherSessions": 1,
+      "sessionNumber": 2,
+      "sessionTitle": "Deux",
+      "type": "session",
+    },
+  },
+]
+`;
+
+exports[`characterization — links and tables (rules and sheets in memory) > « repos » 1`] = `
+[
+  {
+    "exact": true,
+    "excerpt": "Durée · Effet",
+    "key": " regle/repos",
+    "kind": "rule",
+    "name": "Repos",
+    "source": "COF",
+  },
+]
+`;
+
+exports[`characterization — links and tables (rules and sheets in memory) > « séance 1 » 1`] = `
+[
+  {
+    "groups": [
+      {
+        "entities": [
+          {
+            "key": "mere ortie",
+            "kind": "npc",
+            "name": "Mère Ortie",
+            "sceneKeys": [
+              "1/1/À la meule",
+            ],
+            "summary": "Vit à la combe, près de Lieux/Moulin.",
+          },
+          {
+            "key": "pied-gris",
+            "kind": "npc",
+            "name": "Pied-Gris",
+            "sceneKeys": [
+              "1/1/À la meule",
+            ],
+          },
+          {
+            "key": "tobias",
+            "kind": "npc",
+            "name": "Tobias",
+            "sceneKeys": [
+              "1/1/À la meule",
+            ],
+          },
+        ],
+        "kind": "npc",
+      },
+      {
+        "entities": [
+          {
+            "key": "combe-grise",
+            "kind": "place",
+            "name": "Combe-Grise",
+            "sceneKeys": [
+              "1/1/À la meule",
+            ],
+          },
+          {
+            "key": "moulin",
+            "kind": "place",
+            "name": "Moulin",
+            "sceneKeys": [
+              "1/1/À la meule",
+            ],
+          },
+        ],
+        "kind": "place",
+      },
+      {
+        "entities": [
+          {
+            "key": "rat geant",
+            "kind": "mentioned",
+            "name": "Rat géant",
+            "sceneKeys": [
+              "1/1/À la meule",
+            ],
+          },
+        ],
+        "kind": "mentioned",
+      },
+    ],
+    "key": " session/01 - Une",
+    "kind": "session",
+    "number": 1,
+    "title": "Une",
+  },
+]
+`;
+
+exports[`characterization — links and tables (rules and sheets in memory) > « séance 2 » 1`] = `
+[
+  {
+    "groups": [
+      {
+        "entities": [
+          {
+            "key": "tobias",
+            "kind": "npc",
+            "name": "Tobias",
+            "sceneKeys": [
+              "1/1/R",
+            ],
+          },
+        ],
+        "kind": "npc",
+      },
+      {
+        "entities": [
+          {
+            "key": "mere ortie",
+            "kind": "mentioned",
+            "name": "Mère Ortie",
+            "sceneKeys": [
+              "1/1/R",
+            ],
+          },
+          {
+            "key": "pied-gris",
+            "kind": "mentioned",
+            "name": "Pied-Gris",
+            "sceneKeys": [
+              "1/1/R",
+            ],
+          },
+          {
+            "key": "rat geant",
+            "kind": "mentioned",
+            "name": "Rat géant",
+            "sceneKeys": [
+              "1/1/R",
+            ],
+          },
+        ],
+        "kind": "mentioned",
+      },
+    ],
+    "key": " session/02 - Deux",
+    "kind": "session",
+    "number": 2,
+    "title": "Deux",
+  },
+]
+`;
+
+exports[`characterization — links and tables (rules and sheets in memory) > « tobias » 1`] = `
+[
+  {
+    "key": "tobias",
+    "kind": "npc",
+    "name": "Tobias",
+    "origin": {
+      "excerpt": [
+        {
+          "text": "Meunier de la combe, farine et grain.",
+        },
+      ],
+      "type": "sheet",
+    },
+  },
+]
+`;
+
+exports[`characterization — the cards of the example vault > session 1 1`] = `
+{
+  "entities": [
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "heloise brume",
+      "kind": "pc",
+      "meta": [],
+      "name": "Héloïse Brume",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Prêtresse humaine, calme et têtue.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Prêtresse humaine, calme et têtue.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "lysandre",
+      "kind": "pc",
+      "meta": [],
+      "name": "Lysandre",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Voleuse elfe, curieuse et habile de ses doigts.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Voleuse elfe, curieuse et habile de ses doigts.",
+    },
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Il tient la forge de ",
+            },
+            {
+              "embed": false,
+              "target": "Combe-Grise",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": " depuis trente ans.",
+            },
+          ],
+          "type": "paragraph",
+        },
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Ce qu'il sait",
+            },
+          ],
+          "depth": 2,
+          "line": 9,
+          "type": "subheading",
+        },
+        {
+          "items": [
+            {
+              "blocks": [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "La clé ouvre la porte de la ",
+                    },
+                    {
+                      "embed": false,
+                      "target": "Crypte oubliée",
+                      "type": "wikiLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": ".",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "checked": null,
+            },
+            {
+              "blocks": [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Un ",
+                    },
+                    {
+                      "embed": false,
+                      "target": "Gardien de cendre",
+                      "type": "wikiLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": " veille encore sur l'autel.",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "checked": null,
+            },
+          ],
+          "ordered": false,
+          "start": null,
+          "type": "list",
+        },
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Secrets",
+            },
+          ],
+          "depth": 2,
+          "line": 14,
+          "type": "subheading",
+        },
+        {
+          "blocks": [
+            {
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Un vieux veilleur lui a commandé la clé, il y a des années.",
+                },
+              ],
+              "type": "paragraph",
+            },
+          ],
+          "folded": null,
+          "kind": "secret",
+          "line": 16,
+          "rawKind": "secret",
+          "title": [
+            {
+              "type": "text",
+              "value": "La commande",
+            },
+          ],
+          "type": "callout",
+        },
+      ],
+      "hasSheet": true,
+      "key": "grimm forgeval",
+      "kind": "npc",
+      "meta": [
+        {
+          "key": "statut",
+          "value": [
+            {
+              "type": "text",
+              "value": "vivant",
+            },
+          ],
+        },
+        {
+          "key": "faction",
+          "value": [
+            {
+              "embed": false,
+              "target": "Veilleurs gris",
+              "type": "wikiLink",
+            },
+          ],
+        },
+        {
+          "key": "lieu",
+          "value": [
+            {
+              "embed": false,
+              "target": "Combe-Grise",
+              "type": "wikiLink",
+            },
+          ],
+        },
+      ],
+      "name": "Grimm Forgeval",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "combe-grise",
+      "kind": "place",
+      "meta": [],
+      "name": "Combe-Grise",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Village de bord de lande, une auberge et une forge.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "place": {
+        "npcs": [
+          {
+            "key": "grimm forgeval",
+            "name": "Grimm Forgeval",
+          },
+        ],
+        "sessions": [
+          {
+            "number": 2,
+            "title": "La crypte",
+          },
+          {
+            "number": 1,
+            "title": "L'arrivée",
+          },
+        ],
+      },
+      "sceneTitles": [],
+      "summary": "Village de bord de lande, une auberge et une forge.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "veilleurs gris",
+      "kind": "faction",
+      "meta": [],
+      "name": "Veilleurs gris",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Ancien ordre qui surveillait la crypte.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Ancien ordre qui surveillait la crypte.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "crypte oubliee",
+      "kind": "place",
+      "meta": [],
+      "name": "Crypte oubliée",
+      "origin": {
+        "excerpt": [
+          {
+            "name": true,
+            "text": "Crypte oubliée",
+          },
+          {
+            "text": " derrière le cimetière de Combe-Grise.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "place": {
+        "npcs": [
+          {
+            "key": "gardien de cendre",
+            "name": "Gardien de cendre",
+          },
+          {
+            "key": "grimm forgeval",
+            "name": "Grimm Forgeval",
+          },
+        ],
+        "sessions": [
+          {
+            "number": 2,
+            "title": "La crypte",
+          },
+        ],
+      },
+      "sceneTitles": [],
+      "summary": "Crypte oubliée derrière le cimetière de Combe-Grise.",
+    },
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Il garde la ",
+            },
+            {
+              "alias": "crypte",
+              "embed": false,
+              "target": "Crypte oubliée",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": " depuis des siècles.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "hasSheet": true,
+      "key": "gardien de cendre",
+      "kind": "npc",
+      "meta": [],
+      "name": "Gardien de cendre",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Mort-vivant qui protège l'autel de la crypte.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Mort-vivant qui protège l'autel de la crypte.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": false,
+      "key": "val-morne",
+      "kind": "mentioned",
+      "meta": [],
+      "name": "Val-Morne",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Au retour, le forgeron a reconnu sa clé. Le MJ avait relu la séance 01, la Carte de la lande.pdf et la règle Attaque surprise. Prochaine étape : ",
+          },
+          {
+            "name": true,
+            "text": "Val-Morne",
+          },
+          {
+            "text": ".",
+          },
+        ],
+        "file": "report",
+        "otherSessions": 0,
+        "sessionNumber": 2,
+        "sessionTitle": "La crypte",
+        "type": "session",
+      },
+      "sceneTitles": [],
+    },
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "hasSheet": false,
+      "key": "mere ortie",
+      "kind": "npc",
+      "meta": [],
+      "name": "Mère Ortie",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+          },
+        ],
+        "file": "report",
+        "otherSessions": 0,
+        "sessionNumber": 2,
+        "sessionTitle": "La crypte",
+        "type": "session",
+      },
+      "sceneTitles": [],
+    },
+    {
+      "blocks": [],
+      "hasSheet": false,
+      "key": "rat geant",
+      "kind": "mentioned",
+      "meta": [],
+      "name": "Rat géant",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "4-5 · Deux ",
+          },
+          {
+            "name": true,
+            "text": "rats géants",
+          },
+        ],
+        "file": "preparation",
+        "otherSessions": 0,
+        "sessionNumber": 2,
+        "sessionTitle": "La crypte",
+        "type": "session",
+      },
+      "sceneTitles": [],
+    },
+    {
+      "blocks": [],
+      "hasSheet": false,
+      "key": "plan du cimetiere",
+      "kind": "mentioned",
+      "meta": [],
+      "name": "Plan du cimetière",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Voir la carte du lieu : ",
+          },
+          {
+            "name": true,
+            "text": "Plan du cimetière",
+          },
+          {
+            "text": " et la fiche de notre village.",
+          },
+        ],
+        "file": "preparation",
+        "otherSessions": 0,
+        "sessionNumber": 2,
+        "sessionTitle": "La crypte",
+        "type": "session",
+      },
+      "sceneTitles": [],
+    },
+  ],
+  "rules": [
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Un personnage surpris ne peut pas agir au premier tour.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "key": " regle/attaque surprise",
+      "name": "Attaque surprise",
+      "source": "maison",
+    },
+  ],
+  "sessions": [
+    {
+      "groups": [
+        {
+          "entities": [
+            {
+              "key": "grimm forgeval",
+              "kind": "npc",
+              "name": "Grimm Forgeval",
+              "sceneKeys": [
+                "2/1/L'auberge du Chaudron",
+              ],
+              "summary": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+            },
+          ],
+          "kind": "npc",
+        },
+        {
+          "entities": [
+            {
+              "key": "combe-grise",
+              "kind": "place",
+              "name": "Combe-Grise",
+              "sceneKeys": [
+                "1/1/Prologue sur la route",
+              ],
+              "summary": "Village de bord de lande, une auberge et une forge.",
+            },
+          ],
+          "kind": "place",
+        },
+      ],
+      "key": " session/01 - L'arrivée",
+      "number": 1,
+      "title": "L'arrivée",
+    },
+    {
+      "groups": [
+        {
+          "entities": [
+            {
+              "key": "gardien de cendre",
+              "kind": "npc",
+              "name": "Gardien de cendre",
+              "sceneKeys": [
+                "2/1/La salle du gardien",
+              ],
+              "summary": "Mort-vivant qui protège l'autel de la crypte.",
+            },
+            {
+              "key": "grimm forgeval",
+              "kind": "npc",
+              "name": "Grimm Forgeval",
+              "sceneKeys": [],
+              "summary": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+            },
+            {
+              "key": "mere ortie",
+              "kind": "npc",
+              "name": "Mère Ortie",
+              "sceneKeys": [],
+              "summary": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+            },
+          ],
+          "kind": "npc",
+        },
+        {
+          "entities": [
+            {
+              "key": "combe-grise",
+              "kind": "place",
+              "name": "Combe-Grise",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+              "summary": "Village de bord de lande, une auberge et une forge.",
+            },
+            {
+              "key": "crypte oubliee",
+              "kind": "place",
+              "name": "Crypte oubliée",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+              "summary": "Crypte oubliée derrière le cimetière de Combe-Grise.",
+            },
+          ],
+          "kind": "place",
+        },
+        {
+          "entities": [
+            {
+              "key": "veilleurs gris",
+              "kind": "faction",
+              "name": "Veilleurs gris",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+              "summary": "Ancien ordre qui surveillait la crypte.",
+            },
+          ],
+          "kind": "faction",
+        },
+        {
+          "entities": [
+            {
+              "key": "plan du cimetiere",
+              "kind": "mentioned",
+              "name": "Plan du cimetière",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+            },
+            {
+              "key": "rat geant",
+              "kind": "mentioned",
+              "name": "Rat géant",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+            },
+            {
+              "key": "val-morne",
+              "kind": "mentioned",
+              "name": "Val-Morne",
+              "sceneKeys": [],
+            },
+          ],
+          "kind": "mentioned",
+        },
+      ],
+      "key": " session/02 - La crypte",
+      "number": 2,
+      "title": "La crypte",
+    },
+  ],
+  "summaries": [
+    {
+      "key": "heloise brume",
+      "summary": "Prêtresse humaine, calme et têtue.",
+    },
+    {
+      "key": "lysandre",
+      "summary": "Voleuse elfe, curieuse et habile de ses doigts.",
+    },
+    {
+      "key": "grimm forgeval",
+      "summary": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+    },
+    {
+      "key": "combe-grise",
+      "summary": "Village de bord de lande, une auberge et une forge.",
+    },
+  ],
+}
+`;
+
+exports[`characterization — the cards of the example vault > session 2 1`] = `
+{
+  "entities": [
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "heloise brume",
+      "kind": "pc",
+      "meta": [],
+      "name": "Héloïse Brume",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Prêtresse humaine, calme et têtue.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Prêtresse humaine, calme et têtue.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "lysandre",
+      "kind": "pc",
+      "meta": [],
+      "name": "Lysandre",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Voleuse elfe, curieuse et habile de ses doigts.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Voleuse elfe, curieuse et habile de ses doigts.",
+    },
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Il garde la ",
+            },
+            {
+              "alias": "crypte",
+              "embed": false,
+              "target": "Crypte oubliée",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": " depuis des siècles.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "hasSheet": true,
+      "key": "gardien de cendre",
+      "kind": "npc",
+      "meta": [],
+      "name": "Gardien de cendre",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Mort-vivant qui protège l'autel de la crypte.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Mort-vivant qui protège l'autel de la crypte.",
+    },
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Il tient la forge de ",
+            },
+            {
+              "embed": false,
+              "target": "Combe-Grise",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": " depuis trente ans.",
+            },
+          ],
+          "type": "paragraph",
+        },
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Ce qu'il sait",
+            },
+          ],
+          "depth": 2,
+          "line": 9,
+          "type": "subheading",
+        },
+        {
+          "items": [
+            {
+              "blocks": [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "La clé ouvre la porte de la ",
+                    },
+                    {
+                      "embed": false,
+                      "target": "Crypte oubliée",
+                      "type": "wikiLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": ".",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "checked": null,
+            },
+            {
+              "blocks": [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Un ",
+                    },
+                    {
+                      "embed": false,
+                      "target": "Gardien de cendre",
+                      "type": "wikiLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": " veille encore sur l'autel.",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "checked": null,
+            },
+          ],
+          "ordered": false,
+          "start": null,
+          "type": "list",
+        },
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Secrets",
+            },
+          ],
+          "depth": 2,
+          "line": 14,
+          "type": "subheading",
+        },
+        {
+          "blocks": [
+            {
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Un vieux veilleur lui a commandé la clé, il y a des années.",
+                },
+              ],
+              "type": "paragraph",
+            },
+          ],
+          "folded": null,
+          "kind": "secret",
+          "line": 16,
+          "rawKind": "secret",
+          "title": [
+            {
+              "type": "text",
+              "value": "La commande",
+            },
+          ],
+          "type": "callout",
+        },
+      ],
+      "hasSheet": true,
+      "key": "grimm forgeval",
+      "kind": "npc",
+      "meta": [
+        {
+          "key": "statut",
+          "value": [
+            {
+              "type": "text",
+              "value": "vivant",
+            },
+          ],
+        },
+        {
+          "key": "faction",
+          "value": [
+            {
+              "embed": false,
+              "target": "Veilleurs gris",
+              "type": "wikiLink",
+            },
+          ],
+        },
+        {
+          "key": "lieu",
+          "value": [
+            {
+              "embed": false,
+              "target": "Combe-Grise",
+              "type": "wikiLink",
+            },
+          ],
+        },
+      ],
+      "name": "Grimm Forgeval",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+    },
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "hasSheet": false,
+      "key": "mere ortie",
+      "kind": "npc",
+      "meta": [],
+      "name": "Mère Ortie",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+          },
+        ],
+        "file": "report",
+        "otherSessions": 0,
+        "sessionNumber": 2,
+        "sessionTitle": "La crypte",
+        "type": "session",
+      },
+      "sceneTitles": [],
+    },
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "combe-grise",
+      "kind": "place",
+      "meta": [],
+      "name": "Combe-Grise",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Village de bord de lande, une auberge et une forge.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "place": {
+        "npcs": [
+          {
+            "key": "grimm forgeval",
+            "name": "Grimm Forgeval",
+          },
+        ],
+        "sessions": [
+          {
+            "number": 2,
+            "title": "La crypte",
+          },
+          {
+            "number": 1,
+            "title": "L'arrivée",
+          },
+        ],
+      },
+      "sceneTitles": [],
+      "summary": "Village de bord de lande, une auberge et une forge.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "crypte oubliee",
+      "kind": "place",
+      "meta": [],
+      "name": "Crypte oubliée",
+      "origin": {
+        "excerpt": [
+          {
+            "name": true,
+            "text": "Crypte oubliée",
+          },
+          {
+            "text": " derrière le cimetière de Combe-Grise.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "place": {
+        "npcs": [
+          {
+            "key": "gardien de cendre",
+            "name": "Gardien de cendre",
+          },
+          {
+            "key": "grimm forgeval",
+            "name": "Grimm Forgeval",
+          },
+        ],
+        "sessions": [
+          {
+            "number": 2,
+            "title": "La crypte",
+          },
+        ],
+      },
+      "sceneTitles": [],
+      "summary": "Crypte oubliée derrière le cimetière de Combe-Grise.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "veilleurs gris",
+      "kind": "faction",
+      "meta": [],
+      "name": "Veilleurs gris",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Ancien ordre qui surveillait la crypte.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Ancien ordre qui surveillait la crypte.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": false,
+      "key": "plan du cimetiere",
+      "kind": "mentioned",
+      "meta": [],
+      "name": "Plan du cimetière",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Voir la carte du lieu : ",
+          },
+          {
+            "name": true,
+            "text": "Plan du cimetière",
+          },
+          {
+            "text": " et la fiche de notre village.",
+          },
+        ],
+        "file": "preparation",
+        "otherSessions": 0,
+        "sessionNumber": 2,
+        "sessionTitle": "La crypte",
+        "type": "session",
+      },
+      "sceneTitles": [
+        "Le cimetière sous la lune",
+      ],
+    },
+    {
+      "blocks": [],
+      "hasSheet": false,
+      "key": "rat geant",
+      "kind": "mentioned",
+      "meta": [],
+      "name": "Rat géant",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "4-5 · Deux ",
+          },
+          {
+            "name": true,
+            "text": "rats géants",
+          },
+        ],
+        "file": "preparation",
+        "otherSessions": 0,
+        "sessionNumber": 2,
+        "sessionTitle": "La crypte",
+        "type": "session",
+      },
+      "sceneTitles": [
+        "Le cimetière sous la lune",
+      ],
+    },
+    {
+      "blocks": [],
+      "hasSheet": false,
+      "key": "val-morne",
+      "kind": "mentioned",
+      "meta": [],
+      "name": "Val-Morne",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Au retour, le forgeron a reconnu sa clé. Le MJ avait relu la séance 01, la Carte de la lande.pdf et la règle Attaque surprise. Prochaine étape : ",
+          },
+          {
+            "name": true,
+            "text": "Val-Morne",
+          },
+          {
+            "text": ".",
+          },
+        ],
+        "file": "report",
+        "otherSessions": 0,
+        "sessionNumber": 2,
+        "sessionTitle": "La crypte",
+        "type": "session",
+      },
+      "sceneTitles": [],
+    },
+  ],
+  "rules": [
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Un personnage surpris ne peut pas agir au premier tour.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "key": " regle/attaque surprise",
+      "name": "Attaque surprise",
+      "source": "maison",
+    },
+  ],
+  "sessions": [
+    {
+      "groups": [
+        {
+          "entities": [
+            {
+              "key": "grimm forgeval",
+              "kind": "npc",
+              "name": "Grimm Forgeval",
+              "sceneKeys": [
+                "2/1/L'auberge du Chaudron",
+              ],
+              "summary": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+            },
+          ],
+          "kind": "npc",
+        },
+        {
+          "entities": [
+            {
+              "key": "combe-grise",
+              "kind": "place",
+              "name": "Combe-Grise",
+              "sceneKeys": [
+                "1/1/Prologue sur la route",
+              ],
+              "summary": "Village de bord de lande, une auberge et une forge.",
+            },
+          ],
+          "kind": "place",
+        },
+      ],
+      "key": " session/01 - L'arrivée",
+      "number": 1,
+      "title": "L'arrivée",
+    },
+    {
+      "groups": [
+        {
+          "entities": [
+            {
+              "key": "gardien de cendre",
+              "kind": "npc",
+              "name": "Gardien de cendre",
+              "sceneKeys": [
+                "2/1/La salle du gardien",
+              ],
+              "summary": "Mort-vivant qui protège l'autel de la crypte.",
+            },
+            {
+              "key": "grimm forgeval",
+              "kind": "npc",
+              "name": "Grimm Forgeval",
+              "sceneKeys": [],
+              "summary": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+            },
+            {
+              "key": "mere ortie",
+              "kind": "npc",
+              "name": "Mère Ortie",
+              "sceneKeys": [],
+              "summary": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+            },
+          ],
+          "kind": "npc",
+        },
+        {
+          "entities": [
+            {
+              "key": "combe-grise",
+              "kind": "place",
+              "name": "Combe-Grise",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+              "summary": "Village de bord de lande, une auberge et une forge.",
+            },
+            {
+              "key": "crypte oubliee",
+              "kind": "place",
+              "name": "Crypte oubliée",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+              "summary": "Crypte oubliée derrière le cimetière de Combe-Grise.",
+            },
+          ],
+          "kind": "place",
+        },
+        {
+          "entities": [
+            {
+              "key": "veilleurs gris",
+              "kind": "faction",
+              "name": "Veilleurs gris",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+              "summary": "Ancien ordre qui surveillait la crypte.",
+            },
+          ],
+          "kind": "faction",
+        },
+        {
+          "entities": [
+            {
+              "key": "plan du cimetiere",
+              "kind": "mentioned",
+              "name": "Plan du cimetière",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+            },
+            {
+              "key": "rat geant",
+              "kind": "mentioned",
+              "name": "Rat géant",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+            },
+            {
+              "key": "val-morne",
+              "kind": "mentioned",
+              "name": "Val-Morne",
+              "sceneKeys": [],
+            },
+          ],
+          "kind": "mentioned",
+        },
+      ],
+      "key": " session/02 - La crypte",
+      "number": 2,
+      "title": "La crypte",
+    },
+  ],
+  "summaries": [
+    {
+      "key": "heloise brume",
+      "summary": "Prêtresse humaine, calme et têtue.",
+    },
+    {
+      "key": "lysandre",
+      "summary": "Voleuse elfe, curieuse et habile de ses doigts.",
+    },
+    {
+      "key": "gardien de cendre",
+      "summary": "Mort-vivant qui protège l'autel de la crypte.",
+    },
+    {
+      "key": "grimm forgeval",
+      "summary": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+    },
+    {
+      "key": "mere ortie",
+      "summary": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+    },
+    {
+      "key": "combe-grise",
+      "summary": "Village de bord de lande, une auberge et une forge.",
+    },
+    {
+      "key": "crypte oubliee",
+      "summary": "Crypte oubliée derrière le cimetière de Combe-Grise.",
+    },
+    {
+      "key": "veilleurs gris",
+      "summary": "Ancien ordre qui surveillait la crypte.",
+    },
+    {
+      "key": "plan du cimetiere",
+      "summary": undefined,
+    },
+    {
+      "key": "rat geant",
+      "summary": undefined,
+    },
+    {
+      "key": "val-morne",
+      "summary": undefined,
+    },
+  ],
+}
+`;
+
+exports[`characterization — the cards of the example vault > session proposed 1`] = `
+{
+  "entities": [
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "heloise brume",
+      "kind": "pc",
+      "meta": [],
+      "name": "Héloïse Brume",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Prêtresse humaine, calme et têtue.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Prêtresse humaine, calme et têtue.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "lysandre",
+      "kind": "pc",
+      "meta": [],
+      "name": "Lysandre",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Voleuse elfe, curieuse et habile de ses doigts.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Voleuse elfe, curieuse et habile de ses doigts.",
+    },
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Il garde la ",
+            },
+            {
+              "alias": "crypte",
+              "embed": false,
+              "target": "Crypte oubliée",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": " depuis des siècles.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "hasSheet": true,
+      "key": "gardien de cendre",
+      "kind": "npc",
+      "meta": [],
+      "name": "Gardien de cendre",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Mort-vivant qui protège l'autel de la crypte.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Mort-vivant qui protège l'autel de la crypte.",
+    },
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Il tient la forge de ",
+            },
+            {
+              "embed": false,
+              "target": "Combe-Grise",
+              "type": "wikiLink",
+            },
+            {
+              "type": "text",
+              "value": " depuis trente ans.",
+            },
+          ],
+          "type": "paragraph",
+        },
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Ce qu'il sait",
+            },
+          ],
+          "depth": 2,
+          "line": 9,
+          "type": "subheading",
+        },
+        {
+          "items": [
+            {
+              "blocks": [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "La clé ouvre la porte de la ",
+                    },
+                    {
+                      "embed": false,
+                      "target": "Crypte oubliée",
+                      "type": "wikiLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": ".",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "checked": null,
+            },
+            {
+              "blocks": [
+                {
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Un ",
+                    },
+                    {
+                      "embed": false,
+                      "target": "Gardien de cendre",
+                      "type": "wikiLink",
+                    },
+                    {
+                      "type": "text",
+                      "value": " veille encore sur l'autel.",
+                    },
+                  ],
+                  "type": "paragraph",
+                },
+              ],
+              "checked": null,
+            },
+          ],
+          "ordered": false,
+          "start": null,
+          "type": "list",
+        },
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Secrets",
+            },
+          ],
+          "depth": 2,
+          "line": 14,
+          "type": "subheading",
+        },
+        {
+          "blocks": [
+            {
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Un vieux veilleur lui a commandé la clé, il y a des années.",
+                },
+              ],
+              "type": "paragraph",
+            },
+          ],
+          "folded": null,
+          "kind": "secret",
+          "line": 16,
+          "rawKind": "secret",
+          "title": [
+            {
+              "type": "text",
+              "value": "La commande",
+            },
+          ],
+          "type": "callout",
+        },
+      ],
+      "hasSheet": true,
+      "key": "grimm forgeval",
+      "kind": "npc",
+      "meta": [
+        {
+          "key": "statut",
+          "value": [
+            {
+              "type": "text",
+              "value": "vivant",
+            },
+          ],
+        },
+        {
+          "key": "faction",
+          "value": [
+            {
+              "embed": false,
+              "target": "Veilleurs gris",
+              "type": "wikiLink",
+            },
+          ],
+        },
+        {
+          "key": "lieu",
+          "value": [
+            {
+              "embed": false,
+              "target": "Combe-Grise",
+              "type": "wikiLink",
+            },
+          ],
+        },
+      ],
+      "name": "Grimm Forgeval",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+    },
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "hasSheet": false,
+      "key": "mere ortie",
+      "kind": "npc",
+      "meta": [],
+      "name": "Mère Ortie",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+          },
+        ],
+        "file": "report",
+        "otherSessions": 0,
+        "sessionNumber": 2,
+        "sessionTitle": "La crypte",
+        "type": "session",
+      },
+      "sceneTitles": [],
+    },
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "combe-grise",
+      "kind": "place",
+      "meta": [],
+      "name": "Combe-Grise",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Village de bord de lande, une auberge et une forge.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "place": {
+        "npcs": [
+          {
+            "key": "grimm forgeval",
+            "name": "Grimm Forgeval",
+          },
+        ],
+        "sessions": [
+          {
+            "number": 2,
+            "title": "La crypte",
+          },
+          {
+            "number": 1,
+            "title": "L'arrivée",
+          },
+        ],
+      },
+      "sceneTitles": [],
+      "summary": "Village de bord de lande, une auberge et une forge.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "crypte oubliee",
+      "kind": "place",
+      "meta": [],
+      "name": "Crypte oubliée",
+      "origin": {
+        "excerpt": [
+          {
+            "name": true,
+            "text": "Crypte oubliée",
+          },
+          {
+            "text": " derrière le cimetière de Combe-Grise.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "place": {
+        "npcs": [
+          {
+            "key": "gardien de cendre",
+            "name": "Gardien de cendre",
+          },
+          {
+            "key": "grimm forgeval",
+            "name": "Grimm Forgeval",
+          },
+        ],
+        "sessions": [
+          {
+            "number": 2,
+            "title": "La crypte",
+          },
+        ],
+      },
+      "sceneTitles": [],
+      "summary": "Crypte oubliée derrière le cimetière de Combe-Grise.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": true,
+      "key": "veilleurs gris",
+      "kind": "faction",
+      "meta": [],
+      "name": "Veilleurs gris",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Ancien ordre qui surveillait la crypte.",
+          },
+        ],
+        "type": "sheet",
+      },
+      "sceneTitles": [],
+      "summary": "Ancien ordre qui surveillait la crypte.",
+    },
+    {
+      "blocks": [],
+      "hasSheet": false,
+      "key": "plan du cimetiere",
+      "kind": "mentioned",
+      "meta": [],
+      "name": "Plan du cimetière",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Voir la carte du lieu : ",
+          },
+          {
+            "name": true,
+            "text": "Plan du cimetière",
+          },
+          {
+            "text": " et la fiche de notre village.",
+          },
+        ],
+        "file": "preparation",
+        "otherSessions": 0,
+        "sessionNumber": 2,
+        "sessionTitle": "La crypte",
+        "type": "session",
+      },
+      "sceneTitles": [
+        "Le cimetière sous la lune",
+      ],
+    },
+    {
+      "blocks": [],
+      "hasSheet": false,
+      "key": "rat geant",
+      "kind": "mentioned",
+      "meta": [],
+      "name": "Rat géant",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "4-5 · Deux ",
+          },
+          {
+            "name": true,
+            "text": "rats géants",
+          },
+        ],
+        "file": "preparation",
+        "otherSessions": 0,
+        "sessionNumber": 2,
+        "sessionTitle": "La crypte",
+        "type": "session",
+      },
+      "sceneTitles": [
+        "Le cimetière sous la lune",
+      ],
+    },
+    {
+      "blocks": [],
+      "hasSheet": false,
+      "key": "val-morne",
+      "kind": "mentioned",
+      "meta": [],
+      "name": "Val-Morne",
+      "origin": {
+        "excerpt": [
+          {
+            "text": "Au retour, le forgeron a reconnu sa clé. Le MJ avait relu la séance 01, la Carte de la lande.pdf et la règle Attaque surprise. Prochaine étape : ",
+          },
+          {
+            "name": true,
+            "text": "Val-Morne",
+          },
+          {
+            "text": ".",
+          },
+        ],
+        "file": "report",
+        "otherSessions": 0,
+        "sessionNumber": 2,
+        "sessionTitle": "La crypte",
+        "type": "session",
+      },
+      "sceneTitles": [],
+    },
+  ],
+  "rules": [
+    {
+      "blocks": [
+        {
+          "children": [
+            {
+              "type": "text",
+              "value": "Un personnage surpris ne peut pas agir au premier tour.",
+            },
+          ],
+          "type": "paragraph",
+        },
+      ],
+      "key": " regle/attaque surprise",
+      "name": "Attaque surprise",
+      "source": "maison",
+    },
+  ],
+  "sessions": [
+    {
+      "groups": [
+        {
+          "entities": [
+            {
+              "key": "grimm forgeval",
+              "kind": "npc",
+              "name": "Grimm Forgeval",
+              "sceneKeys": [
+                "2/1/L'auberge du Chaudron",
+              ],
+              "summary": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+            },
+          ],
+          "kind": "npc",
+        },
+        {
+          "entities": [
+            {
+              "key": "combe-grise",
+              "kind": "place",
+              "name": "Combe-Grise",
+              "sceneKeys": [
+                "1/1/Prologue sur la route",
+              ],
+              "summary": "Village de bord de lande, une auberge et une forge.",
+            },
+          ],
+          "kind": "place",
+        },
+      ],
+      "key": " session/01 - L'arrivée",
+      "number": 1,
+      "title": "L'arrivée",
+    },
+    {
+      "groups": [
+        {
+          "entities": [
+            {
+              "key": "gardien de cendre",
+              "kind": "npc",
+              "name": "Gardien de cendre",
+              "sceneKeys": [
+                "2/1/La salle du gardien",
+              ],
+              "summary": "Mort-vivant qui protège l'autel de la crypte.",
+            },
+            {
+              "key": "grimm forgeval",
+              "kind": "npc",
+              "name": "Grimm Forgeval",
+              "sceneKeys": [],
+              "summary": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+            },
+            {
+              "key": "mere ortie",
+              "kind": "npc",
+              "name": "Mère Ortie",
+              "sceneKeys": [],
+              "summary": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+            },
+          ],
+          "kind": "npc",
+        },
+        {
+          "entities": [
+            {
+              "key": "combe-grise",
+              "kind": "place",
+              "name": "Combe-Grise",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+              "summary": "Village de bord de lande, une auberge et une forge.",
+            },
+            {
+              "key": "crypte oubliee",
+              "kind": "place",
+              "name": "Crypte oubliée",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+              "summary": "Crypte oubliée derrière le cimetière de Combe-Grise.",
+            },
+          ],
+          "kind": "place",
+        },
+        {
+          "entities": [
+            {
+              "key": "veilleurs gris",
+              "kind": "faction",
+              "name": "Veilleurs gris",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+              "summary": "Ancien ordre qui surveillait la crypte.",
+            },
+          ],
+          "kind": "faction",
+        },
+        {
+          "entities": [
+            {
+              "key": "plan du cimetiere",
+              "kind": "mentioned",
+              "name": "Plan du cimetière",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+            },
+            {
+              "key": "rat geant",
+              "kind": "mentioned",
+              "name": "Rat géant",
+              "sceneKeys": [
+                "1/1/Le cimetière sous la lune",
+              ],
+            },
+            {
+              "key": "val-morne",
+              "kind": "mentioned",
+              "name": "Val-Morne",
+              "sceneKeys": [],
+            },
+          ],
+          "kind": "mentioned",
+        },
+      ],
+      "key": " session/02 - La crypte",
+      "number": 2,
+      "title": "La crypte",
+    },
+  ],
+  "summaries": [
+    {
+      "key": "heloise brume",
+      "summary": "Prêtresse humaine, calme et têtue.",
+    },
+    {
+      "key": "lysandre",
+      "summary": "Voleuse elfe, curieuse et habile de ses doigts.",
+    },
+    {
+      "key": "gardien de cendre",
+      "summary": "Mort-vivant qui protège l'autel de la crypte.",
+    },
+    {
+      "key": "grimm forgeval",
+      "summary": "Forgeron bourru de Combe-Grise qui a fabriqué une clé étrange.",
+    },
+    {
+      "key": "mere ortie",
+      "summary": "Herboriste de Combe-Grise, qui a soigné le groupe.",
+    },
+    {
+      "key": "combe-grise",
+      "summary": "Village de bord de lande, une auberge et une forge.",
+    },
+    {
+      "key": "crypte oubliee",
+      "summary": "Crypte oubliée derrière le cimetière de Combe-Grise.",
+    },
+    {
+      "key": "veilleurs gris",
+      "summary": "Ancien ordre qui surveillait la crypte.",
+    },
+    {
+      "key": "plan du cimetiere",
+      "summary": undefined,
+    },
+    {
+      "key": "rat geant",
+      "summary": undefined,
+    },
+    {
+      "key": "val-morne",
+      "summary": undefined,
+    },
+  ],
+}
+`;

@@ -1,23 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { syntheticKey } from '../../../app/session'
 import { closesSheet, isTextField, openSheet, type OpenSheet } from './sheetState'
 
 /**
- * Key of « État du grimoire », opened in the panel like a card. No card has it (a NUL never
- * comes from a file name or a link); a refresh or a change of cards never closes this view.
+ * Key of « État du grimoire », opened in the panel like a card. No card has it (a synthetic key);
+ * a refresh or a change of cards never closes this view.
  */
-export const STATUS_SHEET_KEY = '\u0000vault-status'
+export const STATUS_SHEET_KEY = syntheticKey('vault-status')
 
 /**
- * The card open in the session panel: an entity card of `cards`, a session card of `sessionCards`,
- * a rule card of `ruleCards` (their keys never meet: a session or rule key starts with a NUL) or
- * « État du grimoire ». Never touches the reading: the focus moves with `preventScroll`, and the
- * list keeps its own position.
+ * The card open in the session panel: a card `cardOf` gives (an entity, a session or a rule), or
+ * « État du grimoire ». `cardOf` is undefined without a preparation. Never touches the reading: the
+ * focus moves with `preventScroll`, and the list keeps its own position.
  */
-export function useEntitySheet(
-  cards: ReadonlyMap<string, unknown> | undefined,
-  sessionCards?: ReadonlyMap<string, unknown>,
-  ruleCards?: ReadonlyMap<string, unknown>,
-) {
+export function useEntitySheet(cardOf: ((key: string) => unknown) | undefined) {
   const [sheet, setSheet] = useState<OpenSheet<HTMLElement> | null>(null)
   const current = useRef(sheet)
   /** The list scroller, hidden while a card is open. */
@@ -95,10 +91,9 @@ export function useEntitySheet(
   // when no preparation is shown.
   useEffect(() => {
     if (!sheet) return
-    const kept =
-      sheet.key === STATUS_SHEET_KEY ? Boolean(cards) : Boolean(cards?.has(sheet.key) || sessionCards?.has(sheet.key) || ruleCards?.has(sheet.key))
+    const kept = sheet.key === STATUS_SHEET_KEY ? Boolean(cardOf) : Boolean(cardOf?.(sheet.key))
     if (!kept) dismiss()
-  }, [sheet, cards, sessionCards, ruleCards, dismiss])
+  }, [sheet, cardOf, dismiss])
 
   useEffect(() => {
     if (!sheet) return

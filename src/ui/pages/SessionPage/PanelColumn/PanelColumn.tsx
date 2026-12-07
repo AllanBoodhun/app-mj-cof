@@ -20,12 +20,13 @@ export interface PanelColumnProps {
 export function PanelColumn({ preparation, entitySheet, renderBlocks, status }: PanelColumnProps) {
   const key = entitySheet.sheet?.key
   const statusOpen = key === STATUS_SHEET_KEY
-  const card = key !== undefined && !statusOpen ? preparation.cards.get(key) : undefined
-  const sessionCard = key !== undefined && !statusOpen ? preparation.sessionCards.get(key) : undefined
-  const ruleCard = key !== undefined && !statusOpen ? preparation.ruleCards.get(key) : undefined
+  const open = key !== undefined && !statusOpen ? preparation.cardOf(key) : undefined
+  const card = open?.kind === 'entity' ? open.card : undefined
+  const sessionCard = open?.kind === 'session' ? open.card : undefined
+  const ruleCard = open?.kind === 'rule' ? open.card : undefined
   return (
     <>
-      <div ref={entitySheet.listRef} className={styles.panelView} hidden={card !== undefined || sessionCard !== undefined || ruleCard !== undefined || statusOpen}>
+      <div ref={entitySheet.listRef} className={styles.panelView} hidden={open !== undefined || statusOpen}>
         <SessionPanel groups={preparation.entities.groups} onOpen={entitySheet.open} />
       </div>
       {statusOpen && <div className={styles.panelView}>{status}</div>}

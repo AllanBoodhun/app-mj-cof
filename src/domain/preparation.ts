@@ -4,11 +4,11 @@ import type { Diagnostic, PreparationAnalysis } from './preparation/model'
 // The one door to the reading of a preparation or a sheet (AD-4, AD-5, AD-6).
 
 export type * from './preparation/model'
-/** Links of inlines, and their plain text (a wikilink shows its alias, otherwise its target). */
-export { inlineLinks, inlineText } from './preparation/inline'
+/** Links of inlines, and their plain text: as the reading writes it (a wikilink shows its alias, otherwise its target), or as asked. */
+export { inlineLinks, inlineText, inlineTextWith, type ShowLink } from './preparation/inline'
 export { analyzeSheet, propertyInlines, type SheetContent } from './preparation/sheet'
-/** First non-blank line of text of blocks: the summary of a `pnj` callout. */
-export { firstLine } from './preparation/blockContent'
+/** First non-blank line of text of blocks: by default the summary of a `pnj` callout; as asked, the line of an excerpt. */
+export { firstLine, type LineReading } from './preparation/blockContent'
 
 /** A part of the outline and the titles of its scenes. */
 export interface OutlinePart {

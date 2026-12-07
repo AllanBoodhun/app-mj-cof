@@ -4,6 +4,9 @@ import { nameSearch, type NameHit } from '../domain/search'
 import { sessionCards, sessionSearch, type SessionCard, type SessionHit } from '../domain/sessionSearch'
 import type { VaultModel } from '../domain/vault'
 
+/** A card the panel opens, with its kind: an entity, a session or a rule. */
+export type CardOf = { kind: 'entity'; card: EntityCard } | { kind: 'session'; card: SessionCard } | { kind: 'rule'; card: RuleCard }
+
 /** A result of the Ctrl+K search: a name, a session asked by its number, or a rule of the grimoire. */
 export type SearchHit = NameHit | SessionHit | RuleHit
 
@@ -18,6 +21,8 @@ export interface AdventureSearch {
   sessionCards: ReadonlyMap<string, SessionCard>
   /** A card for each rule of the grimoire, by key: its title, its source and its text. */
   ruleCards: ReadonlyMap<string, RuleCard>
+  /** The card of `key` with its kind (an entity of `cards`, a session or a rule), or undefined when none has it. */
+  cardOf: (key: string) => CardOf | undefined
   /**
    * Every result, in display order, each kind in one run: the names `searchNames` finds by entity kind
    * (`ENTITY_KINDS` order, best first within a kind), then the sessions a query « séance N » asks for,
@@ -47,6 +52,14 @@ export function adventureSearch(
     searchNames,
     sessionCards: sessions,
     ruleCards: rules,
+    cardOf: (key) => {
+      const entity = cards.get(key)
+      if (entity) return { kind: 'entity', card: entity }
+      const session = sessions.get(key)
+      if (session) return { kind: 'session', card: session }
+      const rule = rules.get(key)
+      return rule && { kind: 'rule', card: rule }
+    },
     search: (query) => {
       const found = searchRules(query)
       const names = searchNames(query)

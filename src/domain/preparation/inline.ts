@@ -81,8 +81,14 @@ export function toInlines(nodes: readonly PhrasingContent[]): Inline[] {
   return merged.flatMap((node) => (node.type === 'text' ? splitWikilinks(node.value) : [node]))
 }
 
-/** Plain text of inlines: a wikilink shows its alias, otherwise its target. */
-export function inlineText(nodes: readonly Inline[]): string {
+/** How a wikilink reads in plain text. */
+export type ShowLink = (link: WikiLink) => string
+
+/** A wikilink as the reading writes it: its alias, otherwise its target. */
+const aliasOrTarget: ShowLink = (link) => link.alias ?? link.target
+
+/** Plain text of inlines: a wikilink shows as `showLink` writes it (by default as the reading writes it). */
+export function inlineTextWith(nodes: readonly Inline[], showLink: ShowLink = aliasOrTarget): string {
   return nodes
     .map((node) => {
       switch (node.type) {
@@ -92,13 +98,16 @@ export function inlineText(nodes: readonly Inline[]): string {
         case 'break':
           return '\n'
         case 'wikiLink':
-          return node.alias ?? node.target
+          return showLink(node)
         default:
-          return inlineText(node.children)
+          return inlineTextWith(node.children, showLink)
       }
     })
     .join('')
 }
+
+/** Plain text of inlines, as the reading writes it: a wikilink shows its alias, otherwise its target. */
+export const inlineText = (nodes: readonly Inline[]): string => inlineTextWith(nodes, aliasOrTarget)
 
 /** Every wikilink of the inlines, in order. */
 export function inlineLinks(nodes: readonly Inline[]): WikiLink[] {

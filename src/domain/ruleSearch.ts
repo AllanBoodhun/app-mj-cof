@@ -1,5 +1,6 @@
 // Rules of the grimoire (R11, R12, R19): their cards, their search by title or keyword,
 // and the links that open them. Rebuilt from the model of each snapshot, never kept on the device (AD-8).
+import { syntheticKey } from './cardKeys'
 import { firstPlainLine, linkName } from './entities'
 import { bestFirst, matchIndex } from './matching'
 import { entityKey } from './names'
@@ -8,7 +9,7 @@ import type { RuleSheet } from './vault'
 
 /** What the panel shows of a rule: its title, its source and its text. */
 export interface RuleCard {
-  /** Starts with a NUL, which no file name nor link gives: never the key of an entity card. */
+  /** A synthetic key (`syntheticKey`): never the key of an entity card. */
   key: string
   name: string
   /** The `source` property, when the sheet gives one. */
@@ -29,7 +30,7 @@ export interface RuleHit {
 }
 
 /** Start of the key of a rule card. */
-export const RULE_CARD_PREFIX = '\u0000regle/'
+export const RULE_CARD_PREFIX = syntheticKey('regle/')
 
 /** The rules of the model with their keywords, one per entity key (the first by path), by card key. */
 function byCardKey(rules: readonly RuleSheet[]): Map<string, RuleSheet> {
