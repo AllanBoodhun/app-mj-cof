@@ -1,8 +1,7 @@
 // Search by name (AD-6): an in-memory MiniSearch index, rebuilt from the cards of
 // each snapshot and never kept on the device (AD-8).
-import MiniSearch from 'minisearch'
 import type { EntityCard, EntityKind, EntityOrigin, PlaceLinks } from './entities'
-import { entityKey } from './names'
+import { bestFirst, matchIndex, MAX_HITS } from './matching'
 
 /** A card the search found: what the result list shows, and the key that opens it. */
 export interface NameHit {
@@ -16,15 +15,7 @@ export interface NameHit {
 }
 
 /** At most this many results: the list stays short enough to read at a glance. */
-export const MAX_NAME_HITS = 20
-
-interface NameDoc {
-  id: string
-  name: string
-}
-
-/** Each word compares by its entity key: accents, case and Unicode form do not count. */
-const processTerm = (term: string) => entityKey(term) || null
+export const MAX_NAME_HITS = MAX_HITS
 
 /**
  * Builds a name search over `cards`. A query matches the names that hold a word
@@ -36,18 +27,18 @@ const processTerm = (term: string) => entityKey(term) || null
 export function nameSearch(cards: Iterable<EntityCard>): (query: string) => NameHit[] {
   const byKey = new Map<string, EntityCard>()
   for (const card of cards) if (!byKey.has(card.key)) byKey.set(card.key, card)
-  const index = new MiniSearch<NameDoc>({ fields: ['name'], processTerm })
-  index.addAll([...byKey.values()].map(({ key, name }) => ({ id: key, name })))
+  const find = matchIndex(['name'], [...byKey.values()].map(({ key, name }) => ({ id: key, name })))
   return (query) => {
-    if (!query.trim()) return []
-    return index
-      .search(query, { prefix: true, combineWith: 'AND' })
-      .flatMap((result) => {
-        const card = byKey.get(result.id as string)
-        return card ? [{ score: result.score, card }] : []
-      })
-      .sort((a, b) => b.score - a.score || a.card.name.localeCompare(b.card.name, 'fr') || (a.card.key < b.card.key ? -1 : a.card.key > b.card.key ? 1 : 0))
-      .slice(0, MAX_NAME_HITS)
-      .map(({ card: { key, name, kind, origin, place } }) => ({ key, name, kind, ...(origin ? { origin } : {}), ...(place ? { place } : {}) }))
+    const found = find(query).flatMap(({ id, score }) => {
+      const card = byKey.get(id)
+      return card ? [{ score, card, name: card.name, key: card.key }] : []
+    })
+    return bestFirst(found, (a, b) => b.score - a.score).map(({ card: { key, name, kind, origin, place } }) => ({
+      key,
+      name,
+      kind,
+      ...(origin ? { origin } : {}),
+      ...(place ? { place } : {}),
+    }))
   }
 }

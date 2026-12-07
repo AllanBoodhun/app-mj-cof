@@ -1,4 +1,4 @@
-import type { EntityCard } from '../domain/entities'
+import { ENTITY_KINDS, type EntityCard } from '../domain/entities'
 import { ruleCards, ruleLink, ruleSearch, type RuleCard, type RuleHit } from '../domain/ruleSearch'
 import { nameSearch, type NameHit } from '../domain/search'
 import { sessionCards, sessionSearch, type SessionCard, type SessionHit } from '../domain/sessionSearch'
@@ -19,8 +19,10 @@ export interface AdventureSearch {
   /** A card for each rule of the grimoire, by key: its title, its source and its text. */
   ruleCards: ReadonlyMap<string, RuleCard>
   /**
-   * The rules whose whole title or keyword is the query, then the names `searchNames` finds, then the
-   * sessions a query « séance N » asks for, in the order of the folders, then the other rules found.
+   * Every result, in display order, each kind in one run: the names `searchNames` finds by entity kind
+   * (`ENTITY_KINDS` order, best first within a kind), then the sessions a query « séance N » asks for,
+   * in the order of the folders, then the rules found; the rules first when one is the whole title or
+   * keyword of the query (exact ones first among them).
    */
   search: (query: string) => SearchHit[]
   /**
@@ -47,9 +49,10 @@ export function adventureSearch(
     ruleCards: rules,
     search: (query) => {
       const found = searchRules(query)
-      const exact = found.filter((hit) => hit.exact)
-      const others = found.filter((hit) => !hit.exact)
-      return [...exact, ...searchNames(query), ...searchSessions(query), ...others]
+      const names = searchNames(query)
+      const byKind = ENTITY_KINDS.flatMap((kind) => names.filter((hit) => hit.kind === kind))
+      const rest: SearchHit[] = [...byKind, ...searchSessions(query)]
+      return found[0]?.exact ? [...found, ...rest] : [...rest, ...found]
     },
     resolveLink: (target) => resolveEntity(target) ?? ruleLink(rules, target),
   }

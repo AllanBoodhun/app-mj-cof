@@ -178,13 +178,13 @@ describe('SearchBar (story 2.4)', () => {
 
 describe('SearchBar: groups, origin and excerpt (story 2.5)', () => {
   const ORIGIN = { type: 'session', sessionNumber: 2, sessionTitle: 'La crypte', file: 'report', otherSessions: 2 } as const
-  /** In the order of the score: kinds mixed. */
+  /** In the display order the application gives: by kind, the score within each kind. */
   const RANKED: NameHit[] = [
-    { key: 'ortie', name: 'Mère Ortie', kind: 'npc', origin: { ...ORIGIN, excerpt: [{ text: 'Herboriste de ' }, { text: 'Combe', name: true }, { text: '.' }] } },
     { key: 'orin', name: 'Orin', kind: 'pc', origin: { type: 'sheet', excerpt: [{ text: 'Nain.' }] } },
-    { key: 'orage', name: 'Orage', kind: 'mentioned', origin: { ...ORIGIN, otherSessions: 0, file: 'preparation', excerpt: [] } },
     { key: 'oriane', name: 'Oriane', kind: 'pc', origin: { type: 'sheet', excerpt: [] } },
+    { key: 'ortie', name: 'Mère Ortie', kind: 'npc', origin: { ...ORIGIN, excerpt: [{ text: 'Herboriste de ' }, { text: 'Combe', name: true }, { text: '.' }] } },
     { key: 'orbe', name: 'Orbe', kind: 'npc' },
+    { key: 'orage', name: 'Orage', kind: 'mentioned', origin: { ...ORIGIN, otherSessions: 0, file: 'preparation', excerpt: [] } },
   ]
 
   it('groups the results by kind (PJ, PNJ, Aussi cités), the score orders each group, the first shown is active', () => {

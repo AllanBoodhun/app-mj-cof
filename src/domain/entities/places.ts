@@ -1,3 +1,4 @@
+import { byNameThenKey } from '../matching'
 import { inlineLinks, type Block, type Npc, type WikiLink } from '../preparation'
 import type { EntitySheet, VaultModel } from '../vault'
 import { linkName } from './links'
@@ -62,7 +63,7 @@ export function placeLinks(model: VaultModel, appearances: ReadonlyMap<string, E
   const result = new Map<string, PlaceLinks>()
   for (const key of places.keys()) {
     const found = [...(linked.get(key) ?? [])].map((npc) => ({ key: npc, name: npcs.get(npc) ?? npc }))
-    found.sort((a, b) => a.name.localeCompare(b.name, 'fr') || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    found.sort(byNameThenKey)
     result.set(key, { npcs: found, sessions: sessions.get(key) ?? [] })
   }
   return result
