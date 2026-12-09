@@ -157,7 +157,10 @@ async function mountedPage() {
       act(() => void window.dispatchEvent(new Event('online')))
       await settle(Promise.all(polls.slice(before)))
       expect(polls.length).toBeGreaterThan(before)
-      expect(await polls[polls.length - 1]).toMatchObject({ status: 'ok' })
+      // Two listeners may answer one event: one refresh runs, any other finds it running (`busy`).
+      const states = (await Promise.all(polls.slice(before))).map((state) => state.status)
+      expect(states.filter((status) => status === 'ok')).toHaveLength(1)
+      expect(states.filter((status) => status !== 'ok' && status !== 'busy')).toEqual([])
     },
   }
 }
