@@ -1,6 +1,7 @@
-import type { AuthSession, FileCache, LocalState, TabLock, VaultChanges, VaultReader } from '../ports'
+import type { AuthSession, FileCache, LocalState, TabLock, VaultChanges, VaultReader, VaultWriter } from '../ports'
 import { createCurrentSession } from './currentSession'
 import { toErrorState, type ErrorState } from './errorState'
+import { addNote, type FrozenNote, type NoteResult } from './notes'
 import { createSceneTracker, type TabRole } from './sceneTracker'
 import { createSessionSync } from './sessionSync'
 import { snapshotFromCache } from './snapshot'
@@ -11,6 +12,7 @@ export type { SessionCard, SessionHit } from '../domain/sessionSearch'
 export type { CardOf, SearchHit } from './search'
 export { syntheticKey } from '../domain/cardKeys'
 export type { VaultErrorKind } from '../ports'
+export { freezeNote, type FrozenNote, type NoteResult, type NoteSession } from './notes'
 export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
 export type { PollState, SyncState } from './sessionSync'
 export { sameContent, type OpenedPreparation, type SessionChoice, type VaultSnapshot } from './snapshot'
@@ -25,6 +27,8 @@ export interface SessionAppDeps {
   state: LocalState
   /** Lock that lets one tab lead the session (AD-10). */
   lock: TabLock
+  /** Writes the session journal (AD-9); without it, no note is ever written. */
+  writer?: VaultWriter
   /** Network status as the browser sees it; assumed online when absent. */
   isOnline?: () => boolean
 }
@@ -34,12 +38,27 @@ export interface SessionAppDeps {
  * it with Drive (AD-8), and keep the current session and the scene being
  * played (AD-10).
  */
-export function createSessionApp({ auth, vault, cache, state, lock, isOnline = () => true }: SessionAppDeps) {
+export function createSessionApp({ auth, vault, writer, cache, state, lock, isOnline = () => true }: SessionAppDeps) {
   const sceneTracker = createSceneTracker({ state, lock })
   const current = createCurrentSession({ state, leads: () => sceneTracker.role() === 'leader' })
   const snapshot = (fix: boolean) => snapshotFromCache(cache, current, fix)
   const pollSnapshot = () => snapshotFromCache(cache, current, true, true)
   const { savedRootFolder, sync, poll } = createSessionSync({ vault, cache, state, snapshot, pollSnapshot })
+  /** Last note sent: each note waits for the one before, so two writes never cross. */
+  let noteQueue: Promise<unknown> = Promise.resolve()
+
+  async function sendNote(note: FrozenNote): Promise<NoteResult> {
+    try {
+      if (!writer || sceneTracker.role() !== 'leader') return { status: 'failed', kind: 'forbidden' }
+      if (!isOnline()) return { status: 'failed', kind: 'offline' }
+      // The root the shown files come from (not the chosen one, which may differ after a failed sync).
+      const rootId = await cache.getRootId()
+      if (!rootId) return { status: 'failed', kind: 'not-found' }
+      return await addNote({ vault, writer, rootId }, note)
+    } catch (error) {
+      return { status: 'failed', ...toErrorState(error, 'offline') }
+    }
+  }
 
   return {
     /** Scene being played and leading tab (AD-10). */
@@ -86,6 +105,18 @@ export function createSessionApp({ auth, vault, cache, state, lock, isOnline = (
 
     sync,
     poll,
+
+    /**
+     * Adds a note frozen by `freezeNote` to the `Journal.md` of the session
+     * frozen with it (AD-9), once the notes sent before are done. Only the
+     * leading tab writes (AD-10): any other role is refused before any call to
+     * Drive. Never rejects: any failure is a `failed` result with its kind.
+     */
+    addNote(note: FrozenNote): Promise<NoteResult> {
+      const result = noteQueue.then(() => sendNote(note))
+      noteQueue = result
+      return result
+    },
   }
 }
 

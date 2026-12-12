@@ -28,6 +28,12 @@ export const CHARACTERS_DIR = 'Personnages'
 export const PLACES_DIR = 'Lieux'
 export const FACTIONS_DIR = 'Factions'
 export const JOURNAL_FILE = 'Journal.md'
+/** Value of the `type` property of a session journal (AD-5). */
+export const JOURNAL_TYPE = 'journal'
+/** Scene title of a note taken while no scene is being played (AD-9). */
+export const OFF_SCENE_TITLE = '(hors scène)'
+/** Tag that marks a house rule at the end of a journal line, before its ID (AD-9). */
+export const HOUSE_RULE_TAG = '#regle-maison'
 
 /** Files of a session or adventure: a link to one of them is never an entity (AD-6). */
 export const SESSION_FILES = [PREPARATION_FILE, REPORT_FILE, JOURNAL_FILE, ADVENTURE_FILE] as const

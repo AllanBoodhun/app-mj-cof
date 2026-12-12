@@ -2,38 +2,23 @@
 // never be imported by code shipped to the browser.
 import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
-import { isAbsolute, join, normalize, sep } from 'node:path'
-import { VaultError, type VaultEntry, type VaultReader } from '../../ports'
+import type { VaultEntry, VaultReader } from '../../ports'
+import { childId, LOCAL_ROOT_ID, resolveLocal, toLocalVaultError } from './localPaths'
 
-/**
- * ID of the vault root. It has the shape of a Drive folder ID so that
- * `SessionApp.sync` accepts it; every other ID is a path relative to the root.
- */
-export const LOCAL_ROOT_ID = 'local-vault-root'
+export { LOCAL_ROOT_ID }
 
 /** `VaultReader` over a folder of the local disk, e.g. `fixtures/vault-exemple`. */
 export function localVaultReader(rootDir: string): VaultReader {
-  function resolve(id: string): string {
-    const relative = id === LOCAL_ROOT_ID ? '' : id
-    const clean = normalize(relative)
-    if (isAbsolute(relative) || clean.split(sep).includes('..')) throw new VaultError('not-found', id)
-    return join(rootDir, clean)
-  }
-
-  function toVaultError(error: unknown, id: string): VaultError {
-    if (error instanceof VaultError) return error
-    const code = (error as { code?: string } | null)?.code
-    return new VaultError(code === 'EACCES' || code === 'EPERM' ? 'forbidden' : 'not-found', id)
-  }
+  const resolve = (id: string) => resolveLocal(rootDir, id)
+  const toVaultError = toLocalVaultError
 
   return {
     async listChildren(folderId) {
       try {
         const dirents = await readdir(resolve(folderId), { withFileTypes: true })
-        const base = folderId === LOCAL_ROOT_ID ? '' : folderId
         const entries = await Promise.all(
           dirents.map(async (d): Promise<VaultEntry> => {
-            const id = base ? `${base}/${d.name}` : d.name
+            const id = childId(folderId, d.name)
             const entry: VaultEntry = { id, name: d.name.normalize('NFC'), isFolder: d.isDirectory() }
             // Like Drive's md5Checksum: lets tests check that only changed files are read again.
             if (!entry.isFolder) entry.checksum = createHash('md5').update(await readFile(resolve(id))).digest('hex')

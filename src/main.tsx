@@ -5,6 +5,7 @@ import { registerSW } from 'virtual:pwa-register'
 import { createNavigatorTabLock } from './adapters/browser-locks/navigatorTabLock'
 import { createLocalStorageState } from './adapters/browser-storage/localStorageState'
 import { createDriveVaultReader } from './adapters/drive/driveVaultReader'
+import { createDriveVaultWriter } from './adapters/drive/driveVaultWriter'
 import { createGoogleAuth } from './adapters/google-auth/googleAuth'
 import { createIndexedDbFileCache } from './adapters/indexeddb/indexedDbFileCache'
 import { createSessionApp } from './app/session'
@@ -19,6 +20,7 @@ const auth = createGoogleAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '')
 const app = createSessionApp({
   auth,
   vault: createDriveVaultReader(auth),
+  writer: createDriveVaultWriter(auth),
   cache: createIndexedDbFileCache(),
   state: createLocalStorageState(),
   lock: createNavigatorTabLock(),
