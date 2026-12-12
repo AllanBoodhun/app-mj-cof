@@ -42,6 +42,10 @@ export function useSceneState(
     reading: reading && bannerScene(reading),
     readingNumber,
     playing: playingScene && bannerScene(playingScene),
+    /** The scene played itself, as a note freezes it. */
+    playingScene,
+    /** Role of this tab (AD-10): only the leader notes. */
+    role,
     readOnly: role === 'follower',
     /** « Jouer » is disabled until this tab leads. */
     playDisabled: role !== 'leader',

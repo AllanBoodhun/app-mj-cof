@@ -5,3 +5,4 @@ export { sessionLabel, STATUS_SEPARATOR, TITLE_SEPARATOR } from './labels/common
 export * from './labels/reading'
 export * from './labels/search'
 export * from './labels/vault'
+export * from './labels/notes'

@@ -60,6 +60,10 @@
   overflow-anchor: none;
 }
 
+.readingFooter {
+  flex: none;
+}
+
 .readingInner {
   display: flex;
   flex-direction: column;

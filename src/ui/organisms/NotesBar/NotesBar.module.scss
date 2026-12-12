@@ -1,0 +1,59 @@
+@use '../../styles/mixins' as *;
+
+// Same height in every state: one row for the field, one status line always reserved.
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-5);
+  background: var(--color-surface-side);
+  border-top: var(--border-thin) solid var(--color-line);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.field {
+  @include text-body;
+  @include focus-ring;
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius);
+
+  &::placeholder {
+    color: var(--color-ink-muted);
+  }
+
+  &:read-only {
+    color: var(--color-ink-muted);
+  }
+
+  &:disabled {
+    opacity: var(--opacity-disabled);
+  }
+}
+
+.target,
+.status {
+  @include text-meta;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.target {
+  flex: none;
+  max-width: 40%;
+}
+
+.status {
+  height: calc(var(--font-size-meta) * var(--line-height-body));
+}

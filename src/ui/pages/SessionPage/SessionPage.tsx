@@ -7,6 +7,7 @@ import { APP_TITLE, LOADING, missingSessionLabel, OFFLINE_EMPTY, preparationMeta
 import { SessionPicker } from '../../molecules/SessionPicker'
 import { StatusNotice } from '../../molecules/StatusNotice'
 import { BlockList } from '../../organisms/BlockList'
+import { NotesBar } from '../../organisms/NotesBar'
 import { ReadingColumn } from '../../organisms/ReadingColumn'
 import { SearchBar } from '../../organisms/SearchBar'
 import { SessionOutline } from '../../organisms/SessionOutline'
@@ -18,6 +19,7 @@ import { sessionIdentity } from './sessionIdentity'
 import { SessionNotices } from './SessionNotices'
 import { SignInNotice } from './SignInNotice'
 import { STATUS_SHEET_KEY, useEntitySheet } from './useEntitySheet'
+import { useNotesBar } from './useNotesBar'
 import { useSceneScroll } from './useSceneScroll'
 import { useSearch } from './useSearch'
 import { useSceneState } from './useSceneState'
@@ -41,6 +43,7 @@ export function SessionPage({ app }: SessionPageProps) {
   // Adventure and `NN` of the session shown: the open card and the reading both follow it.
   const session = sessionIdentity(snapshot?.preparation)
   const scenes = useSceneState(app, snapshot?.preparation, readingRef, session)
+  const notesBar = useNotesBar(app, snapshot?.preparation, scenes.playingScene, scenes.role)
   const resolveLink = snapshot?.preparation?.resolveLink
   const links = useMemo<EntityLinks | null>(
     () => (resolveLink ? { resolve: resolveLink, open: entitySheet.open } : null),
@@ -125,6 +128,7 @@ export function SessionPage({ app }: SessionPageProps) {
             <VaultStatus snapshot={snapshot} vault={vault} />
           )
         }
+        readingFooter={notesBar && <NotesBar {...notesBar} />}
         panel={
           preparation && (
             <PanelColumn

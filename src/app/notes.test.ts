@@ -12,7 +12,7 @@ import { noVaultChanges } from '../adapters/memory/memoryVaultChanges'
 import type { SceneRef } from '../domain/scenes'
 import { LEAD_LOCK, VaultError, type AuthSession, type VaultErrorKind, type VaultReader, type VaultWriter } from '../ports'
 import { addNote, freezeNote, type FrozenNote, type NoteSession } from './notes'
-import { createSessionApp, type TabRole } from './session'
+import { createSessionApp, NOTE_SEND_TIMEOUT_MS, type TabRole } from './session'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
 const ADV = "Aventures/La Crypte d'Essai/Séances"
@@ -248,6 +248,48 @@ describe('SessionApp.addNote', () => {
     expect(await app.addNote(note())).toEqual({ status: 'saved' })
     expect(await first).toMatchObject({ status: 'failed', kind: 'offline', detail: 'Error: IndexedDB' })
     expect(getRootId).toHaveBeenCalledTimes(2)
+  })
+
+  describe('a send without answer', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+    afterEach(() => vi.useRealTimers())
+
+    it('fails offline after 20 s; a note that timed out behind it is never written, a later one is', async () => {
+      const before = await read(JOURNAL_02)
+      const real = localVaultWriter(dir)
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      const writeText = vi.fn(real.writeText).mockImplementationOnce(async (id, text) => {
+        await gate
+        await real.writeText(id, text)
+      })
+      const app = await appAs('leader', { createText: real.createText, writeText })
+      const [a, b, c] = ['Bloquée', 'Expirée', 'Après'].map((text) => freezeNote({ session: SESSION_02, scene: SCENE, text, now: NOW }))
+      let first: unknown = null
+      void app.addNote(a).then((result) => (first = result))
+      // Real file reads run until the held write; only the timers are fake.
+      while (writeText.mock.calls.length === 0) await new Promise((resolve) => setImmediate(resolve))
+      const second = app.addNote(b)
+      await vi.advanceTimersByTimeAsync(NOTE_SEND_TIMEOUT_MS - 1)
+      expect(first).toBeNull()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(first).toMatchObject({ status: 'failed', kind: 'offline' })
+      expect(await second).toMatchObject({ status: 'failed', kind: 'offline' })
+
+      // The held write lands late: the note that expired behind it is skipped, nothing is erased.
+      release()
+      expect(await app.addNote(c)).toEqual({ status: 'saved' })
+      const line = (n: FrozenNote) => `- 21:04 · La porte scellée · ${n.text} ^${n.id}\n`
+      expect(await read(JOURNAL_02)).toBe(before + line(a) + line(c))
+      expect(writeText).toHaveBeenCalledTimes(2)
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('clears its timer once the send is done', async () => {
+      const app = await appAs('leader', spyWriter())
+      expect(await app.addNote(note())).toEqual({ status: 'saved' })
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 
   it('refuses without a writer, and fails offline without any write', async () => {

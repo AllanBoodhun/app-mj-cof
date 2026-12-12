@@ -57,6 +57,8 @@ describe('characterization — labels', () => {
       diagnosticLabel: labels.diagnosticLabel('Lieux/Combe.md', 'propriété inconnue'),
       statusLineDiagnostics: [labels.STATUS_LINE.diagnostics(1), labels.STATUS_LINE.diagnostics(2)],
       refreshedAtLabel: labels.refreshedAtLabel(new Date(2026, 11, 6, 21, 7)),
+      noteFailedLabel: labels.noteFailedLabel('offline'),
+      noteTargetLabel: [labels.noteTargetLabel(2, 'La porte scellée'), labels.noteTargetLabel(12, null)],
     }).toMatchSnapshot()
   })
 })

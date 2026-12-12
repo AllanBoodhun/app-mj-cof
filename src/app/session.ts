@@ -12,10 +12,28 @@ export type { SessionCard, SessionHit } from '../domain/sessionSearch'
 export type { CardOf, SearchHit } from './search'
 export { syntheticKey } from '../domain/cardKeys'
 export type { VaultErrorKind } from '../ports'
+export { cleanSceneTitle } from '../domain/journal'
 export { freezeNote, type FrozenNote, type NoteResult, type NoteSession } from './notes'
 export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
 export type { PollState, SyncState } from './sessionSync'
 export { sameContent, type OpenedPreparation, type SessionChoice, type VaultSnapshot } from './snapshot'
+
+/** A note without answer after this long fails as `offline` for its caller (the queue still waits for it). */
+export const NOTE_SEND_TIMEOUT_MS = 20_000
+
+/** `send`, or an `offline` failure if it has not settled `NOTE_SEND_TIMEOUT_MS` after now; `onExpire` hears the timeout. */
+function withTimeout(send: Promise<NoteResult>, onExpire: () => void): Promise<NoteResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<NoteResult>((resolve) => {
+    timer = setTimeout(() => {
+      onExpire()
+      resolve({ status: 'failed', kind: 'offline', detail: 'timeout' })
+    }, NOTE_SEND_TIMEOUT_MS)
+  })
+  return Promise.race([send, timeout]).finally(() => clearTimeout(timer))
+}
+
+const EXPIRED: NoteResult = { status: 'failed', kind: 'offline', detail: 'timeout' }
 
 export type SignInResult = { status: 'ok' } | ({ status: 'error' } & ErrorState)
 
@@ -111,11 +129,16 @@ export function createSessionApp({ auth, vault, writer, cache, state, lock, isOn
      * frozen with it (AD-9), once the notes sent before are done. Only the
      * leading tab writes (AD-10): any other role is refused before any call to
      * Drive. Never rejects: any failure is a `failed` result with its kind.
+     * Without answer `NOTE_SEND_TIMEOUT_MS` after this call, the caller gets
+     * `offline`. The queue still waits for the real send, so that two writes
+     * never overlap (a late one would erase the notes saved meanwhile); a note
+     * whose time ran out while it waited is skipped, never written.
      */
     addNote(note: FrozenNote): Promise<NoteResult> {
-      const result = noteQueue.then(() => sendNote(note))
-      noteQueue = result
-      return result
+      let expired = false
+      const send = noteQueue.then(() => (expired ? EXPIRED : sendNote(note)))
+      noteQueue = send
+      return withTimeout(send, () => (expired = true))
     },
   }
 }
