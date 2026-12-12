@@ -152,15 +152,23 @@ async function mountedPage() {
       changes.push({ fileId: path, removed: true })
       await this.refresh()
     },
+    /**
+     * Runs background refreshes until one sees the vault. Two listeners may answer one event,
+     * and a refresh started while another task runs answers `busy`: a slow machine retries.
+     */
     async refresh() {
-      const before = polls.length
-      act(() => void window.dispatchEvent(new Event('online')))
-      await settle(Promise.all(polls.slice(before)))
-      expect(polls.length).toBeGreaterThan(before)
-      // Two listeners may answer one event: one refresh runs, any other finds it running (`busy`).
-      const states = (await Promise.all(polls.slice(before))).map((state) => state.status)
-      expect(states.filter((status) => status === 'ok')).toHaveLength(1)
-      expect(states.filter((status) => status !== 'ok' && status !== 'busy')).toEqual([])
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const before = polls.length
+        act(() => void window.dispatchEvent(new Event('online')))
+        await settle(Promise.all(polls.slice(before)))
+        expect(polls.length).toBeGreaterThan(before)
+        const states = (await Promise.all(polls.slice(before))).map((state) => state.status)
+        expect(states.filter((status) => status !== 'ok' && status !== 'busy')).toEqual([])
+        const done = states.filter((status) => status === 'ok').length
+        expect(done).toBeLessThanOrEqual(1)
+        if (done === 1) return
+      }
+      throw new Error('no background refresh ran after 5 attempts')
     },
   }
 }
