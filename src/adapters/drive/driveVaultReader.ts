@@ -1,9 +1,9 @@
 import { VaultError, type AuthSession, type VaultChange, type VaultChanges, type VaultEntry, type VaultReader } from '../../ports'
 import { refusesPageToken, toVaultError } from './driveErrors'
+import { FILE_FIELDS, toVaultEntry, type DriveFile } from './driveEntry'
 
 const API = 'https://www.googleapis.com/drive/v3/files'
 const CHANGES_API = 'https://www.googleapis.com/drive/v3/changes'
-const FOLDER_MIME = 'application/vnd.google-apps.folder'
 
 /** Read-only Drive v3 access (R1): only GET requests are ever sent. */
 export function createDriveVaultReader(auth: AuthSession, fetchFn: typeof fetch = fetch): VaultReader & VaultChanges {
@@ -33,7 +33,7 @@ export function createDriveVaultReader(auth: AuthSession, fetchFn: typeof fetch 
       do {
         const params = new URLSearchParams({
           q: `'${folderId.replace(/[\\']/g, '\\$&')}' in parents and trashed=false`,
-          fields: 'nextPageToken,files(id,name,mimeType,md5Checksum)',
+          fields: `nextPageToken,files(${FILE_FIELDS})`,
           pageSize: '1000',
           supportsAllDrives: 'true',
           includeItemsFromAllDrives: 'true',
@@ -41,13 +41,9 @@ export function createDriveVaultReader(auth: AuthSession, fetchFn: typeof fetch 
         if (pageToken) params.set('pageToken', pageToken)
         const data = (await (await get(`${API}?${params}`)).json()) as {
           nextPageToken?: string
-          files?: Array<{ id: string; name: string; mimeType: string; md5Checksum?: string }>
+          files?: DriveFile[]
         }
-        for (const file of data.files ?? []) {
-          const entry: VaultEntry = { id: file.id, name: file.name, isFolder: file.mimeType === FOLDER_MIME }
-          if (file.md5Checksum) entry.checksum = file.md5Checksum
-          entries.push(entry)
-        }
+        entries.push(...(data.files ?? []).map(toVaultEntry))
         pageToken = data.nextPageToken
       } while (pageToken)
       return entries

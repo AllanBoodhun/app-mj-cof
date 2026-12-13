@@ -46,6 +46,33 @@ describe('driveVaultWriter', () => {
     expect(body.endsWith(`--${boundary}--\r\n`)).toBe(true)
   })
 
+  it('creates a journal with its mark in the metadata, and reads it back from the answer', async () => {
+    const answer = { id: 'f1', name: 'Journal.md', mimeType: 'text/markdown', createdTime: '2026-12-13T20:00:00.000Z', appProperties: { cofMj: 'journal' } }
+    const fetch = fakeFetch(200, answer)
+    const entry = await createDriveVaultWriter(auth(), fetch.fn).createText('folder-1', 'Journal.md', 'x', { journalMark: true })
+    expect(entry).toEqual({ id: 'f1', name: 'Journal.md', isFolder: false, created: '2026-12-13T20:00:00.000Z', journalMark: true })
+    const [{ url, init }] = fetch.calls
+    expect(String(init.body)).toContain(
+      JSON.stringify({ name: 'Journal.md', parents: ['folder-1'], mimeType: 'text/markdown', appProperties: { cofMj: 'journal' } }),
+    )
+    expect(new URL(url).searchParams.get('fields')).toContain('appProperties')
+  })
+
+  it('puts the journal mark by a JSON PATCH of the metadata only', async () => {
+    const fetch = fakeFetch(200, { id: 'f/1' })
+    await createDriveVaultWriter(auth(), fetch.fn).markJournal('f/1')
+    const [{ url, init }] = fetch.calls
+    const parsed = new URL(url)
+    expect(`${parsed.origin}${parsed.pathname}`).toBe('https://www.googleapis.com/drive/v3/files/f%2F1')
+    expect(parsed.searchParams.get('supportsAllDrives')).toBe('true')
+    expect(parsed.searchParams.has('uploadType')).toBe(false)
+    expect(init.method).toBe('PATCH')
+    const headers = init.headers as Record<string, string>
+    expect(headers['Content-Type']).toMatch(/^application\/json/)
+    expect(headers.Authorization).toBe('Bearer token')
+    expect(JSON.parse(String(init.body))).toEqual({ appProperties: { cofMj: 'journal' } })
+  })
+
   it('replaces the whole text of a file by a media upload', async () => {
     const fetch = fakeFetch(200, { id: 'f/1' })
     await createDriveVaultWriter(auth(), fetch.fn).writeText('f/1', 'Tout le texte\n')

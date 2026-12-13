@@ -6,8 +6,13 @@ import type { VaultEntry } from './VaultReader'
  * replaces the whole text or leaves the file as it was.
  */
 export interface VaultWriter {
-  /** Creates the text file `name` in folder `folderId`; never creates a folder. */
-  createText(folderId: string, name: string, text: string): Promise<VaultEntry>
+  /**
+   * Creates the text file `name` in folder `folderId`; never creates a folder.
+   * With `journalMark`, the file carries the journal mark from its creation.
+   */
+  createText(folderId: string, name: string, text: string, options?: { journalMark?: boolean }): Promise<VaultEntry>
   /** Replaces the whole text of an existing file. */
   writeText(fileId: string, text: string): Promise<void>
+  /** Puts the journal mark on an existing file; only its metadata change, never its text. */
+  markJournal(fileId: string): Promise<void>
 }

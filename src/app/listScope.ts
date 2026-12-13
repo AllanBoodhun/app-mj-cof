@@ -1,7 +1,8 @@
-import { ADVENTURE_FILE, ADVENTURES_DIR, GRIMOIRE_DIR } from '../domain/glossary'
+import { ADVENTURE_FILE, ADVENTURES_DIR, GRIMOIRE_DIR, SESSIONS_DIR } from '../domain/glossary'
+import { journalDuplicates } from '../domain/journalFile'
 import { sameName } from '../domain/names'
 import { isMarkdownFile } from '../domain/paths'
-import { chooseAdventure, isInScope } from '../domain/vault'
+import { chooseAdventure, isInScope, type VaultDiagnostic } from '../domain/vault'
 import type { VaultEntry, VaultReader } from '../ports'
 
 /** A file of the scope, as Drive lists it. */
@@ -13,16 +14,30 @@ export interface ScopeFile {
 
 const findFolder = (entries: VaultEntry[], name: string) => entries.find((e) => e.isFolder && sameName(e.name, name))
 
-/** Every `.md` file below the given entries; other files are never read. The folders walked go into `folderIds`. */
-async function walk(reader: VaultReader, entries: VaultEntry[], prefix: string, folderIds: string[]): Promise<ScopeFile[]> {
+/** What a walk gathers besides the files: the folders walked, and the diagnostics of the session folders. */
+interface WalkFound {
+  folderIds: string[]
+  diagnostics: VaultDiagnostic[]
+}
+
+/** True for `Aventures/<aventure>/Séances/<séance>`. */
+function isSessionFolder(path: string): boolean {
+  const segments = path.split('/')
+  return segments.length === 4 && sameName(segments[0], ADVENTURES_DIR) && sameName(segments[2], SESSIONS_DIR)
+}
+
+/** Every `.md` file below the given entries; other files are never read. A session folder's duplicate journals are reported. */
+async function walk(reader: VaultReader, entries: VaultEntry[], prefix: string, found: WalkFound): Promise<ScopeFile[]> {
+  const duplicates = isSessionFolder(prefix) ? journalDuplicates(prefix, entries) : null
+  if (duplicates) found.diagnostics.push(duplicates)
   const files: ScopeFile[] = entries
     .filter((entry) => !entry.isFolder && isMarkdownFile(entry.name))
     .map((entry) => ({ id: entry.id, path: `${prefix}/${entry.name.normalize('NFC')}`, checksum: entry.checksum }))
   const folders = entries.filter((entry) => entry.isFolder)
-  folderIds.push(...folders.map((folder) => folder.id))
+  found.folderIds.push(...folders.map((folder) => folder.id))
   const nested = await Promise.all(
     folders.map(async (folder) =>
-      walk(reader, await reader.listChildren(folder.id), `${prefix}/${folder.name.normalize('NFC')}`, folderIds),
+      walk(reader, await reader.listChildren(folder.id), `${prefix}/${folder.name.normalize('NFC')}`, found),
     ),
   )
   return [...files, ...nested.flat()]
@@ -48,13 +63,16 @@ export async function listScope(reader: VaultReader, rootId: string) {
     })),
   )
 
+  const found: WalkFound = { folderIds, diagnostics: [] }
   const chosen = folders.findIndex((folder) => adventure !== null && sameName(folder.name, adventure))
   const [adventureFiles, grimoireFiles] = await Promise.all([
     chosen >= 0
-      ? walk(reader, listings[chosen], `${ADVENTURES_DIR}/${folders[chosen].name.normalize('NFC')}`, folderIds)
+      ? walk(reader, listings[chosen], `${ADVENTURES_DIR}/${folders[chosen].name.normalize('NFC')}`, found)
       : [],
-    grimoireDir ? reader.listChildren(grimoireDir.id).then((entries) => walk(reader, entries, GRIMOIRE_DIR, folderIds)) : [],
+    grimoireDir ? reader.listChildren(grimoireDir.id).then((entries) => walk(reader, entries, GRIMOIRE_DIR, found)) : [],
   ])
   const files = [...adventureFiles, ...grimoireFiles].filter((file) => isInScope(file.path, adventure))
-  return { files, diagnostics, folderIds }
+  // Folders are walked in parallel: sorted by path, the diagnostics are the same from one sync to the next.
+  const journals = found.diagnostics.sort((a, b) => (a.path ?? '').localeCompare(b.path ?? ''))
+  return { files, diagnostics: [...diagnostics, ...journals], folderIds }
 }

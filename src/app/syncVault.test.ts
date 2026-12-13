@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
+import { localVaultWriter } from '../adapters/local/localVaultWriter'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
 import { buildVaultModel, proposedSession } from '../domain/vault'
 import { SCOPE_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, VaultError, type FileCache, type VaultEntry, type VaultReader } from '../ports'
@@ -107,6 +108,25 @@ describe('syncVault on the example vault', () => {
     expect(await cache.getRootId()).toBe(LOCAL_ROOT_ID)
     const session = proposedSession(await modelOf(cache))
     expect(session).toMatchObject({ number: 2, title: 'La crypte', hasReport: true })
+  })
+
+  it('Synchro: reports duplicate journals of a session folder, until the duplicate is removed (story 3.12)', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'vault-'))
+    await cp(FIXTURE, dir, { recursive: true })
+    const session = `${ADV}/Séances/02 - La crypte`
+    await writeFile(join(dir, session, 'Notes.md'), '- note\n')
+    const writer = localVaultWriter(dir)
+    await writer.markJournal(`${session}/Journal.md`)
+    await writer.markJournal(`${session}/Notes.md`)
+    const cache = createMemoryFileCache()
+
+    const duplicate = { path: session, message: 'Journaux en double : les notes vont dans « Journal.md »' }
+    expect(await syncVault({ reader: localVaultReader(dir), cache }, LOCAL_ROOT_ID)).toMatchObject({ diagnostics: [duplicate] })
+    expect(JSON.parse((await cache.getMeta(SYNC_DIAGNOSTICS_KEY))!)).toEqual([duplicate])
+
+    await rm(join(dir, session, 'Notes.md'))
+    expect(await syncVault({ reader: localVaultReader(dir), cache }, LOCAL_ROOT_ID)).toMatchObject({ diagnostics: [] })
+    expect(await cache.getMeta(SYNC_DIAGNOSTICS_KEY)).toBe('[]')
   })
 
   it('reload online: reads again only the file changed in the vault', async () => {

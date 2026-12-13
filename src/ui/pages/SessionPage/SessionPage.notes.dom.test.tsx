@@ -82,6 +82,7 @@ function controlledWriter(real: VaultWriter) {
       await real.writeText(id, text)
       if (control.loseAnswer) throw new VaultError('offline', 'réponse perdue')
     }),
+    markJournal: vi.fn(real.markJournal),
   }
   return { control, writer }
 }

@@ -10,7 +10,7 @@ import { createMemoryLocalState } from '../adapters/memory/memoryLocalState'
 import { createMemoryTabLock } from '../adapters/memory/memoryTabLock'
 import { noVaultChanges } from '../adapters/memory/memoryVaultChanges'
 import type { SceneRef } from '../domain/scenes'
-import { LEAD_LOCK, VaultError, type AuthSession, type VaultErrorKind, type VaultReader, type VaultWriter } from '../ports'
+import { LEAD_LOCK, VaultError, type AuthSession, type VaultEntry, type VaultErrorKind, type VaultReader, type VaultWriter } from '../ports'
 import { addNote, freezeNote, type FrozenNote, type NoteSession } from './notes'
 import { createSessionApp, NOTE_SEND_TIMEOUT_MS, type TabRole } from './session'
 
@@ -151,11 +151,11 @@ describe('addNote', () => {
         throw new VaultError(kind)
       }
       const note = freezeNote({ session: SESSION_02, scene: SCENE, text: 'x', now: NOW })
-      expect(await addNote(deps(undefined, { createText: fail, writeText: fail }), note)).toMatchObject({
+      expect(await addNote(deps(undefined, { createText: fail, writeText: fail, markJournal: fail }), note)).toMatchObject({
         status: 'failed',
         kind,
       })
-      expect(await addNote(deps(undefined, { createText: fail, writeText: fail }), { ...note, session: SESSION_01 })).toMatchObject({
+      expect(await addNote(deps(undefined, { createText: fail, writeText: fail, markJournal: fail }), { ...note, session: SESSION_01 })).toMatchObject({
         status: 'failed',
         kind,
       })
@@ -166,7 +166,7 @@ describe('addNote', () => {
   )
 
   it('fails with not-found when the ID is not read back', async () => {
-    const lost: VaultWriter = { createText: localVaultWriter(dir).createText, writeText: async () => undefined }
+    const lost: VaultWriter = { ...localVaultWriter(dir), writeText: async () => undefined }
     const note = freezeNote({ session: SESSION_02, scene: SCENE, text: 'x', now: NOW })
     expect(await addNote(deps(undefined, lost), note)).toMatchObject({ status: 'failed', kind: 'not-found' })
   })
@@ -177,6 +177,117 @@ describe('addNote', () => {
     const absent = { ...note, session: { ...SESSION_02, sessionFolder: '03 - Absente' } }
     expect(await addNote(deps(), absent)).toMatchObject({ status: 'failed', kind: 'not-found' })
     expect(await files()).toEqual(before)
+  })
+})
+
+/** A session folder in memory, its files with the creation times and marks Drive would list. */
+function memorySession(files: Array<VaultEntry & { text: string }>) {
+  const folders: Record<string, VaultEntry[]> = {
+    [LOCAL_ROOT_ID]: [{ id: 'adv', name: 'Aventures', isFolder: true }],
+    adv: [{ id: 'a', name: SESSION_02.adventure, isFolder: true }],
+    a: [{ id: 's', name: 'Séances', isFolder: true }],
+    s: [{ id: 'f', name: SESSION_02.sessionFolder, isFolder: true }],
+  }
+  const calls = { created: [] as string[], marked: [] as string[] }
+  const byId = (id: string) => files.find((file) => file.id === id)!
+  const vault: VaultReader = {
+    listChildren: async (id) => (id === 'f' ? files.map(({ text: _text, ...entry }) => entry) : (folders[id] ?? [])),
+    readText: async (id) => byId(id).text,
+  }
+  const writer: VaultWriter = {
+    async createText(_folderId, name, text) {
+      calls.created.push(name)
+      files.push({ id: `new-${name}`, name, isFolder: false, text })
+      return { id: `new-${name}`, name, isFolder: false }
+    },
+    writeText: async (id, text) => void (byId(id).text = text),
+    markJournal: async (id) => void calls.marked.push(id),
+  }
+  return { deps: { vault, writer, rootId: LOCAL_ROOT_ID }, calls, text: (id: string) => byId(id).text }
+}
+
+describe('addNote: the journal found by its mark (story 3.12)', () => {
+  const md = (id: string, name: string, created: string, journalMark = false) =>
+    ({ id, name, isFolder: false, created, text: 'avant\n', ...(journalMark ? { journalMark } : {}) }) satisfies VaultEntry & { text: string }
+  const note = () => freezeNote({ session: SESSION_02, scene: SCENE, text: 'Ils fuient', now: NOW })
+  const line = (n: FrozenNote) => `avant\n- 21:04 · La porte scellée · Ils fuient ^${n.id}\n`
+
+  it('Création: the Journal.md created carries the mark', async () => {
+    const n = freezeNote({ session: SESSION_01, scene: null, text: 'x', now: NOW })
+    expect(await addNote(deps(), n)).toEqual({ status: 'saved' })
+    const entries = await localVaultReader(dir).listChildren(`${ADV}/01 - L'arrivée`)
+    expect(entries.find((e) => e.name === 'Journal.md')).toMatchObject({ journalMark: true })
+  })
+
+  it('Marque posée: an unmarked Journal.md gets the note, then the mark', async () => {
+    const before = await read(JOURNAL_02)
+    const n = note()
+    expect(await addNote(deps(), n)).toEqual({ status: 'saved' })
+    expect(await read(JOURNAL_02)).toBe(`${before}- 21:04 · La porte scellée · Ils fuient ^${n.id}\n`)
+    const entries = await localVaultReader(dir).listChildren(`${ADV}/02 - La crypte`)
+    expect(entries.find((e) => e.name === 'Journal.md')).toMatchObject({ journalMark: true })
+  })
+
+  it('Marque posée: a mark that fails leaves the note saved, and the next note puts it', async () => {
+    const real = localVaultWriter(dir)
+    const markJournal = vi.fn(async (): Promise<void> => {
+      throw new VaultError('rate-limited')
+    })
+    const n = note()
+    expect(await addNote(deps(undefined, { ...real, markJournal }), n)).toEqual({ status: 'saved' })
+    expect(markJournal).toHaveBeenCalledWith(JOURNAL_02)
+    expect(await read(JOURNAL_02)).toContain(`^${n.id}`)
+    const spy = { ...real, markJournal: vi.fn(real.markJournal) }
+    expect(await addNote(deps(undefined, spy), note())).toEqual({ status: 'saved' })
+    expect(spy.markJournal).toHaveBeenCalledWith(JOURNAL_02)
+    expect(await addNote(deps(undefined, spy), note())).toEqual({ status: 'saved' })
+    expect(spy.markJournal).toHaveBeenCalledTimes(1)
+  })
+
+  it('Marque posée: a mark that never answers does not hold the saved note', async () => {
+    const markJournal = vi.fn(() => new Promise<void>(() => {}))
+    const n = note()
+    expect(await addNote(deps(undefined, { ...localVaultWriter(dir), markJournal }), n)).toEqual({ status: 'saved' })
+    expect(markJournal).toHaveBeenCalledWith(JOURNAL_02)
+    expect(await read(JOURNAL_02)).toContain(`^${n.id}`)
+  })
+
+  it('Renommé: a marked journal renamed gets the note, and no Journal.md is created', async () => {
+    const renamed = `${ADV}/01 - L'arrivée/Notes de séance.md`
+    await writeFile(join(dir, renamed), 'avant\n')
+    await localVaultWriter(dir).markJournal(renamed)
+    const n = freezeNote({ session: SESSION_01, scene: SCENE, text: 'Ils fuient', now: NOW })
+    expect(await addNote(deps(), n)).toEqual({ status: 'saved' })
+    expect(await read(renamed)).toBe(line(n))
+    await expect(read(JOURNAL_01)).rejects.toThrow()
+  })
+
+  it('Renommé: an unmarked Journal.md beside the marked file, even older, receives nothing', async () => {
+    const vault = memorySession([md('j', 'Journal.md', '2026-11-01T10:00:00.000Z'), md('n', 'Notes.md', '2026-12-01T10:00:00.000Z', true)])
+    const n = note()
+    expect(await addNote(vault.deps, n)).toEqual({ status: 'saved' })
+    expect(vault.text('n')).toBe(line(n))
+    expect(vault.text('j')).toBe('avant\n')
+    expect(vault.calls).toEqual({ created: [], marked: [] })
+  })
+
+  it('Deux marqués: the oldest gets the note; at the same date, the smaller ID', async () => {
+    const vault = memorySession([md('a', 'B.md', '2026-12-02T10:00:00.000Z', true), md('b', 'A.md', '2026-12-01T10:00:00.000Z', true)])
+    const n = note()
+    expect(await addNote(vault.deps, n)).toEqual({ status: 'saved' })
+    expect([vault.text('b'), vault.text('a')]).toEqual([line(n), 'avant\n'])
+    const tie = memorySession([md('b', 'A.md', '2026-12-01T10:00:00.000Z', true), md('a', 'B.md', '2026-12-01T10:00:00.000Z', true)])
+    expect(await addNote(tie.deps, n)).toEqual({ status: 'saved' })
+    expect([tie.text('a'), tie.text('b')]).toEqual([line(n), 'avant\n'])
+    expect(tie.calls).toEqual({ created: [], marked: [] })
+  })
+
+  it('Deux par nom: the oldest Journal.md gets the note, then the mark', async () => {
+    const vault = memorySession([md('x', 'Journal.md', '2026-12-02T10:00:00.000Z'), md('y', 'Journal.md', '2026-12-01T10:00:00.000Z')])
+    const n = note()
+    expect(await addNote(vault.deps, n)).toEqual({ status: 'saved' })
+    expect([vault.text('y'), vault.text('x')]).toEqual([line(n), 'avant\n'])
+    expect(vault.calls).toEqual({ created: [], marked: ['y'] })
   })
 })
 
@@ -197,7 +308,7 @@ describe('SessionApp.addNote', () => {
 
   const spyWriter = () => {
     const real = localVaultWriter(dir)
-    return { createText: vi.fn(real.createText), writeText: vi.fn(real.writeText) }
+    return { createText: vi.fn(real.createText), writeText: vi.fn(real.writeText), markJournal: vi.fn(real.markJournal) }
   }
   const note = (): FrozenNote => freezeNote({ session: SESSION_02, scene: SCENE, text: 'Ils fuient', now: NOW })
 
@@ -263,7 +374,7 @@ describe('SessionApp.addNote', () => {
         await gate
         await real.writeText(id, text)
       })
-      const app = await appAs('leader', { createText: real.createText, writeText })
+      const app = await appAs('leader', { ...real, writeText })
       const [a, b, c] = ['Bloquée', 'Expirée', 'Après'].map((text) => freezeNote({ session: SESSION_02, scene: SCENE, text, now: NOW }))
       let first: unknown = null
       void app.addNote(a).then((result) => (first = result))

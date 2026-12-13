@@ -3,14 +3,14 @@
 import { createHash } from 'node:crypto'
 import { stat, writeFile } from 'node:fs/promises'
 import { VaultError, type VaultWriter } from '../../ports'
-import { childId, resolveLocal, toLocalVaultError } from './localPaths'
+import { childId, journalMarks, resolveLocal, toLocalVaultError } from './localPaths'
 
 /** `VaultWriter` over a folder of the local disk, with the IDs of `localVaultReader`. */
 export function localVaultWriter(rootDir: string): VaultWriter {
   const resolve = (id: string) => resolveLocal(rootDir, id)
 
   return {
-    async createText(folderId, name, text) {
+    async createText(folderId, name, text, options) {
       const id = childId(folderId, name)
       try {
         if (!name || /[/\\]/.test(name) || name === '.' || name === '..') throw new VaultError('forbidden', name)
@@ -21,7 +21,9 @@ export function localVaultWriter(rootDir: string): VaultWriter {
         throw toLocalVaultError(error, id)
       }
       const checksum = createHash('md5').update(text, 'utf8').digest('hex')
-      return { id, name: name.normalize('NFC'), isFolder: false, checksum }
+      if (!options?.journalMark) return { id, name: name.normalize('NFC'), isFolder: false, checksum }
+      journalMarks(rootDir).add(id)
+      return { id, name: name.normalize('NFC'), isFolder: false, checksum, journalMark: true }
     },
 
     async writeText(fileId, text) {
@@ -31,6 +33,15 @@ export function localVaultWriter(rootDir: string): VaultWriter {
       } catch (error) {
         throw toLocalVaultError(error, fileId)
       }
+    },
+
+    async markJournal(fileId) {
+      try {
+        if (!(await stat(resolve(fileId))).isFile()) throw new VaultError('not-found', fileId)
+      } catch (error) {
+        throw toLocalVaultError(error, fileId)
+      }
+      journalMarks(rootDir).add(fileId)
     },
   }
 }

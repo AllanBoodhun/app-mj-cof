@@ -67,6 +67,25 @@ describe('driveVaultReader', () => {
     expect(new URL(urls[0]).searchParams.get('fields')).toContain('md5Checksum')
   })
 
+  it('lists the creation time and the journal mark (story 3.12)', async () => {
+    const urls: string[] = []
+    const files = [
+      { id: 'j', name: 'Notes.md', mimeType: 'text/markdown', createdTime: '2026-12-01T10:00:00.000Z', appProperties: { cofMj: 'journal' } },
+      { id: 'k', name: 'Journal.md', mimeType: 'text/markdown', createdTime: '2026-12-02T10:00:00.000Z', appProperties: { other: 'x' } },
+    ]
+    const fetchFn = (async (url: string) => {
+      urls.push(url)
+      return new Response(JSON.stringify({ files }))
+    }) as typeof fetch
+    expect(await createDriveVaultReader(auth(), fetchFn).listChildren('session')).toEqual([
+      { id: 'j', name: 'Notes.md', isFolder: false, created: '2026-12-01T10:00:00.000Z', journalMark: true },
+      { id: 'k', name: 'Journal.md', isFolder: false, created: '2026-12-02T10:00:00.000Z' },
+    ])
+    const fields = new URL(urls[0]).searchParams.get('fields')
+    expect(fields).toContain('createdTime')
+    expect(fields).toContain('appProperties')
+  })
+
   it('only sends GET requests', async () => {
     const methods: string[] = []
     const fetchFn = (async (_url: string, init?: RequestInit) => {

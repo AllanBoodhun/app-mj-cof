@@ -11,7 +11,13 @@ describe('localVaultReader', () => {
     const entries = await reader.listChildren(LOCAL_ROOT_ID)
     expect(entries).toEqual([
       { id: 'Aventures', name: 'Aventures', isFolder: true },
-      { id: 'CLAUDE.md', name: 'CLAUDE.md', isFolder: false, checksum: expect.stringMatching(/^[0-9a-f]{32}$/) },
+      {
+        id: 'CLAUDE.md',
+        name: 'CLAUDE.md',
+        isFolder: false,
+        checksum: expect.stringMatching(/^[0-9a-f]{32}$/),
+        created: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
+      },
       { id: 'Grimoire', name: 'Grimoire', isFolder: true },
     ])
   })

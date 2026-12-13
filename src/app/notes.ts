@@ -1,5 +1,6 @@
 import { ADVENTURES_DIR, JOURNAL_FILE, SESSIONS_DIR } from '../domain/glossary'
 import { appendLine, cleanNoteText, cleanSceneTitle, hasNote, type JournalNote } from '../domain/journal'
+import { pickJournal } from '../domain/journalFile'
 import { sameName } from '../domain/names'
 import type { SceneRef } from '../domain/scenes'
 import { VaultError, type VaultReader, type VaultWriter } from '../ports'
@@ -68,11 +69,15 @@ async function childFolder(vault: VaultReader, folderId: string, name: string): 
 }
 
 /**
- * Adds a frozen note at the end of the `Journal.md` of its own session, never
- * that open when it is sent (AD-9), creating the journal when the session
- * folder has none. The journal is read just before the write, so that a note sent again is never added twice, then read
- * again: the note is saved only once its ID is read back. Only `Journal.md`
- * is ever created or written; never a folder.
+ * Adds a frozen note at the end of the journal of its own session, never
+ * that open when it is sent (AD-9). The journal is the one `pickJournal`
+ * chooses (the marked file, whatever its name); the session folder without
+ * one gets a `Journal.md` carrying the mark. The journal is read just before
+ * the write, so that a note sent again is never added twice, then read again:
+ * the note is saved only once its ID is read back. An unmarked journal then
+ * gets the mark; a failure there leaves the note saved, and the next note
+ * tries again. Only the journal is ever created, written or marked; never a
+ * folder, never a duplicate.
  */
 export async function addNote({ vault, writer, rootId }: NoteDeps, note: FrozenNote): Promise<NoteResult> {
   const { session } = note
@@ -81,7 +86,7 @@ export async function addNote({ vault, writer, rootId }: NoteDeps, note: FrozenN
     for (const name of [ADVENTURES_DIR, session.adventure, SESSIONS_DIR, session.sessionFolder]) {
       folderId = await childFolder(vault, folderId, name)
     }
-    const journal = (await vault.listChildren(folderId)).find((e) => !e.isFolder && sameName(e.name, JOURNAL_FILE))
+    const { journal } = pickJournal(await vault.listChildren(folderId))
     let fileId: string
     if (journal) {
       fileId = journal.id
@@ -89,9 +94,13 @@ export async function addNote({ vault, writer, rootId }: NoteDeps, note: FrozenN
       const next = appendLine(text, note, session.sessionNumber)
       if (next !== text) await writer.writeText(fileId, next)
     } else {
-      fileId = (await writer.createText(folderId, JOURNAL_FILE, appendLine('', note, session.sessionNumber))).id
+      const text = appendLine('', note, session.sessionNumber)
+      fileId = (await writer.createText(folderId, JOURNAL_FILE, text, { journalMark: true })).id
     }
     if (!hasNote(await vault.readText(fileId), note.id)) throw new VaultError('not-found', `^${note.id}`)
+    // The note is read back, so it is saved whatever happens to the mark (metadata
+    // only): not awaited, so a mark that fails or hangs never delays nor fails the note.
+    if (journal && !journal.journalMark) void writer.markJournal(fileId).catch(() => undefined)
     return { status: 'saved' }
   } catch (error) {
     return { status: 'failed', ...toErrorState(error, 'offline') }

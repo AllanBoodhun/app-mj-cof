@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
+import { localVaultWriter } from '../adapters/local/localVaultWriter'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
 import { createMemoryLocalState, createMemoryLocalStore } from '../adapters/memory/memoryLocalState'
 import { createMemoryTabLock } from '../adapters/memory/memoryTabLock'
@@ -365,6 +366,29 @@ describe('createSessionApp: background refresh', () => {
     if (result.status !== 'ok') return
     expect(result.snapshot.preparation?.outline.parts).toEqual([{ title: 'Nouvelle partie', implicit: false, scenes: ['Nouvelle scène'] }])
     expect(tab.calls.reads).toEqual([PREP])
+  })
+
+  it('Journal en double: a mark alone rebuilds the snapshot with the diagnostic, removing the duplicate clears it (story 3.12)', async () => {
+    const session = `${ADV}/Séances/02 - La crypte`
+    const tab = await syncedTab()
+    await writeFile(tab.at(`${session}/Notes.md`), '- note\n')
+    tab.changes.push({ fileId: `${session}/Notes.md`, removed: false, parents: [session] })
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok', snapshot: { diagnostics: [] } })
+
+    // Two marks, metadata only: no file is read again, yet the diagnostic shows.
+    const writer = localVaultWriter(dir)
+    await writer.markJournal(`${session}/Journal.md`)
+    await writer.markJournal(`${session}/Notes.md`)
+    tab.changes.push({ fileId: `${session}/Notes.md`, removed: false, parents: [session] })
+    tab.reset()
+    const duplicate = { path: session, message: 'Journaux en double : les notes vont dans « Journal.md »' }
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok', snapshot: { diagnostics: [duplicate] } })
+    expect(tab.calls.reads).toEqual([])
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+
+    await rm(tab.at(`${session}/Notes.md`))
+    tab.changes.push({ fileId: `${session}/Notes.md`, removed: true })
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok', snapshot: { diagnostics: [] } })
   })
 
   it('Aucun changement: polling for a while only lists changes, never lists nor reads the vault', async () => {

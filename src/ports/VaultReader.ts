@@ -4,6 +4,10 @@ export interface VaultEntry {
   isFolder: boolean
   /** Content checksum (Drive `md5Checksum`); absent for folders and native Google files. */
   checksum?: string
+  /** Creation time (ISO 8601, Drive `createdTime`), when the source gives it. */
+  created?: string
+  /** True when the file carries the journal mark (Drive `appProperties.cofMj = "journal"`, AD-9). */
+  journalMark?: boolean
 }
 
 /** Read-only access to the vault (R1). Failures are thrown as `VaultError`. */

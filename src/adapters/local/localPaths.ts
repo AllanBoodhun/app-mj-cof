@@ -1,5 +1,5 @@
 // Test-only (AD-12): path rule shared by the local vault reader and writer.
-import { isAbsolute, join, normalize, sep } from 'node:path'
+import { isAbsolute, join, normalize, resolve, sep } from 'node:path'
 import { VaultError } from '../../ports'
 
 /**
@@ -27,4 +27,18 @@ export function toLocalVaultError(error: unknown, id: string): VaultError {
   if (error instanceof VaultError) return error
   const code = (error as { code?: string } | null)?.code
   return new VaultError(code === 'EACCES' || code === 'EPERM' || code === 'EEXIST' ? 'forbidden' : 'not-found', id)
+}
+
+/**
+ * Journal marks of a vault root, by file ID, shared by the reader and the
+ * writer of that root. Kept in memory: the test adapters never write any
+ * extra file into the vault folder.
+ */
+const marksByRoot = new Map<string, Set<string>>()
+
+export function journalMarks(rootDir: string): Set<string> {
+  const key = resolve(rootDir)
+  let marks = marksByRoot.get(key)
+  if (!marks) marksByRoot.set(key, (marks = new Set()))
+  return marks
 }

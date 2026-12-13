@@ -1,5 +1,5 @@
 import { parseFolderRef } from '../domain/folderRef'
-import { CHANGES_TOKEN_KEY, CHOSEN_ROOT_FOLDER, type FileCache, type LocalState, type VaultChanges, type VaultReader } from '../ports'
+import { CHANGES_TOKEN_KEY, CHOSEN_ROOT_FOLDER, SYNC_DIAGNOSTICS_KEY, type FileCache, type LocalState, type VaultChanges, type VaultReader } from '../ports'
 import { pendingChanges } from './driveChanges'
 import { toErrorState, type ErrorState } from './errorState'
 import type { VaultSnapshot } from './snapshot'
@@ -11,9 +11,9 @@ export type SyncState = { status: 'ok'; snapshot: VaultSnapshot } | ({ status: '
 /**
  * Result of a background refresh. `unchanged`: nothing on screen to rebuild,
  * or the fixed session is missing for the first time in a row (the screen keeps it);
- * `ok`: files were read again or removed; `busy`: a sync or another refresh
- * was already running, nothing was asked of Drive. No snapshot on an error:
- * the screen keeps what it shows.
+ * `ok`: files were read again or removed, or the sync diagnostics changed;
+ * `busy`: a sync or another refresh was already running, nothing was asked of
+ * Drive. No snapshot on an error: the screen keeps what it shows.
  */
 export type PollState =
   | { status: 'unchanged' }
@@ -67,10 +67,13 @@ export function createSessionSync({ vault, cache, state, snapshot, pollSnapshot 
       }
       // Taken before the full sync, so that a change made during it is seen at the next refresh.
       const newToken = changes?.newToken ?? (await vault.startPageToken())
+      const diagnosticsBefore = await cache.getMeta(SYNC_DIAGNOSTICS_KEY)
       const result = await syncVault({ reader: vault, cache }, rootId)
       if (result.status === 'error') return result
       await cache.setMeta(CHANGES_TOKEN_KEY, newToken)
-      if (result.read + result.removed === 0 && !recheck) return { status: 'unchanged' }
+      // A change of metadata only (a journal mark) reads no file, yet may change the diagnostics shown.
+      const diagnosticsChanged = (await cache.getMeta(SYNC_DIAGNOSTICS_KEY)) !== diagnosticsBefore
+      if (result.read + result.removed === 0 && !recheck && !diagnosticsChanged) return { status: 'unchanged' }
       return await rebuild()
     } catch (error) {
       // An expired Google token was already forgotten by the Drive adapter, which saw the 401.
