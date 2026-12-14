@@ -155,8 +155,9 @@ async function mountedPage() {
       await this.refresh()
     },
     /**
-     * Runs background refreshes until one sees the vault. Two listeners may answer one event,
-     * and a refresh started while another task runs answers `busy`: a slow machine retries.
+     * Runs background refreshes until one sees the vault. Two listeners may answer one event:
+     * a refresh started while another task runs answers `busy`, and one started just after the
+     * refresh that saw the change answers `unchanged`; a slow machine retries.
      */
     async refresh() {
       for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -165,7 +166,7 @@ async function mountedPage() {
         await settle(Promise.all(polls.slice(before)))
         expect(polls.length).toBeGreaterThan(before)
         const states = (await Promise.all(polls.slice(before))).map((state) => state.status)
-        expect(states.filter((status) => status !== 'ok' && status !== 'busy')).toEqual([])
+        expect(states.filter((status) => status !== 'ok' && status !== 'busy' && status !== 'unchanged')).toEqual([])
         const done = states.filter((status) => status === 'ok').length
         expect(done).toBeLessThanOrEqual(1)
         if (done === 1) return
