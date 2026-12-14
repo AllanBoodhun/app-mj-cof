@@ -114,6 +114,7 @@ exports[`characterization — labels > constant texts 1`] = `
     "storage": "l’appareil n’a pas pu la garder",
   },
   "NOTE_FIELD_LABEL": "Note de séance",
+  "NOTE_HOUSE_RULE": "Règle maison",
   "NOTE_OFF_SCENE": "hors scène",
   "NOTE_PLACEHOLDER": "Note la suite… Entrée pour l’enregistrer",
   "NOTE_SAVED": "Noté.",

@@ -17,6 +17,7 @@ import { LEAD_LOCK, playingSceneKey, VaultError, type NoteOutbox, type QueuedNot
 import {
   DETAILS_LABEL,
   NOTE_FIELD_LABEL,
+  NOTE_HOUSE_RULE,
   NOTE_SAVED,
   NOTE_SENDING,
   NOTE_WAITING_NETWORK,
@@ -24,6 +25,7 @@ import {
   noteFailedLabel,
   PLAYING_TAG_LABEL,
   READ_ONLY_LABEL,
+  SEARCH_LABEL,
   STATUS_LINE,
   STORAGE_NOT_KEPT,
   UNTITLED_SCENE_LABEL,
@@ -227,6 +229,14 @@ async function mountedPage({ lock = createMemoryTabLock(), playing, prepare, out
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
         input.dispatchEvent(new Event('input', { bubbles: true }))
       })
+    },
+    /** The « Règle maison » toggle of the bar. */
+    houseRule: () => bar().querySelector<HTMLButtonElement>('button[aria-pressed]') as HTMLButtonElement,
+    /** Presses « n » on `target` (the body by default); true when the key was let through. */
+    n(init: KeyboardEventInit = {}, target: Element = document.body) {
+      let through = true
+      act(() => void (through = target.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true, ...init }))))
+      return through
     },
     press(init: KeyboardEventInit = {}) {
       act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init })))
@@ -652,5 +662,206 @@ describe('SessionPage: the waiting notes in the status line (story 3.15)', () =>
     await settle()
     expect(page.statusLine()).toBe(STATUS_LINE.offline)
     expect(await page.outbox.list()).toHaveLength(1)
+  })
+})
+
+describe('SessionPage: the house-rule mark and the « n » shortcut (story 3.5)', () => {
+  const toggle = (page: Page) => act(() => page.houseRule().click())
+
+  it('Ctrl+Entrée, Cmd+Entrée, bouton: those lines end with #regle-maison, an Enter alone does not; the toggle goes off once kept', async () => {
+    const page = await mountedPage({ playing: CEMETERY })
+    const before = await page.journal()
+    const nodes = [page.bar(), page.field(), page.houseRule()]
+    expect(page.houseRule().textContent).toBe(NOTE_HOUSE_RULE)
+    expect(page.houseRule().getAttribute('aria-pressed')).toBe('false')
+
+    page.type('Critique sur 19')
+    page.press({ ctrlKey: true })
+    await page.sends()
+    expect(page.houseRule().getAttribute('aria-pressed')).toBe('false')
+
+    toggle(page)
+    expect(page.houseRule().getAttribute('aria-pressed')).toBe('true')
+    expect(document.activeElement).toBe(page.field())
+    page.type('Repos court en 10 min')
+    page.press()
+    await page.sends()
+    expect(page.houseRule().getAttribute('aria-pressed')).toBe('false')
+
+    page.type('Cmd sur Mac')
+    page.press({ metaKey: true })
+    await page.sends()
+    page.type('Vraiment sans')
+    page.press()
+    await page.sends()
+
+    const [a, b, c, d] = page.sent()
+    expect([a, b, c, d].map((n) => n.houseRule)).toEqual([true, true, true, undefined])
+    const line = (n: FrozenNote, tag: string) => `- ${n.time} · Le cimetière sous la lune · ${n.text}${tag} ^${n.id}\n`
+    const marked = ' #regle-maison'
+    expect(await page.journal()).toBe(before + line(a, marked) + line(b, marked) + line(c, marked) + line(d, ''))
+    ;[page.bar(), page.field(), page.houseRule()].forEach((node, index) => expect(node).toBe(nodes[index]))
+    page.still()
+  })
+
+  it('Bouton avant la saisie: « Noté. » of the previous note stays shown, and the next note is marked', async () => {
+    const page = await mountedPage()
+    page.type('Un')
+    page.press()
+    await page.sends()
+    expect(page.status()).toBe(NOTE_SAVED)
+    toggle(page)
+    expect(page.houseRule().getAttribute('aria-pressed')).toBe('true')
+    expect(page.status()).toBe(NOTE_SAVED)
+    page.type('Deux')
+    page.press()
+    await page.sends()
+    expect(page.sent()[1].houseRule).toBe(true)
+    page.still()
+  })
+
+  it('Bouton pendant l’envoi: « Envoi… » then the result of the previous note still show', async () => {
+    const page = await mountedPage()
+    const held = deferred()
+    page.control.gate = held.promise
+    page.type('Un')
+    page.press()
+    await settle()
+    expect(page.status()).toBe(NOTE_SENDING)
+    toggle(page)
+    expect(page.status()).toBe(NOTE_SENDING)
+    held.resolve()
+    await page.sends()
+    expect(page.status()).toBe(NOTE_SAVED)
+    page.still()
+  })
+
+  it('Vide: Ctrl+Enter on an empty or blank bar sends nothing', async () => {
+    const page = await mountedPage()
+    page.press({ ctrlKey: true })
+    page.type('   ')
+    page.press({ metaKey: true })
+    await settle()
+    expect(page.addNote).not.toHaveBeenCalled()
+  })
+
+  it('Hors ligne: a marked note waits, then its line carries the mark once the network returns', async () => {
+    const page = await mountedPage()
+    page.setOnline(false)
+    toggle(page)
+    page.type('Hors ligne')
+    page.press()
+    await page.sends()
+    expect(page.status()).toBe(NOTE_WAITING_NETWORK)
+    expect(page.houseRule().getAttribute('aria-pressed')).toBe('false')
+    expect((await page.outbox.list()).map((n) => n.houseRule)).toEqual([true])
+    page.setOnline(true)
+    await until(async () => (await page.outbox.list()).length === 0)
+    expect(await linesOf(page, 'Hors ligne #regle-maison')).toHaveLength(1)
+    page.still()
+  })
+
+  it('Stockage indisponible: text and toggle stay; Enter keeps the very same marked note', async () => {
+    const outbox = createMemoryNoteOutbox()
+    vi.spyOn(outbox, 'add').mockRejectedValueOnce(new Error('QuotaExceededError'))
+    const page = await mountedPage({ outbox })
+    toggle(page)
+    page.type('Ils fuient')
+    page.press()
+    await page.sends()
+    expect(page.status()).toBe(noteFailedLabel('storage'))
+    expect(page.field().value).toBe('Ils fuient')
+    expect(page.houseRule().getAttribute('aria-pressed')).toBe('true')
+    page.press()
+    await page.sends()
+    const [first, again] = page.sent()
+    expect(again).toBe(first)
+    expect(first.houseRule).toBe(true)
+    expect(page.houseRule().getAttribute('aria-pressed')).toBe('false')
+    expect(await linesOf(page, 'Ils fuient #regle-maison')).toHaveLength(1)
+    page.still()
+  })
+
+  it('Stockage indisponible after Ctrl+Enter: the toggle stays off, Enter keeps the very same marked note', async () => {
+    const outbox = createMemoryNoteOutbox()
+    vi.spyOn(outbox, 'add').mockRejectedValueOnce(new Error('QuotaExceededError'))
+    const page = await mountedPage({ outbox })
+    page.type('Ils fuient')
+    page.press({ ctrlKey: true })
+    await page.sends()
+    expect(page.houseRule().getAttribute('aria-pressed')).toBe('false')
+    page.press()
+    await page.sends()
+    const [first, again] = page.sent()
+    expect(again).toBe(first)
+    expect(first.houseRule).toBe(true)
+    page.still()
+  })
+
+  it.each([
+    ['the toggle', (page: Page) => (toggle(page), page.press())],
+    ['Ctrl+Enter', (page: Page) => page.press({ ctrlKey: true })],
+  ])('Marque changée: after a failure without the mark, %s makes a new marked note', async (_, mark) => {
+    const outbox = createMemoryNoteOutbox()
+    vi.spyOn(outbox, 'add').mockRejectedValueOnce(new Error('QuotaExceededError'))
+    const page = await mountedPage({ outbox })
+    page.type('Ils fuient')
+    page.press()
+    await page.sends()
+    expect(page.status()).toBe(noteFailedLabel('storage'))
+    mark(page)
+    await page.sends()
+    const [first, second] = page.sent()
+    expect(first.houseRule).toBeUndefined()
+    expect(second.id).not.toBe(first.id)
+    expect(second.houseRule).toBe(true)
+    expect(await page.journal()).not.toContain(first.id)
+    expect(await linesOf(page, 'Ils fuient #regle-maison')).toHaveLength(1)
+    page.still()
+  })
+
+  it('« n »: the focus goes to the field, no « n » written, the reading and the open card stay', async () => {
+    const page = await mountedPage()
+    page.statusView()
+    const card = () => [...document.querySelectorAll('section')].find((section) => section.querySelector('h2')?.textContent === VAULT_STATUS_TITLE)
+    expect(card()).toBeDefined()
+    act(() => document.body.focus())
+    expect(page.n()).toBe(false)
+    expect(document.activeElement).toBe(page.field())
+    expect(page.field().value).toBe('')
+    expect(card()).toBeDefined()
+    page.still()
+  })
+
+  it('« n » in a text field is a letter: the notes bar and the search', async () => {
+    const page = await mountedPage()
+    act(() => page.field().focus())
+    expect(page.n({}, page.field())).toBe(true)
+    act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })))
+    const search = document.querySelector<HTMLInputElement>(`input[aria-label="${SEARCH_LABEL}"]`)
+    if (!search) throw new Error('no search field')
+    act(() => search.focus())
+    expect(page.n({}, search)).toBe(true)
+    expect(document.activeElement).toBe(search)
+  })
+
+  it.each(['ctrlKey', 'altKey', 'metaKey', 'shiftKey'])('« n » with %s does nothing', async (modifier) => {
+    const page = await mountedPage()
+    act(() => document.body.focus())
+    expect(page.n({ [modifier]: true })).toBe(true)
+    expect(document.activeElement).not.toBe(page.field())
+  })
+
+  it('« n » in a tab that does not lead does nothing; nor do the toggle and Ctrl+Enter', async () => {
+    const lock = createMemoryTabLock()
+    lock.acquire(LEAD_LOCK, { onLead: () => {}, onWait: () => {} })
+    const page = await mountedPage({ lock })
+    expect(page.n()).toBe(true)
+    expect(document.activeElement).not.toBe(page.field())
+    expect(page.houseRule().disabled).toBe(true)
+    page.type('Interdit')
+    page.press({ ctrlKey: true })
+    await page.sends()
+    expect(page.addNote).not.toHaveBeenCalled()
   })
 })

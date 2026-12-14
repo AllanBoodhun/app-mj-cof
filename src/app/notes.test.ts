@@ -5,8 +5,11 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
 import { localVaultWriter } from '../adapters/local/localVaultWriter'
+import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
+import { createMemoryNoteOutbox } from '../adapters/memory/memoryNoteOutbox'
 import type { SceneRef } from '../domain/scenes'
 import { VaultError, type VaultEntry, type VaultErrorKind, type VaultReader, type VaultWriter } from '../ports'
+import { createNoteSender } from './noteSender'
 import { addNotes, freezeNote, type FrozenNote, type NoteDeps, type NoteResult, type NoteSession } from './notes'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
@@ -78,6 +81,29 @@ describe('freezeNote', () => {
     expect(freezeNote({ session: SESSION_02, scene: null, text: 'a\nb', now: NOW })).toMatchObject({ scene: '(hors scène)', text: 'a b' })
     const scene = { ...SCENE, key: { ...SCENE.key, title: 'Avant · après' } }
     expect(freezeNote({ session: SESSION_02, scene, text: 'x', now: NOW }).scene).toBe('Avant – après')
+  })
+})
+
+describe('freezeNote: the house-rule mark (story 3.5)', () => {
+  it('fixes the mark only when asked', () => {
+    expect(freezeNote({ session: SESSION_02, scene: SCENE, text: 'x', now: NOW, houseRule: true }).houseRule).toBe(true)
+    for (const houseRule of [undefined, false]) {
+      expect(freezeNote({ session: SESSION_02, scene: SCENE, text: 'x', now: NOW, houseRule })).not.toHaveProperty('houseRule')
+    }
+  })
+
+  it('the queued note keeps it, and the sender writes `#regle-maison` before its ID', async () => {
+    const before = await read(JOURNAL_02)
+    const marked = freezeNote({ session: SESSION_02, scene: SCENE, text: 'Critique sur 19', now: NOW, houseRule: true })
+    const plain = freezeNote({ session: SESSION_02, scene: SCENE, text: 'Sans marque', now: NOW })
+    const outbox = createMemoryNoteOutbox()
+    for (const note of [marked, plain]) await outbox.add({ ...note, queuedAt: 0 })
+    expect((await outbox.list()).map((n) => n.houseRule)).toEqual([true, undefined])
+    const sender = createNoteSender({ outbox, ...deps(), cache: createMemoryFileCache([], LOCAL_ROOT_ID), canSend: () => true })
+    await sender.send()
+    expect(await read(JOURNAL_02)).toBe(
+      `${before}- 21:04 · La porte scellée · Critique sur 19 #regle-maison ^${marked.id}\n- 21:04 · La porte scellée · Sans marque ^${plain.id}\n`,
+    )
   })
 })
 

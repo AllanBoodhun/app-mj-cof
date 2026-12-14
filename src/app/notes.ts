@@ -57,22 +57,26 @@ interface FreezeInput {
   scene: SceneRef | null
   text: string
   now: Date
+  /** Marked `#regle-maison`: the mark is fixed with the note. */
+  houseRule?: boolean
 }
 
 /**
  * A note as Allan validates it (AD-9): ID, session open on screen, local time
- * `HH:MM`, plain title of the scene being played (or `(hors scène)`) and
- * one-line text, all fixed now and never computed again when the note is sent
- * or sent again.
+ * `HH:MM`, plain title of the scene being played (or `(hors scène)`),
+ * one-line text and the `#regle-maison` mark when asked, all fixed now and
+ * never computed again when the note is sent or sent again.
  */
-export function freezeNote({ session, scene, text, now }: FreezeInput): FrozenNote {
-  return {
+export function freezeNote({ session, scene, text, now, houseRule }: FreezeInput): FrozenNote {
+  const note: FrozenNote = {
     id: newNoteId(),
     session: { adventure: session.adventure, sessionNumber: session.sessionNumber, sessionFolder: session.sessionFolder },
     time: `${twoDigits(now.getHours())}:${twoDigits(now.getMinutes())}`,
     scene: cleanSceneTitle(scene?.key.title),
     text: cleanNoteText(text),
   }
+  if (houseRule) note.houseRule = true
+  return note
 }
 
 /** ID of the folder named `name` inside `folderId`; `not-found` when there is none. */

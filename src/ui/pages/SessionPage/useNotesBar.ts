@@ -11,6 +11,7 @@ import {
 } from '../../../app/session'
 import { NOTE_SAVED, NOTE_SENDING, NOTE_WAITING_NETWORK, NOTE_WAITING_SEND, noteFailedLabel, noteTargetLabel, READ_ONLY_LABEL } from '../../labels'
 import type { NotesBarProps } from '../../organisms/NotesBar'
+import { useNoteShortcut } from './useNoteShortcut'
 
 /** `storing`: the note goes into the outbox, the text stays; `sending`: kept, the bar is empty, Drive not done yet. */
 type SendState =
@@ -45,8 +46,10 @@ function statusText(role: TabRole, send: SendState): string {
  * empty for the next one, and shows how the first send of the note went. A
  * note the device could not keep stays frozen while the text is unchanged, so
  * that Enter sends the very same note again (same ID, time and scene); any
- * change of the text makes the next Enter a new note. Only the leading tab
- * notes (AD-10). Null without a session to note in.
+ * change of the text or of the mark makes the next Enter a new note. The
+ * « Règle maison » toggle, or Ctrl+Enter, marks the note `#regle-maison`; the
+ * toggle goes off once the note is kept. Only the leading tab notes (AD-10),
+ * and « n » focuses its field. Null without a session to note in.
  */
 export function useNotesBar(
   app: SessionApp,
@@ -57,6 +60,8 @@ export function useNotesBar(
 ): NotesBarProps | null {
   const [text, setText] = useState('')
   const [send, setSend] = useState<SendState>(IDLE)
+  const [houseRule, setHouseRule] = useState(false)
+  const fieldRef = useRef<HTMLInputElement>(null)
   const frozen = useRef<FrozenNote | null>(null)
   /** A note is being kept: a second Enter before the next render sends nothing. */
   const busy = useRef(false)
@@ -69,6 +74,7 @@ export function useNotesBar(
       mounted.current = false
     }
   }, [])
+  useNoteShortcut(fieldRef, role === 'leader' && Boolean(session))
 
   if (!session) return null
 
@@ -82,9 +88,24 @@ export function useNotesBar(
     setSend(IDLE)
   }
 
-  const submit = async () => {
+  // A new mark makes a new note, as a new text does; without a frozen note, the last result stays shown.
+  const toggleHouseRule = () => {
+    if (send.status === 'storing') return
+    setHouseRule((on) => !on)
+    if (frozen.current) {
+      frozen.current = null
+      shown.current += 1
+      setSend(IDLE)
+    }
+    fieldRef.current?.focus({ preventScroll: true })
+  }
+
+  const submit = async (marked: boolean) => {
     if (role !== 'leader' || busy.current || !text.trim()) return
-    const note = frozen.current ?? freezeNote({ session, scene, text, now: new Date() })
+    const mark = marked || houseRule
+    // Ctrl+Enter on a note kept frozen without the mark: a new note. Enter alone keeps the frozen note, mark included.
+    if (mark && !frozen.current?.houseRule) frozen.current = null
+    const note = frozen.current ?? freezeNote({ session, scene, text, now: new Date(), houseRule: mark })
     frozen.current = note
     busy.current = true
     const seen = (shown.current += 1)
@@ -95,6 +116,7 @@ export function useNotesBar(
     if (added.status === 'failed') return setSend({ status: 'failed', kind: added.kind })
     frozen.current = null
     setText('')
+    setHouseRule(false)
     setSend({ status: 'sending' })
     const result = await added.result
     if (!mounted.current || seen !== shown.current) return
@@ -105,8 +127,11 @@ export function useNotesBar(
     target: noteTargetLabel(session.sessionNumber, journalSceneTitle(scene)),
     value: text,
     onChange,
-    onSubmit: () => void submit(),
+    onSubmit: (marked) => void submit(marked),
     mode: role !== 'leader' ? 'disabled' : send.status === 'storing' ? 'sending' : 'edit',
     status: statusText(role, send),
+    houseRule,
+    onToggleHouseRule: toggleHouseRule,
+    fieldRef,
   }
 }

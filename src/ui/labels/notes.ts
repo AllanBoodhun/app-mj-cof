@@ -6,6 +6,8 @@ import { sessionLabel, STATUS_SEPARATOR } from './common'
 export const NOTE_FIELD_LABEL = 'Note de séance'
 /** Placeholder of the field of the notes bar. */
 export const NOTE_PLACEHOLDER = 'Note la suite… Entrée pour l’enregistrer'
+/** Toggle of the notes bar: the next note is marked `#regle-maison`. */
+export const NOTE_HOUSE_RULE = 'Règle maison'
 /** Status of the bar while a note is sent. */
 export const NOTE_SENDING = 'Envoi…'
 /** Status of the bar once the note is read back in the journal. */
