@@ -1,10 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SceneRef } from '../../../app/scenes'
-import { cleanSceneTitle, freezeNote, type FrozenNote, type NoteSession, type SessionApp, type TabRole, type VaultErrorKind } from '../../../app/session'
-import { NOTE_SAVED, NOTE_SENDING, noteFailedLabel, noteTargetLabel, READ_ONLY_LABEL } from '../../labels'
+import {
+  cleanSceneTitle,
+  freezeNote,
+  type FrozenNote,
+  type NoteFailureKind,
+  type NoteSession,
+  type SessionApp,
+  type TabRole,
+} from '../../../app/session'
+import { NOTE_SAVED, NOTE_SENDING, NOTE_WAITING_NETWORK, NOTE_WAITING_SEND, noteFailedLabel, noteTargetLabel, READ_ONLY_LABEL } from '../../labels'
 import type { NotesBarProps } from '../../organisms/NotesBar'
 
-type SendState = { status: 'idle' } | { status: 'sending' } | { status: 'saved' } | { status: 'failed'; kind: VaultErrorKind }
+/** `storing`: the note goes into the outbox, the text stays; `sending`: kept, the bar is empty, Drive not done yet. */
+type SendState =
+  | { status: 'idle' }
+  | { status: 'storing' }
+  | { status: 'sending' }
+  | { status: 'saved' }
+  | { status: 'pending'; kind: NoteFailureKind }
+  | { status: 'failed'; kind: NoteFailureKind }
 
 const IDLE: SendState = { status: 'idle' }
 
@@ -17,18 +32,21 @@ function journalSceneTitle(scene: SceneRef | null): string | null {
 function statusText(role: TabRole, send: SendState): string {
   if (role === 'follower') return READ_ONLY_LABEL
   if (role === 'pending') return ''
-  if (send.status === 'sending') return NOTE_SENDING
+  if (send.status === 'storing' || send.status === 'sending') return NOTE_SENDING
   if (send.status === 'saved') return NOTE_SAVED
+  if (send.status === 'pending') return send.kind === 'offline' ? NOTE_WAITING_NETWORK : NOTE_WAITING_SEND
   if (send.status === 'failed') return noteFailedLabel(send.kind)
   return ''
 }
 
 /**
  * State of the notes bar (AD-9): the text typed, the note frozen at Enter and
- * the result of its send. The frozen note is kept while the text is unchanged,
- * so that Enter after a failure sends the very same note again (same ID, time
- * and scene); any change of the text makes the next Enter a new note. Only the
- * leading tab sends (AD-10). Null without a session to note in.
+ * the result of its send. Once the note is kept on the device, the bar is
+ * empty for the next one, and shows how the first send of the note went. A
+ * note the device could not keep stays frozen while the text is unchanged, so
+ * that Enter sends the very same note again (same ID, time and scene); any
+ * change of the text makes the next Enter a new note. Only the leading tab
+ * notes (AD-10). Null without a session to note in.
  */
 export function useNotesBar(
   app: SessionApp,
@@ -40,8 +58,10 @@ export function useNotesBar(
   const [text, setText] = useState('')
   const [send, setSend] = useState<SendState>(IDLE)
   const frozen = useRef<FrozenNote | null>(null)
-  /** A send is running: a second Enter before the next render sends nothing. */
+  /** A note is being kept: a second Enter before the next render sends nothing. */
   const busy = useRef(false)
+  /** Bumped at each Enter and each change of the text: the result of an older note is no longer shown. */
+  const shown = useRef(0)
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -53,10 +73,11 @@ export function useNotesBar(
   if (!session) return null
 
   const onChange = (value: string) => {
-    // Read-only while sent: the frozen note keeps its text.
-    if (send.status === 'sending') return
+    // Read-only while kept: the frozen note keeps its text.
+    if (send.status === 'storing') return
     setText(value)
     frozen.current = null
+    shown.current += 1
     // « Noté. » or a failure no longer applies: Enter now sends a new note.
     setSend(IDLE)
   }
@@ -66,17 +87,18 @@ export function useNotesBar(
     const note = frozen.current ?? freezeNote({ session, scene, text, now: new Date() })
     frozen.current = note
     busy.current = true
-    setSend({ status: 'sending' })
-    const result = await app.addNote(note)
+    const seen = (shown.current += 1)
+    setSend({ status: 'storing' })
+    const added = await app.addNote(note)
     busy.current = false
     if (!mounted.current) return
-    if (result.status === 'saved') {
-      frozen.current = null
-      setText('')
-      setSend({ status: 'saved' })
-    } else {
-      setSend({ status: 'failed', kind: result.kind })
-    }
+    if (added.status === 'failed') return setSend({ status: 'failed', kind: added.kind })
+    frozen.current = null
+    setText('')
+    setSend({ status: 'sending' })
+    const result = await added.result
+    if (!mounted.current || seen !== shown.current) return
+    setSend(result.status === 'saved' ? { status: 'saved' } : { status: 'pending', kind: result.kind })
   }
 
   return {
@@ -84,7 +106,7 @@ export function useNotesBar(
     value: text,
     onChange,
     onSubmit: () => void submit(),
-    mode: role !== 'leader' ? 'disabled' : send.status === 'sending' ? 'sending' : 'edit',
+    mode: role !== 'leader' ? 'disabled' : send.status === 'storing' ? 'sending' : 'edit',
     status: statusText(role, send),
   }
 }

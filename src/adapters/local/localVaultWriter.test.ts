@@ -19,6 +19,16 @@ afterEach(async () => {
 })
 
 describe('localVaultWriter', () => {
+  it('accepts a signal and ignores it, as the local reader does', async () => {
+    const { signal } = new AbortController()
+    const writer = localVaultWriter(dir)
+    const entry = await writer.createText(SESSION_01, 'Journal.md', 'a\n', { journalMark: true, signal })
+    await writer.writeText(entry.id, 'b\n', { signal })
+    const reader = localVaultReader(dir)
+    expect(await reader.readText(entry.id, { signal })).toBe('b\n')
+    expect((await reader.listChildren(SESSION_01, { signal })).some((e) => e.id === entry.id)).toBe(true)
+  })
+
   it('creates a file in a folder, with the IDs of the local reader', async () => {
     const entry = await localVaultWriter(dir).createText(SESSION_01, 'Journal.md', 'texte\n')
     expect(entry).toMatchObject({ id: `${SESSION_01}/Journal.md`, name: 'Journal.md', isFolder: false })

@@ -48,3 +48,9 @@ export const SYNC_DIAGNOSTICS_KEY = 'sync-diagnostics'
 export const SCOPE_FOLDERS_KEY = 'scope-folders'
 /** `FileCache` meta key holding the Drive page token the next refresh lists changes from. */
 export const CHANGES_TOKEN_KEY = 'changes-token'
+
+/**
+ * IndexedDB database of the note outbox (AD-9, C5). Outside the cache's `cof-mj-v<N>`
+ * names on purpose: no purge of an older cache format ever reaches it.
+ */
+export const NOTE_OUTBOX_DATABASE = 'cof-mj-notes'

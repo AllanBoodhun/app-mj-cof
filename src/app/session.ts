@@ -1,7 +1,8 @@
-import type { AuthSession, FileCache, LocalState, TabLock, VaultChanges, VaultReader, VaultWriter } from '../ports'
+import type { AuthSession, FileCache, LocalState, NoteOutbox, TabLock, VaultChanges, VaultReader, VaultWriter } from '../ports'
 import { createCurrentSession } from './currentSession'
 import { toErrorState, type ErrorState } from './errorState'
-import { addNote, type FrozenNote, type NoteResult } from './notes'
+import { createNoteSender } from './noteSender'
+import type { FrozenNote, NoteResult, SentNote } from './notes'
 import { createSceneTracker, type TabRole } from './sceneTracker'
 import { createSessionSync } from './sessionSync'
 import { snapshotFromCache } from './snapshot'
@@ -13,27 +14,14 @@ export type { CardOf, SearchHit } from './search'
 export { syntheticKey } from '../domain/cardKeys'
 export type { VaultErrorKind } from '../ports'
 export { cleanSceneTitle } from '../domain/journal'
-export { freezeNote, type FrozenNote, type NoteResult, type NoteSession } from './notes'
+export { freezeNote, type FrozenNote, type NoteFailureKind, type NoteResult, type NoteSession, type SentNote } from './notes'
+export { NOTE_SEND_TIMEOUT_MS } from './noteSender'
 export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
 export type { PollState, SyncState } from './sessionSync'
 export { sameContent, type OpenedPreparation, type SessionChoice, type VaultSnapshot } from './snapshot'
 
-/** A note without answer after this long fails as `offline` for its caller (the queue still waits for it). */
-export const NOTE_SEND_TIMEOUT_MS = 20_000
-
-/** `send`, or an `offline` failure if it has not settled `NOTE_SEND_TIMEOUT_MS` after now; `onExpire` hears the timeout. */
-function withTimeout(send: Promise<NoteResult>, onExpire: () => void): Promise<NoteResult> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const timeout = new Promise<NoteResult>((resolve) => {
-    timer = setTimeout(() => {
-      onExpire()
-      resolve({ status: 'failed', kind: 'offline', detail: 'timeout' })
-    }, NOTE_SEND_TIMEOUT_MS)
-  })
-  return Promise.race([send, timeout]).finally(() => clearTimeout(timer))
-}
-
-const EXPIRED: NoteResult = { status: 'failed', kind: 'offline', detail: 'timeout' }
+/** What `addNote` gives: the note is kept on the device and `result` says how its first send went, or it is not kept. */
+export type NoteAdded = { status: 'queued'; result: Promise<SentNote> } | Extract<NoteResult, { status: 'failed' }>
 
 export type SignInResult = { status: 'ok' } | ({ status: 'error' } & ErrorState)
 
@@ -47,6 +35,8 @@ export interface SessionAppDeps {
   lock: TabLock
   /** Writes the session journal (AD-9); without it, no note is ever written. */
   writer?: VaultWriter
+  /** Notes waiting on the device for their journal (AD-9, C5), shared by every tab and reload. */
+  outbox: NoteOutbox
   /** Network status as the browser sees it; assumed online when absent. */
   isOnline?: () => boolean
 }
@@ -56,27 +46,17 @@ export interface SessionAppDeps {
  * it with Drive (AD-8), and keep the current session and the scene being
  * played (AD-10).
  */
-export function createSessionApp({ auth, vault, writer, cache, state, lock, isOnline = () => true }: SessionAppDeps) {
+export function createSessionApp({ auth, vault, writer, outbox, cache, state, lock, isOnline = () => true }: SessionAppDeps) {
   const sceneTracker = createSceneTracker({ state, lock })
   const current = createCurrentSession({ state, leads: () => sceneTracker.role() === 'leader' })
   const snapshot = (fix: boolean) => snapshotFromCache(cache, current, fix)
   const pollSnapshot = () => snapshotFromCache(cache, current, true, true)
   const { savedRootFolder, sync, poll } = createSessionSync({ vault, cache, state, snapshot, pollSnapshot })
-  /** Last note sent: each note waits for the one before, so two writes never cross. */
-  let noteQueue: Promise<unknown> = Promise.resolve()
-
-  async function sendNote(note: FrozenNote): Promise<NoteResult> {
-    try {
-      if (!writer || sceneTracker.role() !== 'leader') return { status: 'failed', kind: 'forbidden' }
-      if (!isOnline()) return { status: 'failed', kind: 'offline' }
-      // The root the shown files come from (not the chosen one, which may differ after a failed sync).
-      const rootId = await cache.getRootId()
-      if (!rootId) return { status: 'failed', kind: 'not-found' }
-      return await addNote({ vault, writer, rootId }, note)
-    } catch (error) {
-      return { status: 'failed', ...toErrorState(error, 'offline') }
-    }
-  }
+  const leads = () => Boolean(writer) && sceneTracker.role() === 'leader'
+  const canSend = () => (!leads() ? 'forbidden' : isOnline() ? true : 'offline') as true | 'offline' | 'forbidden'
+  const sender = createNoteSender({ outbox, vault, writer, cache, canSend })
+  /** `navigator.storage.persist()`, asked once, at the first note (AD-9). */
+  let persisted: Promise<boolean> | null = null
 
   return {
     /** Scene being played and leading tab (AD-10). */
@@ -90,6 +70,8 @@ export function createSessionApp({ auth, vault, writer, cache, state, lock, isOn
       return sceneTracker.lead((role) => {
         if (role === 'leader') current.keep()
         onRole(role)
+        // A tab that takes over sends what the tab before left in the outbox (AD-9).
+        if (role === 'leader') void sender.send()
       })
     },
 
@@ -121,24 +103,42 @@ export function createSessionApp({ auth, vault, writer, cache, state, lock, isOn
      */
     chooseSession: (number: number) => snapshot(current.choose(number)),
 
-    sync,
-    poll,
+    /** `sync`, then a send of the outbox (AD-9: at each refresh). */
+    async sync(rootRef: string) {
+      const result = await sync(rootRef)
+      void sender.send()
+      return result
+    },
+
+    /** `poll`, then a send of the outbox (AD-9: at each refresh). */
+    async poll(rootRef: string) {
+      const result = await poll(rootRef)
+      void sender.send()
+      return result
+    },
+
+    /** Sends the outbox now, e.g. when the network returns. Never rejects. */
+    sendNotes: () => sender.send(),
 
     /**
-     * Adds a note frozen by `freezeNote` to the `Journal.md` of the session
-     * frozen with it (AD-9), once the notes sent before are done. Only the
-     * leading tab writes (AD-10): any other role is refused before any call to
-     * Drive. Never rejects: any failure is a `failed` result with its kind.
-     * Without answer `NOTE_SEND_TIMEOUT_MS` after this call, the caller gets
-     * `offline`. The queue still waits for the real send, so that two writes
-     * never overlap (a late one would erase the notes saved meanwhile); a note
-     * whose time ran out while it waited is skipped, never written.
+     * Keeps a note frozen by `freezeNote` in the outbox, before any call to
+     * Drive, then sends the outbox (AD-9, C5). The note goes to the journal of
+     * the session frozen with it; `result` says how the first send that
+     * handled it went. Only the leading tab notes (AD-10): any other role is
+     * refused, nothing kept. Never rejects: a note the device cannot keep is
+     * `failed` (`storage`), and its caller keeps it.
      */
-    addNote(note: FrozenNote): Promise<NoteResult> {
-      let expired = false
-      const send = noteQueue.then(() => (expired ? EXPIRED : sendNote(note)))
-      noteQueue = send
-      return withTimeout(send, () => (expired = true))
+    async addNote(note: FrozenNote): Promise<NoteAdded> {
+      if (!leads()) return { status: 'failed', kind: 'forbidden' }
+      persisted ??= outbox.persist().catch(() => false)
+      try {
+        await outbox.add({ ...note, queuedAt: Date.now() })
+      } catch (error) {
+        return { status: 'failed', kind: 'storage', detail: String(error) }
+      }
+      const result = sender.result(note.id)
+      void sender.send()
+      return { status: 'queued', result }
     },
   }
 }

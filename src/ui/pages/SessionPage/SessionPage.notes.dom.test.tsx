@@ -9,14 +9,25 @@ import { LOCAL_ROOT_ID, localVaultReader } from '../../../adapters/local/localVa
 import { localVaultWriter } from '../../../adapters/local/localVaultWriter'
 import { createMemoryFileCache } from '../../../adapters/memory/memoryFileCache'
 import { createMemoryLocalStore } from '../../../adapters/memory/memoryLocalState'
+import { createMemoryNoteOutbox } from '../../../adapters/memory/memoryNoteOutbox'
 import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
-import { createSessionApp, NOTE_SEND_TIMEOUT_MS, type FrozenNote, type PollState, type VaultErrorKind } from '../../../app/session'
-import { LEAD_LOCK, playingSceneKey, VaultError, type TabLock, type VaultWriter } from '../../../ports'
-import { NOTE_FIELD_LABEL, NOTE_SAVED, NOTE_SENDING, noteFailedLabel, PLAYING_TAG_LABEL, READ_ONLY_LABEL, UNTITLED_SCENE_LABEL } from '../../labels'
+import { createSessionApp, NOTE_SEND_TIMEOUT_MS, type FrozenNote, type NoteAdded, type PollState, type VaultErrorKind } from '../../../app/session'
+import { LEAD_LOCK, playingSceneKey, VaultError, type NoteOutbox, type TabLock, type VaultWriter } from '../../../ports'
+import {
+  NOTE_FIELD_LABEL,
+  NOTE_SAVED,
+  NOTE_SENDING,
+  NOTE_WAITING_NETWORK,
+  NOTE_WAITING_SEND,
+  noteFailedLabel,
+  PLAYING_TAG_LABEL,
+  READ_ONLY_LABEL,
+  UNTITLED_SCENE_LABEL,
+} from '../../labels'
 import { SessionPage } from './SessionPage'
 
-// The notes bar under the reading (story 3.14). happy-dom computes no layout: these tests prove
+// The notes bar under the reading (stories 3.14 and 3.4: the note is kept on the device, then sent). happy-dom computes no layout: these tests prove
 // that the bar sits outside the scrolling reading, keeps the same nodes in every state, and that
 // nothing writes the scroll position of the reading column (Allan checks the pixels on Pages).
 
@@ -60,9 +71,20 @@ interface MountOptions {
   playing?: string
   /** Edits the copy of the vault before the page opens. */
   prepare?: (dir: string) => Promise<void>
+  /** The outbox of the device. */
+  outbox?: NoteOutbox
 }
 
-/** A writer over the copy of the vault that a test can make fail, lose its answer, or hold. */
+/** Waits for `gate`; fails as `offline` once `signal` aborts, as `fetch` does. */
+async function held(gate: Promise<void> | null, signal?: AbortSignal) {
+  if (!gate) return
+  await new Promise<void>((resolve, reject) => {
+    void gate.then(resolve)
+    signal?.addEventListener('abort', () => reject(new VaultError('offline', 'aborted')))
+  })
+}
+
+/** A writer over the copy of the vault that a test can make fail, lose its answer, or hold (until aborted). */
 function controlledWriter(real: VaultWriter) {
   const control = {
     fail: null as VaultErrorKind | null,
@@ -76,8 +98,8 @@ function controlledWriter(real: VaultWriter) {
       await control.gate
       return real.createText(...args)
     }),
-    writeText: vi.fn(async (id: string, text: string) => {
-      await control.gate
+    writeText: vi.fn(async (id: string, text: string, options?: { signal?: AbortSignal }) => {
+      await held(control.gate, options?.signal)
       if (control.fail) throw new VaultError(control.fail, 'Détail brut de Google')
       await real.writeText(id, text)
       if (control.loseAnswer) throw new VaultError('offline', 'réponse perdue')
@@ -88,7 +110,7 @@ function controlledWriter(real: VaultWriter) {
 }
 
 /** `SessionPage` on a copy of the example vault, synced on session 02, its reading at `scrollTop = 400`. */
-async function mountedPage({ lock = createMemoryTabLock(), playing, prepare }: MountOptions = {}) {
+async function mountedPage({ lock = createMemoryTabLock(), playing, prepare, outbox = createMemoryNoteOutbox() }: MountOptions = {}) {
   dir = await mkdtemp(join(tmpdir(), 'vault-notes-'))
   await cp(FIXTURE, dir, { recursive: true })
   await prepare?.(dir)
@@ -98,14 +120,16 @@ async function mountedPage({ lock = createMemoryTabLock(), playing, prepare }: M
   if (playing) state.set(PLAYING_KEY, playing)
   const reader = localVaultReader(dir)
   const { control, writer } = controlledWriter(localVaultWriter(dir))
+  const network = { online: true }
   const app = createSessionApp({
     auth: { getToken: async () => 'token', signIn: async () => {}, isSignedIn: () => true, invalidate: () => {} },
     vault: { ...reader, startPageToken: changes.startPageToken, listChanges: changes.listChanges },
     writer,
+    outbox,
     cache: createMemoryFileCache(),
     state,
     lock,
-    isOnline: () => true,
+    isOnline: () => network.online,
   })
   await app.sync(LOCAL_ROOT_ID)
   const polls: Promise<PollState>[] = []
@@ -161,8 +185,22 @@ async function mountedPage({ lock = createMemoryTabLock(), playing, prepare }: M
     control,
     writer,
     addNote,
-    /** Waits for every note sent so far to get its result, then for the page to show it. */
-    sends: () => settle(Promise.all(addNote.mock.results.map((result) => result.value))),
+    outbox,
+    /** Cuts or brings back the network, as the browser says it. */
+    setOnline(online: boolean) {
+      network.online = online
+      act(() => void window.dispatchEvent(new Event(online ? 'online' : 'offline')))
+    },
+    /** Waits for every note handed so far to be kept, then for its first send, then for the page to show it. */
+    sends: () =>
+      settle(
+        Promise.all(
+          addNote.mock.results.map(async ({ value }) => {
+            const added = (await value) as NoteAdded
+            if (added.status === 'queued') await added.result
+          }),
+        ),
+      ),
     /** The notes handed to `app.addNote`, in order. */
     sent: () => addNote.mock.calls.map(([note]) => note as FrozenNote),
     /** Another tab of the same browser, sharing the local state. */
@@ -194,6 +232,15 @@ async function mountedPage({ lock = createMemoryTabLock(), playing, prepare }: M
 
 type Page = Awaited<ReturnType<typeof mountedPage>>
 
+/** Lets the sends started in the background run to their end, for up to 5 s. */
+async function until(done: () => Promise<boolean>) {
+  const end = Date.now() + 5_000
+  while (!(await done())) {
+    if (Date.now() > end) throw new Error('never happened')
+    await settle()
+  }
+}
+
 /** A promise the test resolves itself. */
 function deferred() {
   let resolve = () => {}
@@ -205,7 +252,7 @@ function deferred() {
 const linesOf = async (page: Page, text: string) => (await page.journal()).split('\n').filter((line) => line.includes(` · ${text} ^`))
 
 describe('SessionPage: the notes bar notes in session without moving the reading (story 3.14)', () => {
-  it('Noter: « Envoi… » read-only, then « Noté. », the field empty and focused, the line at the end of Journal.md', async () => {
+  it('Noter: the note kept, the field empty, focused and editable at once; « Envoi… » then « Noté. »; the line at the end of Journal.md', async () => {
     const page = await mountedPage({ playing: CEMETERY })
     const before = await page.journal()
     const nodes = [page.bar(), page.field(), page.bar().querySelector('[role="status"]')]
@@ -215,25 +262,46 @@ describe('SessionPage: the notes bar notes in session without moving the reading
 
     page.type('Ils fuient')
     page.press()
+    // Read-only only while the note is being kept on the device.
     expect(page.status()).toBe(NOTE_SENDING)
     expect(page.field().readOnly).toBe(true)
-    expect(page.field().value).toBe('Ils fuient')
-    page.type('Autre chose')
-    expect(page.field().value).toBe('Ils fuient')
     page.press()
     expect(page.addNote).toHaveBeenCalledTimes(1)
+    await settle()
+    expect((await page.outbox.list()).map((n) => n.text)).toEqual(['Ils fuient'])
+    expect(page.field().value).toBe('')
+    expect(page.field().readOnly).toBe(false)
+    expect(page.status()).toBe(NOTE_SENDING)
+    expect(document.activeElement).toBe(page.field())
 
     held.resolve()
     await page.sends()
     expect(page.status()).toBe(NOTE_SAVED)
     expect(page.field().value).toBe('')
-    expect(page.field().readOnly).toBe(false)
     expect(document.activeElement).toBe(page.field())
     const [note] = page.sent()
     expect(await page.journal()).toBe(`${before}- ${note.time} · Le cimetière sous la lune · Ils fuient ^${note.id}\n`)
+    expect(await page.outbox.list()).toEqual([])
     // Same nodes in every state: only texts and attributes changed, the status line stayed reserved.
     ;[page.bar(), page.field(), page.bar().querySelector('[role="status"]')].forEach((node, index) => expect(node).toBe(nodes[index]))
     page.still()
+  })
+
+  it('the next note can be typed while the first one is sent; its result no longer shows once Allan types', async () => {
+    const page = await mountedPage()
+    const held = deferred()
+    page.control.gate = held.promise
+    page.type('Un')
+    page.press()
+    await settle()
+    page.type('Deu')
+    expect(page.field().value).toBe('Deu')
+    expect(page.status()).toBe('')
+    held.resolve()
+    await page.sends()
+    expect(page.status()).toBe('')
+    expect(page.field().value).toBe('Deu')
+    expect(await linesOf(page, 'Un')).toHaveLength(1)
   })
 
   it('the bar sits outside the scrolling reading, after it', async () => {
@@ -289,62 +357,91 @@ describe('SessionPage: the notes bar notes in session without moving the reading
     expect(page.target()).toBe('Séance 02 · rattaché à Avant – après')
   })
 
-  it.each<VaultErrorKind>(['offline', 'auth-expired', 'rate-limited', 'not-found', 'forbidden'])(
-    'Échec %s: the text stays and can be edited, with its reason',
-    async (kind) => {
-      const page = await mountedPage()
-      const before = await page.journal()
-      page.control.fail = kind
-      page.type('Ils fuient')
-      page.press()
-      await page.sends()
-      expect(page.status()).toBe(noteFailedLabel(kind))
-      expect(page.field().value).toBe('Ils fuient')
-      expect(page.field().readOnly).toBe(false)
-      expect(page.field().disabled).toBe(false)
-      expect(await page.journal()).toBe(before)
-      page.still()
-    },
-  )
-
-  it('Échec puis saisie: one character typed clears the failure, since Enter now sends a new note', async () => {
+  it.each<[VaultErrorKind, string]>([
+    ['offline', NOTE_WAITING_NETWORK],
+    ['auth-expired', NOTE_WAITING_SEND],
+    ['rate-limited', NOTE_WAITING_SEND],
+    ['not-found', NOTE_WAITING_SEND],
+    ['forbidden', NOTE_WAITING_SEND],
+  ])('Échec %s: the bar empties, the note waits on the device, « %s »', async (kind, label) => {
     const page = await mountedPage()
-    page.control.fail = 'offline'
+    const before = await page.journal()
+    page.control.fail = kind
     page.type('Ils fuient')
     page.press()
     await page.sends()
-    expect(page.status()).toBe(noteFailedLabel('offline'))
-    page.type('Ils fuient!')
-    expect(page.status()).toBe('')
+    expect(page.status()).toBe(label)
+    expect(page.field().value).toBe('')
+    expect(page.field().readOnly).toBe(false)
+    expect(page.field().disabled).toBe(false)
+    expect(await page.journal()).toBe(before)
+    expect((await page.outbox.list()).map((n) => n.text)).toEqual(['Ils fuient'])
+    page.still()
   })
 
-  it('Nouvel essai, texte inchangé: the same note again, and a single line when the first write had landed', async () => {
+  it('Hors ligne: three notes kept, nothing written; they go, in order and once, when the network returns', async () => {
     const page = await mountedPage({ playing: CEMETERY })
-    page.control.loseAnswer = true
+    const before = await page.journal()
+    page.setOnline(false)
+    for (const text of ['Un', 'Deux', 'Trois']) {
+      page.type(text)
+      page.press()
+      await page.sends()
+      expect(page.status()).toBe(NOTE_WAITING_NETWORK)
+      expect(page.field().value).toBe('')
+    }
+    expect(page.writer.writeText).not.toHaveBeenCalled()
+    expect(await page.journal()).toBe(before)
+
+    page.setOnline(true)
+    await until(async () => (await page.outbox.list()).length === 0)
+    const lines = page.sent().map((n) => `- ${n.time} · Le cimetière sous la lune · ${n.text} ^${n.id}\n`)
+    expect(await page.journal()).toBe(before + lines.join(''))
+    page.still()
+  })
+
+  it('Stockage illisible: the outbox fails during the send; « Gardé, envoi en attente. », never the network', async () => {
+    const outbox = createMemoryNoteOutbox()
+    const page = await mountedPage({ outbox })
+    vi.spyOn(outbox, 'list').mockRejectedValueOnce(new Error('IndexedDB'))
     page.type('Ils fuient')
     page.press()
     await page.sends()
-    expect(page.status()).toBe(noteFailedLabel('offline'))
+    expect(page.status()).toBe(NOTE_WAITING_SEND)
+    expect(page.field().value).toBe('')
+  })
 
-    page.control.loseAnswer = false
-    act(() => page.otherTab.set(PLAYING_KEY, DOOR))
+  it('Stockage indisponible: the text stays with its reason; Enter keeps the very same note', async () => {
+    const outbox = createMemoryNoteOutbox()
+    vi.spyOn(outbox, 'add').mockRejectedValueOnce(new Error('QuotaExceededError'))
+    const page = await mountedPage({ outbox })
+    page.type('Ils fuient')
+    page.press()
+    await page.sends()
+    expect(page.status()).toBe(noteFailedLabel('storage'))
+    expect(page.field().value).toBe('Ils fuient')
+    expect(page.field().readOnly).toBe(false)
+    expect(page.writer.writeText).not.toHaveBeenCalled()
+
     page.press()
     await page.sends()
     expect(page.status()).toBe(NOTE_SAVED)
+    expect(page.field().value).toBe('')
     const [first, again] = page.sent()
     expect(again).toBe(first)
-    expect(await linesOf(page, 'Ils fuient')).toEqual([`- ${first.time} · Le cimetière sous la lune · Ils fuient ^${first.id}`])
+    expect(await linesOf(page, 'Ils fuient')).toEqual([`- ${first.time} · (hors scène) · Ils fuient ^${first.id}`])
   })
 
-  it('Nouvel essai, texte modifié: a new note, with the scene of the new Enter', async () => {
-    const page = await mountedPage({ playing: CEMETERY })
-    page.control.fail = 'offline'
+  it('Stockage indisponible puis saisie: one character typed clears the failure; Enter now keeps a new note, with the scene of the new Enter', async () => {
+    const outbox = createMemoryNoteOutbox()
+    vi.spyOn(outbox, 'add').mockRejectedValueOnce(new Error('QuotaExceededError'))
+    const page = await mountedPage({ outbox, playing: CEMETERY })
     page.type('Ils fuient')
     page.press()
     await page.sends()
-    page.control.fail = null
-    act(() => page.otherTab.set(PLAYING_KEY, DOOR))
     page.type('Ils fuient vite')
+    expect(page.status()).toBe('')
+    act(() => page.otherTab.set(PLAYING_KEY, DOOR))
     page.press()
     await page.sends()
     const [first, second] = page.sent()
@@ -354,7 +451,23 @@ describe('SessionPage: the notes bar notes in session without moving the reading
     expect(await linesOf(page, 'Ils fuient vite')).toHaveLength(1)
   })
 
-  it('Sans réponse: offline after 20 s, then the next note goes through', async () => {
+  it('Réponse perdue: the line had landed; the next send finds it, forgets the note, and writes no second line', async () => {
+    const page = await mountedPage({ playing: CEMETERY })
+    page.control.loseAnswer = true
+    page.type('Ils fuient')
+    page.press()
+    await page.sends()
+    expect(page.status()).toBe(NOTE_WAITING_NETWORK)
+    expect(await page.outbox.list()).toHaveLength(1)
+
+    page.control.loseAnswer = false
+    page.setOnline(true)
+    await until(async () => (await page.outbox.list()).length === 0)
+    const [first] = page.sent()
+    expect(await linesOf(page, 'Ils fuient')).toEqual([`- ${first.time} · Le cimetière sous la lune · Ils fuient ^${first.id}`])
+  })
+
+  it('Sans réponse: « Gardé, en attente du réseau. » after 20 s, the write aborted; the next note goes, with it', async () => {
     const page = await mountedPage()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const held = deferred()
@@ -363,20 +476,22 @@ describe('SessionPage: the notes bar notes in session without moving the reading
     page.press()
     await settle()
     expect(page.status()).toBe(NOTE_SENDING)
+    expect(page.field().value).toBe('')
     await act(() => vi.advanceTimersByTimeAsync(NOTE_SEND_TIMEOUT_MS))
     await page.sends()
-    expect(page.status()).toBe(noteFailedLabel('offline'))
-    expect(page.field().value).toBe('Bloquée')
+    expect(page.status()).toBe(NOTE_WAITING_NETWORK)
 
-    // The queue waits for the held write (two writes never overlap); once it lands, the next note goes.
     page.control.gate = null
-    held.resolve()
     page.type('Suivante')
     page.press()
     await page.sends()
     expect(page.status()).toBe(NOTE_SAVED)
-    expect(await linesOf(page, 'Suivante')).toHaveLength(1)
+    // The aborted write never lands, even once Drive would have answered.
+    held.resolve()
+    await settle()
     expect(await linesOf(page, 'Bloquée')).toHaveLength(1)
+    expect(await linesOf(page, 'Suivante')).toHaveLength(1)
+    expect(await page.outbox.list()).toEqual([])
     page.still()
   })
 
@@ -431,7 +546,7 @@ describe('SessionPage: the notes bar notes in session without moving the reading
     page.type('Deux')
     page.press()
     await page.sends()
-    expect(page.status()).toBe(noteFailedLabel('rate-limited'))
+    expect(page.status()).toBe(NOTE_WAITING_SEND)
     page.type('Trois en cours')
 
     expect(await page.refresh()).toMatchObject({ status: 'ok' })

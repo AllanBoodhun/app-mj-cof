@@ -5,14 +5,9 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
 import { localVaultWriter } from '../adapters/local/localVaultWriter'
-import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
-import { createMemoryLocalState } from '../adapters/memory/memoryLocalState'
-import { createMemoryTabLock } from '../adapters/memory/memoryTabLock'
-import { noVaultChanges } from '../adapters/memory/memoryVaultChanges'
 import type { SceneRef } from '../domain/scenes'
-import { LEAD_LOCK, VaultError, type AuthSession, type VaultEntry, type VaultErrorKind, type VaultReader, type VaultWriter } from '../ports'
-import { addNote, freezeNote, type FrozenNote, type NoteSession } from './notes'
-import { createSessionApp, NOTE_SEND_TIMEOUT_MS, type TabRole } from './session'
+import { VaultError, type VaultEntry, type VaultErrorKind, type VaultReader, type VaultWriter } from '../ports'
+import { addNotes, freezeNote, type FrozenNote, type NoteDeps, type NoteResult, type NoteSession } from './notes'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
 const ADV = "Aventures/La Crypte d'Essai/Séances"
@@ -43,6 +38,14 @@ async function files(): Promise<Map<string, string>> {
     out.set(relative(dir, path), await readFile(path, 'utf8'))
   }
   return out
+}
+
+/** One note through `addNotes`, as the 3.3 sent it: saved once read back, else failed with its kind. */
+async function addNote(noteDeps: NoteDeps, note: FrozenNote): Promise<NoteResult> {
+  const sent = await addNotes(noteDeps, [note])
+  if (sent.saved.length === 1) return { status: 'saved' }
+  if (!sent.error) throw new Error('missing without an error')
+  return { status: 'failed', ...sent.error }
 }
 
 const deps = (vault: VaultReader = localVaultReader(dir), writer: VaultWriter = localVaultWriter(dir)) => ({
@@ -291,127 +294,73 @@ describe('addNote: the journal found by its mark (story 3.12)', () => {
   })
 })
 
-describe('SessionApp.addNote', () => {
-  const auth: AuthSession = { getToken: async () => 't', signIn: async () => {}, isSignedIn: () => true, invalidate: () => {} }
+describe('addNotes: the notes of one session in one write', () => {
+  const notes = (...texts: string[]) => texts.map((text) => freezeNote({ session: SESSION_02, scene: SCENE, text, now: NOW }))
+  const lineOf = (n: FrozenNote) => `- 21:04 · La porte scellée · ${n.text} ^${n.id}\n`
 
-  async function appAs(role: TabRole, writer: VaultWriter, isOnline = () => true) {
-    const cache = createMemoryFileCache()
-    await cache.setRootId(LOCAL_ROOT_ID)
-    const lock = createMemoryTabLock()
-    if (role === 'follower') lock.acquire(LEAD_LOCK, { onLead: () => {}, onWait: () => {} })
-    const vault = { ...noVaultChanges(), ...localVaultReader(dir) }
-    const app = createSessionApp({ auth, vault, writer, cache, state: createMemoryLocalState(), lock, isOnline })
-    if (role !== 'pending') app.lead(() => {})
-    expect(app.role()).toBe(role)
-    return app
-  }
-
-  const spyWriter = () => {
-    const real = localVaultWriter(dir)
-    return { createText: vi.fn(real.createText), writeText: vi.fn(real.writeText), markJournal: vi.fn(real.markJournal) }
-  }
-  const note = (): FrozenNote => freezeNote({ session: SESSION_02, scene: SCENE, text: 'Ils fuient', now: NOW })
-
-  it('writes from the leading tab', async () => {
-    const app = await appAs('leader', spyWriter())
-    const n = note()
-    expect(await app.addNote(n)).toEqual({ status: 'saved' })
-    expect(await read(JOURNAL_02)).toContain(`^${n.id}`)
+  it('adds every line in their order, in a single write, then reads them back', async () => {
+    const before = await read(JOURNAL_02)
+    const writer = { ...localVaultWriter(dir), writeText: vi.fn(localVaultWriter(dir).writeText) }
+    const batch = notes('Un', 'Deux', 'Trois')
+    expect(await addNotes(deps(undefined, writer), batch)).toEqual({ saved: batch.map((n) => n.id), missing: [] })
+    expect(await read(JOURNAL_02)).toBe(before + batch.map(lineOf).join(''))
+    expect(writer.writeText).toHaveBeenCalledTimes(1)
   })
 
-  it.each<TabRole>(['follower', 'pending'])('refuses a %s tab, without any write', async (role) => {
-    const writer = spyWriter()
+  it('writes nothing for notes already in the journal, and still saves them', async () => {
+    const [a, b] = notes('Un', 'Deux')
+    await addNotes(deps(), [a])
+    const writer = { ...localVaultWriter(dir), writeText: vi.fn(localVaultWriter(dir).writeText) }
+    expect(await addNotes(deps(undefined, writer), [a])).toEqual({ saved: [a.id], missing: [] })
+    expect(writer.writeText).not.toHaveBeenCalled()
+    expect(await addNotes(deps(undefined, writer), [a, b])).toEqual({ saved: [a.id, b.id], missing: [] })
+    expect((await read(JOURNAL_02)).split(`^${a.id}`)).toHaveLength(2)
+  })
+
+  it('reports the notes not read back as missing, not-found', async () => {
+    const [a, b] = notes('Un', 'Deux')
+    const real = localVaultWriter(dir)
+    const dropB: VaultWriter = { ...real, writeText: (id, text) => real.writeText(id, text.replace(lineOf(b), '')) }
+    expect(await addNotes(deps(undefined, dropB), [a, b])).toEqual({ saved: [a.id], missing: [b.id], error: { kind: 'not-found', detail: `^${b.id}` } })
+  })
+
+  it('writes nothing once its signal is aborted, and fails offline', async () => {
     const before = await files()
-    const app = await appAs(role, writer)
-    expect(await app.addNote(note())).toMatchObject({ status: 'failed', kind: 'forbidden' })
-    expect(writer.createText).not.toHaveBeenCalled()
+    const controller = new AbortController()
+    const reader = localVaultReader(dir)
+    const vault: VaultReader = {
+      ...reader,
+      readText: async (id, options) => {
+        const text = await reader.readText(id, options)
+        controller.abort()
+        return text
+      },
+    }
+    const writer = { ...localVaultWriter(dir), writeText: vi.fn(localVaultWriter(dir).writeText), createText: vi.fn(localVaultWriter(dir).createText) }
+    const [a] = notes('Un')
+    expect(await addNotes(deps(vault, writer), [a], controller.signal)).toMatchObject({ saved: [], missing: [a.id], error: { kind: 'offline' } })
     expect(writer.writeText).not.toHaveBeenCalled()
     expect(await files()).toEqual(before)
   })
 
-  it('writes a note sent again into its own session, not the one open when sent', async () => {
-    const app = await appAs('leader', spyWriter())
-    const n = freezeNote({ session: SESSION_01, scene: null, text: 'Avant', now: NOW })
-    await app.chooseSession(2)
-    expect(await app.addNote(n)).toEqual({ status: 'saved' })
-    expect(await app.addNote(n)).toEqual({ status: 'saved' })
-    expect((await read(JOURNAL_01)).split(`^${n.id}`)).toHaveLength(2)
-    expect(await read(JOURNAL_02)).not.toContain(n.id)
+  it('passes its signal to every request', async () => {
+    const { signal } = new AbortController()
+    const reader = localVaultReader(dir)
+    const seen: Array<AbortSignal | undefined> = []
+    const vault: VaultReader = {
+      listChildren: (id, options) => (seen.push(options?.signal), reader.listChildren(id, options)),
+      readText: (id, options) => (seen.push(options?.signal), reader.readText(id, options)),
+    }
+    const real = localVaultWriter(dir)
+    const writer: VaultWriter = { ...real, writeText: (id, text, options) => (seen.push(options?.signal), real.writeText(id, text)) }
+    await addNotes(deps(vault, writer), notes('Un'), signal)
+    expect(seen.length).toBeGreaterThan(5)
+    expect(seen.every((s) => s === signal)).toBe(true)
   })
 
-  it('keeps both of two notes sent without waiting for the first', async () => {
-    const before = await read(JOURNAL_02)
-    const app = await appAs('leader', spyWriter())
-    const [a, b, c] = ['Un', 'Deux', 'Trois'].map((text) => freezeNote({ session: SESSION_02, scene: SCENE, text, now: NOW }))
-    expect(await Promise.all([app.addNote(a), app.addNote(b), app.addNote(c)])).toEqual(Array(3).fill({ status: 'saved' }))
-    const added = (await read(JOURNAL_02)).slice(before.length)
-    expect(added).toBe([a, b, c].map((n) => `- 21:04 · La porte scellée · ${n.text} ^${n.id}\n`).join(''))
-  })
-
-  it('turns a failure to read the cache root into a failed result, and goes on with the next note', async () => {
-    const cache = createMemoryFileCache()
-    await cache.setRootId(LOCAL_ROOT_ID)
-    const getRootId = vi.spyOn(cache, 'getRootId').mockRejectedValueOnce(new Error('IndexedDB'))
-    const vault = { ...noVaultChanges(), ...localVaultReader(dir) }
-    const app = createSessionApp({ auth, vault, writer: spyWriter(), cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
-    app.lead(() => {})
-    const first = app.addNote(note())
-    expect(await app.addNote(note())).toEqual({ status: 'saved' })
-    expect(await first).toMatchObject({ status: 'failed', kind: 'offline', detail: 'Error: IndexedDB' })
-    expect(getRootId).toHaveBeenCalledTimes(2)
-  })
-
-  describe('a send without answer', () => {
-    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
-    afterEach(() => vi.useRealTimers())
-
-    it('fails offline after 20 s; a note that timed out behind it is never written, a later one is', async () => {
-      const before = await read(JOURNAL_02)
-      const real = localVaultWriter(dir)
-      let release = () => {}
-      const gate = new Promise<void>((resolve) => (release = resolve))
-      const writeText = vi.fn(real.writeText).mockImplementationOnce(async (id, text) => {
-        await gate
-        await real.writeText(id, text)
-      })
-      const app = await appAs('leader', { ...real, writeText })
-      const [a, b, c] = ['Bloquée', 'Expirée', 'Après'].map((text) => freezeNote({ session: SESSION_02, scene: SCENE, text, now: NOW }))
-      let first: unknown = null
-      void app.addNote(a).then((result) => (first = result))
-      // Real file reads run until the held write; only the timers are fake.
-      while (writeText.mock.calls.length === 0) await new Promise((resolve) => setImmediate(resolve))
-      const second = app.addNote(b)
-      await vi.advanceTimersByTimeAsync(NOTE_SEND_TIMEOUT_MS - 1)
-      expect(first).toBeNull()
-      await vi.advanceTimersByTimeAsync(1)
-      expect(first).toMatchObject({ status: 'failed', kind: 'offline' })
-      expect(await second).toMatchObject({ status: 'failed', kind: 'offline' })
-
-      // The held write lands late: the note that expired behind it is skipped, nothing is erased.
-      release()
-      expect(await app.addNote(c)).toEqual({ status: 'saved' })
-      const line = (n: FrozenNote) => `- 21:04 · La porte scellée · ${n.text} ^${n.id}\n`
-      expect(await read(JOURNAL_02)).toBe(before + line(a) + line(c))
-      expect(writeText).toHaveBeenCalledTimes(2)
-      expect(vi.getTimerCount()).toBe(0)
-    })
-
-    it('clears its timer once the send is done', async () => {
-      const app = await appAs('leader', spyWriter())
-      expect(await app.addNote(note())).toEqual({ status: 'saved' })
-      expect(vi.getTimerCount()).toBe(0)
-    })
-  })
-
-  it('refuses without a writer, and fails offline without any write', async () => {
-    const cache = createMemoryFileCache()
-    const vault = { ...noVaultChanges(), ...localVaultReader(dir) }
-    const bare = createSessionApp({ auth, vault, cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
-    bare.lead(() => {})
-    expect(await bare.addNote(note())).toMatchObject({ status: 'failed', kind: 'forbidden' })
-    const writer = spyWriter()
-    const offline = await appAs('leader', writer, () => false)
-    expect(await offline.addNote(note())).toMatchObject({ status: 'failed', kind: 'offline' })
-    expect(writer.writeText).not.toHaveBeenCalled()
+  it('does nothing without notes', async () => {
+    const vault = { listChildren: vi.fn(), readText: vi.fn() }
+    expect(await addNotes(deps(vault), [])).toEqual({ saved: [], missing: [] })
+    expect(vault.listChildren).not.toHaveBeenCalled()
   })
 })

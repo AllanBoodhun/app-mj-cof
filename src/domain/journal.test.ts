@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   appendLine,
+  appendLines,
   cleanNoteText,
   cleanSceneTitle,
   formatJournalLine,
@@ -98,5 +99,30 @@ describe('appendLine', () => {
     const line = '- 21:14 · La porte scellée · Ils fuient ^nabc123\n'
     expect(appendLine('\n', note, 3)).toBe(`${journalHeader(3)}\n${line}`)
     expect(appendLine('  ', note, 3)).toBe(`${journalHeader(3)}  \n${line}`)
+  })
+})
+
+describe('appendLines', () => {
+  const two: JournalNote = { id: 'ndef456', time: '21:20', scene: '(hors scène)', text: 'Pause' }
+  const three: JournalNote = { id: 'nghi789', time: '21:30', scene: 'La crypte', text: 'Le liche' }
+
+  it('adds every line at the end, in the order given', () => {
+    const text = '- 20:00 · A · b ^nzzz111\n'
+    expect(appendLines(text, [note, two, three], 2)).toBe(
+      `${text}- 21:14 · La porte scellée · Ils fuient ^nabc123\n- 21:20 · (hors scène) · Pause ^ndef456\n- 21:30 · La crypte · Le liche ^nghi789\n`,
+    )
+  })
+
+  it('skips an ID already there, in the journal or earlier in the list', () => {
+    const once = appendLine('', two, 2)
+    expect(appendLines(once, [note, two, { ...note, text: 'autre' }], 2)).toBe(
+      `${once}- 21:14 · La porte scellée · Ils fuient ^nabc123\n`,
+    )
+    expect(appendLines(once, [two], 2)).toBe(once)
+  })
+
+  it('starts a new journal with its properties once, and changes nothing without notes', () => {
+    expect(appendLines('', [note, two], 1)).toBe(`${appendLine('', note, 1)}- 21:20 · (hors scène) · Pause ^ndef456\n`)
+    expect(appendLines('x\n', [], 1)).toBe('x\n')
   })
 })

@@ -8,6 +8,7 @@ import { createDriveVaultReader } from './adapters/drive/driveVaultReader'
 import { createDriveVaultWriter } from './adapters/drive/driveVaultWriter'
 import { createGoogleAuth } from './adapters/google-auth/googleAuth'
 import { createIndexedDbFileCache } from './adapters/indexeddb/indexedDbFileCache'
+import { createIndexedDbNoteOutbox } from './adapters/indexeddb/indexedDbNoteOutbox'
 import { createSessionApp } from './app/session'
 import { SessionPage } from './ui/pages/SessionPage'
 import './ui/styles/global.scss'
@@ -21,6 +22,7 @@ const app = createSessionApp({
   auth,
   vault: createDriveVaultReader(auth),
   writer: createDriveVaultWriter(auth),
+  outbox: createIndexedDbNoteOutbox(),
   cache: createIndexedDbFileCache(),
   state: createLocalStorageState(),
   lock: createNavigatorTabLock(),

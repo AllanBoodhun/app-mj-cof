@@ -25,6 +25,16 @@ function fakeFetch(status: number, body: unknown) {
   return { fn, calls }
 }
 
+/** A Drive that never answers, as `fetch` does: only an abort of the request's signal ends it. */
+const silentFetch = (seen: Array<AbortSignal | undefined>) =>
+  ((_url: string, init?: RequestInit) => {
+    seen.push(init?.signal ?? undefined)
+    return new Promise<Response>((_resolve, reject) => {
+      if (init?.signal?.aborted) reject(new DOMException('The operation was aborted.', 'AbortError'))
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')))
+    })
+  }) as typeof fetch
+
 describe('driveVaultWriter', () => {
   it('creates a text file by a multipart upload in the given folder', async () => {
     const fetch = fakeFetch(200, { id: 'f1', name: 'Journal.md', mimeType: 'text/markdown', md5Checksum: 'abc' })
@@ -111,5 +121,19 @@ describe('driveVaultWriter', () => {
     await expect(createDriveVaultWriter(auth(), failing).createText('d', 'Journal.md', 'x')).rejects.toMatchObject({
       kind: 'offline',
     })
+  })
+
+  it('passes the signal to fetch: an aborted write or creation fails as offline', async () => {
+    const seen: Array<AbortSignal | undefined> = []
+    const writer = createDriveVaultWriter(auth(), silentFetch(seen))
+    const controller = new AbortController()
+    const writing = writer.writeText('j', 'x', { signal: controller.signal })
+    const creating = writer.createText('d', 'Journal.md', 'x', { journalMark: true, signal: controller.signal })
+    await Promise.resolve()
+    await Promise.resolve()
+    controller.abort()
+    await expect(writing).rejects.toMatchObject({ kind: 'offline' })
+    await expect(creating).rejects.toMatchObject({ kind: 'offline' })
+    expect(seen).toEqual([controller.signal, controller.signal])
   })
 })

@@ -19,6 +19,16 @@ const auth = (): AuthSession & { invalidated: boolean } => {
 const reply = (status: number, body: unknown) => async () =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
+/** A Drive that never answers, as `fetch` does: only an abort of the request's signal ends it. */
+const silentFetch = (seen: Array<AbortSignal | undefined>) =>
+  ((_url: string, init?: RequestInit) => {
+    seen.push(init?.signal ?? undefined)
+    return new Promise<Response>((_resolve, reject) => {
+      if (init?.signal?.aborted) reject(new DOMException('The operation was aborted.', 'AbortError'))
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')))
+    })
+  }) as typeof fetch
+
 async function kindOf(status: number, body: unknown) {
   const reader = createDriveVaultReader(auth(), reply(status, body) as typeof fetch)
   try {
@@ -159,5 +169,19 @@ describe('driveVaultReader', () => {
     await expect(bare.listChanges('old')).rejects.toMatchObject({ kind: 'forbidden' })
     const expired = createDriveVaultReader(auth(), reply(401, {}) as typeof fetch)
     await expect(expired.listChanges('old')).rejects.toMatchObject({ kind: 'auth-expired' })
+  })
+
+  it('passes the signal to fetch: an aborted read or listing fails as offline', async () => {
+    const seen: Array<AbortSignal | undefined> = []
+    const reader = createDriveVaultReader(auth(), silentFetch(seen))
+    const controller = new AbortController()
+    const reading = reader.readText('j', { signal: controller.signal })
+    const listing = reader.listChildren('f', { signal: controller.signal })
+    await Promise.resolve()
+    await Promise.resolve()
+    controller.abort()
+    await expect(reading).rejects.toMatchObject({ kind: 'offline' })
+    await expect(listing).rejects.toMatchObject({ kind: 'offline' })
+    expect(seen).toEqual([controller.signal, controller.signal])
   })
 })

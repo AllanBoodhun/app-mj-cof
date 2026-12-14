@@ -10,10 +10,15 @@ export interface VaultEntry {
   journalMark?: boolean
 }
 
+/** Lets a caller abort the requests of a call; an aborted call fails as `offline`. Ignored by local sources. */
+export interface RequestOptions {
+  signal?: AbortSignal
+}
+
 /** Read-only access to the vault (R1). Failures are thrown as `VaultError`. */
 export interface VaultReader {
-  listChildren(folderId: string): Promise<VaultEntry[]>
-  readText(fileId: string): Promise<string>
+  listChildren(folderId: string, options?: RequestOptions): Promise<VaultEntry[]>
+  readText(fileId: string, options?: RequestOptions): Promise<string>
 }
 
 /** One change reported by the change feed (Drive `changes.list`). */

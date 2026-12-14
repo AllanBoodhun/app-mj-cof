@@ -91,3 +91,11 @@ export function appendLine(text: string, note: JournalNote, sessionNumber: numbe
   const head = base.endsWith('\n') ? base : base + eol
   return `${head}${formatJournalLine(note)}${eol}`
 }
+
+/**
+ * The journal with the lines of `notes` added at the end, in their order (AD-9):
+ * a note whose ID is already there, in the text or earlier in `notes`, is skipped.
+ */
+export function appendLines(text: string, notes: readonly JournalNote[], sessionNumber: number): string {
+  return notes.reduce((next, note) => appendLine(next, note, sessionNumber), text)
+}

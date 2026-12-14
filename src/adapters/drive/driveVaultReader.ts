@@ -8,11 +8,12 @@ const CHANGES_API = 'https://www.googleapis.com/drive/v3/changes'
 /** Read-only Drive v3 access (R1): only GET requests are ever sent. */
 export function createDriveVaultReader(auth: AuthSession, fetchFn: typeof fetch = fetch): VaultReader & VaultChanges {
   /** `refusedToken`: a 400 or 404 means Drive refuses the page token, reported as `not-found` (see `VaultChanges`). */
-  async function get(url: string, refusedToken = false): Promise<Response> {
+  async function get(url: string, refusedToken = false, signal?: AbortSignal): Promise<Response> {
     const token = await auth.getToken()
     let response: Response
     try {
-      response = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` } })
+      // An aborted request rejects here too: it is `offline`, like a network failure.
+      response = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` }, signal })
     } catch (error) {
       throw new VaultError('offline', error instanceof Error ? error.message : String(error))
     }
@@ -27,7 +28,7 @@ export function createDriveVaultReader(auth: AuthSession, fetchFn: typeof fetch 
   }
 
   return {
-    async listChildren(folderId) {
+    async listChildren(folderId, options) {
       const entries: VaultEntry[] = []
       let pageToken: string | undefined
       do {
@@ -39,7 +40,7 @@ export function createDriveVaultReader(auth: AuthSession, fetchFn: typeof fetch 
           includeItemsFromAllDrives: 'true',
         })
         if (pageToken) params.set('pageToken', pageToken)
-        const data = (await (await get(`${API}?${params}`)).json()) as {
+        const data = (await (await get(`${API}?${params}`, false, options?.signal)).json()) as {
           nextPageToken?: string
           files?: DriveFile[]
         }
@@ -49,8 +50,8 @@ export function createDriveVaultReader(auth: AuthSession, fetchFn: typeof fetch 
       return entries
     },
 
-    async readText(fileId) {
-      const response = await get(`${API}/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`)
+    async readText(fileId, options) {
+      const response = await get(`${API}/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, false, options?.signal)
       return response.text()
     },
 

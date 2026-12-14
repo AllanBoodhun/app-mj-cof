@@ -17,6 +17,7 @@ export function createDriveVaultWriter(auth: AuthSession, fetchFn: typeof fetch 
     const token = await auth.getToken()
     let response: Response
     try {
+      // An aborted request rejects here too (`init.signal`): it is `offline`, like a network failure.
       response = await fetchFn(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } })
     } catch (error) {
       throw new VaultError('offline', error instanceof Error ? error.message : String(error))
@@ -53,6 +54,7 @@ export function createDriveVaultWriter(auth: AuthSession, fetchFn: typeof fetch 
       })
       const response = await send(`${UPLOAD_API}?${params}`, {
         method: 'POST',
+        signal: options?.signal,
         headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
         body,
       })
@@ -61,12 +63,13 @@ export function createDriveVaultWriter(auth: AuthSession, fetchFn: typeof fetch 
       return toVaultEntry({ ...file, id: file.id, name: file.name ?? name })
     },
 
-    async writeText(fileId, text) {
+    async writeText(fileId, text, options) {
       const params = new URLSearchParams({ uploadType: 'media', supportsAllDrives: 'true', fields: 'id' })
       await send(`${UPLOAD_API}/${encodeURIComponent(fileId)}?${params}`, {
         method: 'PATCH',
         headers: { 'Content-Type': `${TEXT_MIME}; charset=UTF-8` },
         body: text,
+        signal: options?.signal,
       })
     },
 

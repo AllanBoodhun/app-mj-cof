@@ -8,6 +8,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../../../adapters/local/localVaultReader'
 import { createMemoryFileCache } from '../../../adapters/memory/memoryFileCache'
 import { createMemoryLocalState } from '../../../adapters/memory/memoryLocalState'
+import { createMemoryNoteOutbox } from '../../../adapters/memory/memoryNoteOutbox'
 import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
 import { createSessionApp, type PollState } from '../../../app/session'
@@ -51,6 +52,7 @@ async function mountedPage() {
   const changes = createMemoryVaultChanges()
   const reader = localVaultReader(dir)
   const app = createSessionApp({
+    outbox: createMemoryNoteOutbox(),
     auth: { getToken: async () => 'token', signIn: async () => {}, isSignedIn: () => true, invalidate: () => {} },
     vault: { ...reader, startPageToken: changes.startPageToken, listChanges: changes.listChanges },
     cache: createMemoryFileCache(),

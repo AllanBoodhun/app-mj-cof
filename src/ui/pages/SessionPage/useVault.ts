@@ -36,13 +36,17 @@ export function useVault(app: SessionApp) {
     [app],
   )
 
-  // Re-render when the network drops or returns; the background refresh below also listens to `online`.
+  // Re-render when the network drops or returns, and send the waiting notes when it returns;
+  // the background refresh below also listens to `online`.
   useEffect(() => {
     const update = () => {
       const online = app.isOnline()
       setBrowserOnline(online)
+      if (!online) return
       // A past offline failure no longer describes the network once it is back.
-      if (online) setSyncError((error) => (error?.kind === 'offline' ? null : error))
+      setSyncError((error) => (error?.kind === 'offline' ? null : error))
+      // The notes kept while offline go now (AD-9), signed in or not: a failure keeps them.
+      void app.sendNotes()
     }
     window.addEventListener('online', update)
     window.addEventListener('offline', update)

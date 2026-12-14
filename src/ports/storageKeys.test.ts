@@ -16,5 +16,6 @@ describe('storage keys', () => {
     expect(keys.SYNC_DIAGNOSTICS_KEY).toBe('sync-diagnostics')
     expect(keys.SCOPE_FOLDERS_KEY).toBe('scope-folders')
     expect(keys.CHANGES_TOKEN_KEY).toBe('changes-token')
+    expect(keys.NOTE_OUTBOX_DATABASE).toBe('cof-mj-notes')
   })
 })

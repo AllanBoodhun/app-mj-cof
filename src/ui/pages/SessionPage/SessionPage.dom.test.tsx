@@ -8,6 +8,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../../../adapters/local/localVaultReader'
 import { createMemoryFileCache } from '../../../adapters/memory/memoryFileCache'
 import { createMemoryLocalState } from '../../../adapters/memory/memoryLocalState'
+import { createMemoryNoteOutbox } from '../../../adapters/memory/memoryNoteOutbox'
 import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
 import { createSessionApp, type PollState } from '../../../app/session'
@@ -88,6 +89,7 @@ async function mount({ prepare, signedIn: startSignedIn = true }: MountOptions =
   let signInFailing = false
   const reader = localVaultReader(dir)
   const app = createSessionApp({
+    outbox: createMemoryNoteOutbox(),
     auth: {
       getToken: async () => 'token',
       signIn: async () => {

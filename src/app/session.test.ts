@@ -7,6 +7,7 @@ import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultRea
 import { localVaultWriter } from '../adapters/local/localVaultWriter'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
 import { createMemoryLocalState, createMemoryLocalStore } from '../adapters/memory/memoryLocalState'
+import { createMemoryNoteOutbox } from '../adapters/memory/memoryNoteOutbox'
 import { createMemoryTabLock } from '../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges, noVaultChanges } from '../adapters/memory/memoryVaultChanges'
 import {
@@ -44,6 +45,7 @@ const appWith = (
   auth = fakeAuth(async () => {}),
 ) =>
   createSessionApp({
+    outbox: createMemoryNoteOutbox(),
     auth,
     vault: { ...noVaultChanges(), ...vault },
     cache,
@@ -232,7 +234,7 @@ describe('createSessionApp: root folder', () => {
 
 /** A tab of the app on the example vault: its own session app over a storage and a lock shared with the other tabs. */
 async function openTab(state: LocalState, lock: TabLock, cache: FileCache) {
-  const app = createSessionApp({ auth: fakeAuth(async () => {}), vault: failingVault(new VaultError('offline')), cache, state, lock })
+  const app = createSessionApp({ outbox: createMemoryNoteOutbox(), auth: fakeAuth(async () => {}), vault: failingVault(new VaultError('offline')), cache, state, lock })
   const roles: TabRole[] = []
   const release = app.lead((role) => roles.push(role))
   const preparation = (await app.loadFromCache()).preparation as OpenedPreparation
@@ -343,7 +345,7 @@ describe('createSessionApp: background refresh', () => {
     }
     const cache = createMemoryFileCache()
     const auth = fakeAuth(async () => {})
-    const app = createSessionApp({ auth, vault, cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
+    const app = createSessionApp({ outbox: createMemoryNoteOutbox(), auth, vault, cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
     expect(await app.sync(LOCAL_ROOT_ID)).toMatchObject({ status: 'ok' })
     const reset = () => {
       calls.listChildren = 0
@@ -436,7 +438,7 @@ describe('createSessionApp: background refresh', () => {
     const before = await tab.cache.list()
     const token = await tab.cache.getMeta(CHANGES_TOKEN_KEY)
     const offline = failingVault(new VaultError('offline', 'Failed to fetch'))
-    const cut = createSessionApp({ auth: tab.auth, vault: offline, cache: tab.cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
+    const cut = createSessionApp({ outbox: createMemoryNoteOutbox(), auth: tab.auth, vault: offline, cache: tab.cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
 
     expect(await cut.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'error', kind: 'offline' })
     expect(await tab.cache.list()).toEqual(before)
@@ -473,7 +475,7 @@ describe('createSessionApp: background refresh', () => {
   it('Jeton expiré: reports auth-expired and forgets the Google token', async () => {
     const tab = await syncedTab()
     const expired = failingVault(new VaultError('auth-expired'))
-    const cut = createSessionApp({ auth: tab.auth, vault: expired, cache: tab.cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
+    const cut = createSessionApp({ outbox: createMemoryNoteOutbox(), auth: tab.auth, vault: expired, cache: tab.cache, state: createMemoryLocalState(), lock: createMemoryTabLock() })
     expect(await cut.poll(LOCAL_ROOT_ID)).toMatchObject({ status: 'error', kind: 'auth-expired' })
     expect(tab.auth.invalidate).not.toHaveBeenCalled()
   })
@@ -557,6 +559,7 @@ describe('createSessionApp: background refresh keeps the reading still (story 12
     const changes = createMemoryVaultChanges()
     const state = createMemoryLocalState()
     const app = createSessionApp({
+      outbox: createMemoryNoteOutbox(),
       auth: fakeAuth(async () => {}),
       vault: { ...local, startPageToken: changes.startPageToken, listChanges: changes.listChanges },
       cache: createMemoryFileCache(),
@@ -746,7 +749,7 @@ describe('createSessionApp: current session (AD-10)', () => {
   const ALLAN = { [`${PU}/Aventure.md`]: 'a', ...session(1), ...session(2), ...session(3), ...session(4), ...session(5, true) }
   /** A tab that asks to lead: it leads unless another tab holds the same lock. */
   const tab = (reader: VaultReader, state: LocalState, cache: FileCache, lock: TabLock = createMemoryTabLock()) => {
-    const app = createSessionApp({ auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache, state, lock })
+    const app = createSessionApp({ outbox: createMemoryNoteOutbox(), auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache, state, lock })
     app.lead(() => undefined)
     return app
   }
@@ -783,6 +786,7 @@ describe('createSessionApp: current session (AD-10)', () => {
     const vault = memoryVault(ALLAN)
     const changes = createMemoryVaultChanges()
     const app = createSessionApp({
+      outbox: createMemoryNoteOutbox(),
       auth: fakeAuth(async () => {}),
       vault: { ...vault.reader, startPageToken: changes.startPageToken, listChanges: changes.listChanges },
       cache: createMemoryFileCache(),
@@ -863,7 +867,7 @@ describe('createSessionApp: current session (AD-10)', () => {
     const store = createMemoryLocalStore()
     const lock = createMemoryTabLock()
     const cache = createMemoryFileCache()
-    const leader = createSessionApp({ auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache, state: store.tab(), lock })
+    const leader = createSessionApp({ outbox: createMemoryNoteOutbox(), auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache, state: store.tab(), lock })
     const closeLeader = leader.lead(() => undefined)
     await leader.sync(LOCAL_ROOT_ID)
     await leader.chooseSession(4)
@@ -885,7 +889,7 @@ describe('createSessionApp: current session (AD-10)', () => {
     const store = createMemoryLocalStore()
     const lock = createMemoryTabLock()
     const cache = createMemoryFileCache()
-    const leader = createSessionApp({ auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache, state: store.tab(), lock })
+    const leader = createSessionApp({ outbox: createMemoryNoteOutbox(), auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache, state: store.tab(), lock })
     const closeLeader = leader.lead(() => undefined)
     await leader.sync(LOCAL_ROOT_ID)
     await leader.chooseSession(4)
@@ -905,7 +909,7 @@ describe('createSessionApp: current session (AD-10)', () => {
     const { reader } = memoryVault(ALLAN)
     const state = createMemoryLocalState()
     state.set(currentSessionKey('Port Ulysse'), '3')
-    const pending = createSessionApp({ auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache: createMemoryFileCache(), state, lock: createMemoryTabLock() })
+    const pending = createSessionApp({ outbox: createMemoryNoteOutbox(), auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache: createMemoryFileCache(), state, lock: createMemoryTabLock() })
     await pending.sync(LOCAL_ROOT_ID)
     expect(shown(await pending.chooseSession(2))).toBe(2)
     expect(state.get(currentSessionKey('Port Ulysse'))).toBe('3')

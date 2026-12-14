@@ -1,0 +1,125 @@
+import { isVaultError, type FileCache, type NoteOutbox, type QueuedNote, type VaultReader, type VaultWriter } from '../ports'
+import { addNotes, type NotesSent, type SentNote } from './notes'
+
+/** A write of the outbox without answer after this long is aborted, its requests with it (C5). */
+export const NOTE_SEND_TIMEOUT_MS = 20_000
+
+export interface NoteSenderDeps {
+  outbox: NoteOutbox
+  vault: VaultReader
+  writer?: VaultWriter
+  /** Gives the root the shown files come from. */
+  cache: FileCache
+  /** True when this tab may write now (leads, has a writer, is online); else why the notes wait. */
+  canSend: () => true | 'offline' | 'forbidden'
+}
+
+/** The notes of `notes` by session, each session in the order of its first note, each note in its order. */
+function bySession(notes: readonly QueuedNote[]): QueuedNote[][] {
+  const groups = new Map<string, QueuedNote[]>()
+  for (const note of notes) {
+    // A JSON pair: no adventure or folder name can make two sessions meet.
+    const key = JSON.stringify([note.session.adventure, note.session.sessionFolder])
+    groups.set(key, [...(groups.get(key) ?? []), note])
+  }
+  return [...groups.values()]
+}
+
+/**
+ * The one sender of the outbox (AD-9), in the tab that leads (AD-10): it
+ * writes each session's waiting notes in one write, then forgets only the
+ * notes read back in the journal. One pass at a time: two writes never cross.
+ * Each write is aborted after `NOTE_SEND_TIMEOUT_MS`, so that a silent Drive
+ * never holds the notes behind it.
+ */
+export function createNoteSender({ outbox, vault, writer, cache, canSend }: NoteSenderDeps) {
+  const waiting = new Map<string, Array<(result: SentNote) => void>>()
+  let running: Promise<void> | null = null
+  let again = false
+
+  function publish(ids: readonly string[], result: SentNote) {
+    for (const id of ids) {
+      for (const resolve of waiting.get(id) ?? []) resolve(result)
+      waiting.delete(id)
+    }
+  }
+
+  /** `addNotes`, or every note missing as `offline` once its time ran out, its requests aborted. */
+  async function withDeadline(deps: { writer: VaultWriter; rootId: string }, notes: QueuedNote[]): Promise<NotesSent> {
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const expired = new Promise<NotesSent>((resolve) => {
+      timer = setTimeout(() => {
+        controller.abort()
+        resolve({ saved: [], missing: notes.map((note) => note.id), error: { kind: 'offline', detail: 'timeout' } })
+      }, NOTE_SEND_TIMEOUT_MS)
+    })
+    try {
+      return await Promise.race([addNotes({ vault, ...deps }, notes, controller.signal), expired])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  async function sendSession(deps: { writer: VaultWriter; rootId: string }, notes: QueuedNote[]) {
+    const allowed = canSend()
+    if (allowed !== true) return publish(notes.map((note) => note.id), { status: 'pending', kind: allowed })
+    const sent = await withDeadline(deps, notes)
+    // Not forgotten if the outbox fails here: the next pass finds them in the journal and forgets them then.
+    if (sent.saved.length > 0) await outbox.remove(sent.saved).catch(() => undefined)
+    publish(sent.saved, { status: 'saved' })
+    publish(sent.missing, { status: 'pending', kind: sent.error?.kind ?? 'not-found' })
+  }
+
+  async function pass() {
+    let notes: QueuedNote[] = []
+    try {
+      notes = await outbox.list()
+      if (notes.length === 0) return
+      const allowed = canSend()
+      if (allowed !== true || !writer) {
+        return publish(notes.map((note) => note.id), { status: 'pending', kind: allowed === true ? 'forbidden' : allowed })
+      }
+      // The root the shown files come from (not the chosen one, which may differ after a failed sync).
+      const rootId = await cache.getRootId()
+      if (!rootId) return publish(notes.map((note) => note.id), { status: 'pending', kind: 'not-found' })
+      for (const group of bySession(notes)) await sendSession({ writer, rootId }, group)
+    } catch (error) {
+      // The outbox or the cache failed: every note heard of waits for the next pass.
+      const ids = notes.length > 0 ? notes.map((note) => note.id) : [...waiting.keys()]
+      // Not a network failure: only a vault error keeps its own kind.
+      publish(ids, { status: 'pending', kind: isVaultError(error) ? error.kind : 'storage' })
+    }
+  }
+
+  return {
+    /**
+     * Sends the waiting notes. Called during a pass, runs one more pass after
+     * it (the note just added may have been listed too late). Never rejects.
+     */
+    send(): Promise<void> {
+      if (running) {
+        again = true
+        return running
+      }
+      running = (async () => {
+        try {
+          do {
+            again = false
+            await pass()
+          } while (again)
+        } finally {
+          running = null
+        }
+      })()
+      return running
+    },
+
+    /** The result of the first pass that handles the note `id`. */
+    result(id: string): Promise<SentNote> {
+      return new Promise((resolve) => waiting.set(id, [...(waiting.get(id) ?? []), resolve]))
+    },
+  }
+}
+
+export type NoteSender = ReturnType<typeof createNoteSender>
