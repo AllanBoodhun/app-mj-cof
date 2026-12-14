@@ -43,10 +43,12 @@ export function createIndexedDbNoteOutbox(): NoteOutbox {
       await tx.done
     },
     async persist() {
+      const storage = globalThis.navigator?.storage
+      if (typeof storage?.persist !== 'function') return 'unsupported'
       try {
-        return (await globalThis.navigator?.storage?.persist?.()) ?? false
+        return (await storage.persist()) ? 'granted' : 'refused'
       } catch {
-        return false
+        return 'unsupported'
       }
     },
   }

@@ -9,6 +9,8 @@ export interface StatusLineInput {
   syncing: boolean
   signedIn: boolean
   diagnostics: number
+  /** Notes waiting in the outbox of the leading tab; `overdue` once the oldest has waited more than 5 min. */
+  notes: { count: number; overdue: boolean }
 }
 
 export type StatusLineKind = 'offline' | 'read-error' | 'sign-in-error' | 'refreshing' | 'signed-out' | 'diagnostics' | 'up-to-date'
@@ -21,9 +23,23 @@ export interface StatusLineState {
   action?: 'reconnect' | 'retry' | 'sign-in'
 }
 
-/** The state shown by the status line: the first that applies, in this order. */
-export function statusLineState({ online, syncError, signInError, syncing, signedIn, diagnostics }: StatusLineInput): StatusLineState {
-  if (!online) return { kind: 'offline', tone: 'info', text: STATUS_LINE.offline }
+/**
+ * The state shown by the status line: the first that applies, in this order. Once a
+ * note has waited more than 5 min, the text starts with the count of the waiting notes.
+ */
+export function statusLineState({ notes, ...input }: StatusLineInput): StatusLineState {
+  if (notes.count === 0) return baseState(input, false)
+  if (!notes.overdue) return baseState(input, true)
+  const state = baseState(input, false)
+  const text = state.kind === 'offline' ? STATUS_LINE.readErrors.offline : state.text
+  return { ...state, text: STATUS_LINE.pendingNotes(notes.count) + text }
+}
+
+function baseState(
+  { online, syncError, signInError, syncing, signedIn, diagnostics }: Omit<StatusLineInput, 'notes'>,
+  notesWaiting: boolean,
+): StatusLineState {
+  if (!online) return { kind: 'offline', tone: 'info', text: notesWaiting ? STATUS_LINE.offlineNotes : STATUS_LINE.offline }
   if (syncError) {
     return {
       kind: 'read-error',

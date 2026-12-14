@@ -20,6 +20,7 @@ import { SessionNotices } from './SessionNotices'
 import { SignInNotice } from './SignInNotice'
 import { STATUS_SHEET_KEY, useEntitySheet } from './useEntitySheet'
 import { useNotesBar } from './useNotesBar'
+import { usePendingNotes, withStorageDiagnostic } from './usePendingNotes'
 import { useSceneScroll } from './useSceneScroll'
 import { useSearch } from './useSearch'
 import { useSceneState } from './useSceneState'
@@ -44,6 +45,7 @@ export function SessionPage({ app }: SessionPageProps) {
   const session = sessionIdentity(snapshot?.preparation)
   const scenes = useSceneState(app, snapshot?.preparation, readingRef, session)
   const notesBar = useNotesBar(app, snapshot?.preparation, scenes.playingScene, scenes.role)
+  const notes = usePendingNotes(app, scenes.role)
   const resolveLink = snapshot?.preparation?.resolveLink
   const links = useMemo<EntityLinks | null>(
     () => (resolveLink ? { resolve: resolveLink, open: entitySheet.open } : null),
@@ -81,6 +83,7 @@ export function SessionPage({ app }: SessionPageProps) {
   }
 
   const preparation = snapshot.preparation
+  const shown = withStorageDiagnostic(snapshot, notes.storageRefused)
 
   return (
     <EntityLinksContext value={links}>
@@ -113,8 +116,9 @@ export function SessionPage({ app }: SessionPageProps) {
           // Without a preparation there is no reading to keep in place: the header stays empty.
           preparation && (
             <SessionNotices
-              snapshot={snapshot}
+              snapshot={shown}
               vault={vault}
+              notes={notes}
               scenes={scenes}
               onReturn={() => scenes.playing && scrollToScene(scenes.playing.number)}
               onDetails={(button) => entitySheet.open(STATUS_SHEET_KEY, button)}
@@ -125,7 +129,7 @@ export function SessionPage({ app }: SessionPageProps) {
           preparation ? (
             <ReadingColumn preparation={preparation.content} renderBlocks={renderBlocks} />
           ) : (
-            <VaultStatus snapshot={snapshot} vault={vault} />
+            <VaultStatus snapshot={shown} vault={vault} />
           )
         }
         readingFooter={notesBar && <NotesBar {...notesBar} />}
@@ -135,7 +139,7 @@ export function SessionPage({ app }: SessionPageProps) {
               preparation={preparation}
               entitySheet={entitySheet}
               renderBlocks={renderBlocks}
-              status={<VaultStatus snapshot={snapshot} vault={vault} onClose={entitySheet.close} backRef={entitySheet.backRef} />}
+              status={<VaultStatus snapshot={shown} vault={vault} onClose={entitySheet.close} backRef={entitySheet.backRef} />}
             />
           )
         }

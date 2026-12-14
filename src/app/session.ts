@@ -2,6 +2,7 @@ import type { AuthSession, FileCache, LocalState, NoteOutbox, TabLock, VaultChan
 import { createCurrentSession } from './currentSession'
 import { toErrorState, type ErrorState } from './errorState'
 import { createNoteSender } from './noteSender'
+import { createNoteWatch } from './noteWatch'
 import type { FrozenNote, NoteResult, SentNote } from './notes'
 import { createSceneTracker, type TabRole } from './sceneTracker'
 import { createSessionSync } from './sessionSync'
@@ -12,10 +13,11 @@ export type { RuleCard, RuleHit } from '../domain/ruleSearch'
 export type { SessionCard, SessionHit } from '../domain/sessionSearch'
 export type { CardOf, SearchHit } from './search'
 export { syntheticKey } from '../domain/cardKeys'
-export type { VaultErrorKind } from '../ports'
+export type { StoragePersistence, VaultErrorKind } from '../ports'
 export { cleanSceneTitle } from '../domain/journal'
 export { freezeNote, type FrozenNote, type NoteFailureKind, type NoteResult, type NoteSession, type SentNote } from './notes'
 export { NOTE_SEND_TIMEOUT_MS } from './noteSender'
+export type { PendingNotes } from './noteWatch'
 export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
 export type { PollState, SyncState } from './sessionSync'
 export { sameContent, type OpenedPreparation, type SessionChoice, type VaultSnapshot } from './snapshot'
@@ -54,18 +56,14 @@ export function createSessionApp({ auth, vault, writer, outbox, cache, state, lo
   const { savedRootFolder, sync, poll } = createSessionSync({ vault, cache, state, snapshot, pollSnapshot })
   const leads = () => Boolean(writer) && sceneTracker.role() === 'leader'
   const canSend = () => (!leads() ? 'forbidden' : isOnline() ? true : 'offline') as true | 'offline' | 'forbidden'
-  const sender = createNoteSender({ outbox, vault, writer, cache, canSend })
-  /** `navigator.storage.persist()`, asked once, at the first note (AD-9). */
-  let persisted: Promise<boolean> | null = null
+  const watch = createNoteWatch(outbox)
+  const sender = createNoteSender({ outbox, vault, writer, cache, canSend, onPass: watch.notify })
 
   return {
     /** Scene being played and leading tab (AD-10). */
     ...sceneTracker,
 
-    /**
-     * Asks to lead the session; `onRole` hears each change of role. A tab that
-     * becomes the leader keeps on the device the session it has fixed (AD-10).
-     */
+    /** Asks to lead the session; `onRole` hears each change of role. A new leader keeps its fixed session (AD-10). */
     lead(onRole: (role: TabRole) => void): () => void {
       return sceneTracker.lead((role) => {
         if (role === 'leader') current.keep()
@@ -74,6 +72,9 @@ export function createSessionApp({ auth, vault, writer, outbox, cache, state, lo
         if (role === 'leader') void sender.send()
       })
     },
+
+    /** The outbox seen by the status line: waiting notes, the answer to keep it, and its changes. */
+    notes: { pending: watch.pending, storage: watch.storage, subscribe: watch.subscribe },
 
     isSignedIn: () => auth.isSignedIn(),
     isOnline,
@@ -90,9 +91,8 @@ export function createSessionApp({ auth, vault, writer, outbox, cache, state, lo
     savedRootFolder,
 
     /**
-     * Shows what the device already has, without waiting for Drive or Google:
-     * the kept session, else the proposed one. Not fixed yet: the first sync
-     * fixes it (and keeps it, in the leading tab).
+     * Shows what the device already has, without waiting for Drive or Google: the kept
+     * session, else the proposed one. Not fixed yet: the first sync fixes it (and keeps it).
      */
     loadFromCache: () => snapshot(false),
 
@@ -130,7 +130,8 @@ export function createSessionApp({ auth, vault, writer, outbox, cache, state, lo
      */
     async addNote(note: FrozenNote): Promise<NoteAdded> {
       if (!leads()) return { status: 'failed', kind: 'forbidden' }
-      persisted ??= outbox.persist().catch(() => false)
+      // Asked once, at the first note, never at start-up (AD-9).
+      watch.askToKeep()
       try {
         await outbox.add({ ...note, queuedAt: Date.now() })
       } catch (error) {
@@ -138,6 +139,7 @@ export function createSessionApp({ auth, vault, writer, outbox, cache, state, lo
       }
       const result = sender.result(note.id)
       void sender.send()
+      watch.notify()
       return { status: 'queued', result }
     },
   }

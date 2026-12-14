@@ -52,14 +52,16 @@ describe('indexedDbNoteOutbox', () => {
     expect((await indexedDB.databases()).map((d) => d.name).sort()).toEqual(['cof-mj-notes', 'cof-mj-v0', 'cof-mj-v1'])
   })
 
-  it('asks the browser to keep its storage; false without the API or when refused', async () => {
+  it('asks the browser to keep its storage: granted, refused, or unsupported without the API or when asking fails', async () => {
     const persist = vi.fn(async () => true)
     vi.stubGlobal('navigator', { storage: { persist } })
-    expect(await createIndexedDbNoteOutbox().persist()).toBe(true)
+    expect(await createIndexedDbNoteOutbox().persist()).toBe('granted')
     expect(persist).toHaveBeenCalledTimes(1)
+    vi.stubGlobal('navigator', { storage: { persist: async () => false } })
+    expect(await createIndexedDbNoteOutbox().persist()).toBe('refused')
     vi.stubGlobal('navigator', { storage: { persist: async () => Promise.reject(new Error('refus')) } })
-    expect(await createIndexedDbNoteOutbox().persist()).toBe(false)
+    expect(await createIndexedDbNoteOutbox().persist()).toBe('unsupported')
     vi.stubGlobal('navigator', {})
-    expect(await createIndexedDbNoteOutbox().persist()).toBe(false)
+    expect(await createIndexedDbNoteOutbox().persist()).toBe('unsupported')
   })
 })

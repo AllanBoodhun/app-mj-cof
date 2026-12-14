@@ -62,10 +62,11 @@ interface SenderOptions {
   vault?: VaultReader
   writer?: VaultWriter
   canSend?: () => true | 'offline' | 'forbidden'
+  onPass?: () => void
 }
 
-function senderWith({ outbox, vault = localVaultReader(dir), writer = localVaultWriter(dir), canSend = () => true }: SenderOptions) {
-  return createNoteSender({ outbox, vault, writer, cache: createMemoryFileCache([], LOCAL_ROOT_ID), canSend })
+function senderWith({ outbox, vault = localVaultReader(dir), writer = localVaultWriter(dir), canSend = () => true, onPass }: SenderOptions) {
+  return createNoteSender({ outbox, vault, writer, cache: createMemoryFileCache([], LOCAL_ROOT_ID), canSend, onPass })
 }
 
 async function outboxOf(...notes: QueuedNote[]) {
@@ -321,6 +322,24 @@ describe('noteSender', () => {
       const outbox = await outboxOf(queued('Vite'))
       await senderWith({ outbox }).send()
       expect(vi.getTimerCount()).toBe(0)
+    })
+  })
+
+  describe('onPass (story 3.15)', () => {
+    it('is heard after each pass, once the outbox has changed', async () => {
+      const outbox = await outboxOf(queued('Un'))
+      const seen: number[] = []
+      const sender = senderWith({ outbox, onPass: () => void outbox.list().then((notes) => seen.push(notes.length)) })
+      await sender.send()
+      await until(() => seen.length === 1)
+      expect(seen).toEqual([0])
+    })
+
+    it('is heard after a pass that sends nothing: offline, or an empty outbox', async () => {
+      const onPass = vi.fn()
+      await senderWith({ outbox: await outboxOf(queued('Un')), canSend: () => 'offline', onPass }).send()
+      await senderWith({ outbox: await outboxOf(), onPass }).send()
+      expect(onPass).toHaveBeenCalledTimes(2)
     })
   })
 })

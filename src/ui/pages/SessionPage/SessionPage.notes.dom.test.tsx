@@ -12,9 +12,10 @@ import { createMemoryLocalStore } from '../../../adapters/memory/memoryLocalStat
 import { createMemoryNoteOutbox } from '../../../adapters/memory/memoryNoteOutbox'
 import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
-import { createSessionApp, NOTE_SEND_TIMEOUT_MS, type FrozenNote, type NoteAdded, type PollState, type VaultErrorKind } from '../../../app/session'
-import { LEAD_LOCK, playingSceneKey, VaultError, type NoteOutbox, type TabLock, type VaultWriter } from '../../../ports'
+import { createSessionApp, freezeNote, NOTE_SEND_TIMEOUT_MS, type FrozenNote, type NoteAdded, type PollState, type VaultErrorKind } from '../../../app/session'
+import { LEAD_LOCK, playingSceneKey, VaultError, type NoteOutbox, type QueuedNote, type TabLock, type VaultWriter } from '../../../ports'
 import {
+  DETAILS_LABEL,
   NOTE_FIELD_LABEL,
   NOTE_SAVED,
   NOTE_SENDING,
@@ -23,7 +24,10 @@ import {
   noteFailedLabel,
   PLAYING_TAG_LABEL,
   READ_ONLY_LABEL,
+  STATUS_LINE,
+  STORAGE_NOT_KEPT,
   UNTITLED_SCENE_LABEL,
+  VAULT_STATUS_TITLE,
 } from '../../labels'
 import { SessionPage } from './SessionPage'
 
@@ -174,7 +178,17 @@ async function mountedPage({ lock = createMemoryTabLock(), playing, prepare, out
     return input
   }
   const bar = () => field().closest('div')?.parentElement as HTMLElement
+  const header = column.previousElementSibling as HTMLElement
   return {
+    /** Text of the status line above the reading, the last child of the header. */
+    statusLine: () => header.children[2]?.querySelector('p')?.textContent ?? '',
+    /** Opens « État du grimoire » and gives its text. */
+    statusView() {
+      const details = [...header.querySelectorAll('button')].find((b) => b.textContent === DETAILS_LABEL)
+      act(() => details?.click())
+      const view = [...container.querySelectorAll('section')].find((section) => section.querySelector('h2')?.textContent === VAULT_STATUS_TITLE)
+      return view?.textContent ?? ''
+    },
     column,
     field,
     bar,
@@ -554,5 +568,89 @@ describe('SessionPage: the notes bar notes in session without moving the reading
     expect(page.field().value).toBe('Trois en cours')
     expect(await linesOf(page, 'Un')).toHaveLength(1)
     page.still()
+  })
+})
+
+describe('SessionPage: the waiting notes in the status line (story 3.15)', () => {
+  const MINUTE = 60_000
+  const UP_TO_DATE = STATUS_LINE.upToDate
+  /** A note of session 02 that entered the outbox at `queuedAt`. */
+  const waiting = (text: string, queuedAt: number): QueuedNote => ({
+    ...freezeNote({
+      session: { adventure: ADV_NAME, sessionNumber: 2, sessionFolder: '02 - La crypte' },
+      scene: null,
+      text,
+      now: new Date(queuedAt),
+    }),
+    queuedAt,
+  })
+
+  /** Waits for the first sync of the page to end. */
+  const synced = (page: Page) => until(async () => page.statusLine() !== STATUS_LINE.refreshing)
+
+  it('Hors ligne: the notes wait for the network; counted once the oldest has waited 5 min; both gone once it is read back', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    const page = await mountedPage({ playing: CEMETERY })
+    await synced(page)
+    expect(page.statusLine()).toBe(UP_TO_DATE)
+    page.setOnline(false)
+    expect(page.statusLine()).toBe(STATUS_LINE.offline)
+    page.type('Un')
+    page.press()
+    await page.sends()
+    expect(page.statusLine()).toBe('Le grimoire est hors de portée : tes notes attendent le retour du réseau.')
+
+    await act(() => vi.advanceTimersByTimeAsync(4 * MINUTE + 50_000))
+    await settle()
+    expect(page.statusLine()).toBe(STATUS_LINE.offlineNotes)
+    await act(() => vi.advanceTimersByTimeAsync(MINUTE))
+    await settle()
+    expect(page.statusLine()).toBe('1 note en attente · Le grimoire est hors de portée.')
+
+    page.type('Deux')
+    page.press()
+    await page.sends()
+    expect(page.statusLine()).toBe('2 notes en attente · Le grimoire est hors de portée.')
+
+    page.setOnline(true)
+    await until(async () => (await page.outbox.list()).length === 0)
+    await settle()
+    expect(page.statusLine()).toBe(UP_TO_DATE)
+    page.still()
+  })
+
+  it('Refus: the browser said no to keeping the outbox; one more point to check, in « État du grimoire »', async () => {
+    const page = await mountedPage({ outbox: createMemoryNoteOutbox([], 'refused') })
+    await synced(page)
+    expect(page.statusLine()).toBe(UP_TO_DATE)
+    page.type('Un')
+    page.press()
+    await page.sends()
+    expect(page.statusLine()).toBe('1 point à vérifier')
+    expect(page.statusView()).toContain(STORAGE_NOT_KEPT)
+    page.still()
+  })
+
+  it.each(['granted', 'unsupported'] as const)('Accepté, inconnu: %s gives no point to check', async (answer) => {
+    const page = await mountedPage({ outbox: createMemoryNoteOutbox([], answer) })
+    await synced(page)
+    page.type('Un')
+    page.press()
+    await page.sends()
+    expect(page.statusLine()).toBe(UP_TO_DATE)
+    expect(page.statusView()).not.toContain(STORAGE_NOT_KEPT)
+  })
+
+  it('Suiveur: a tab that does not lead shows neither the sentence nor the count', async () => {
+    const lock = createMemoryTabLock()
+    lock.acquire(LEAD_LOCK, { onLead: () => {}, onWait: () => {} })
+    const outbox = createMemoryNoteOutbox([waiting('Ancienne', Date.now() - 10 * MINUTE)])
+    const page = await mountedPage({ lock, outbox })
+    await synced(page)
+    expect(page.statusLine()).toBe(UP_TO_DATE)
+    page.setOnline(false)
+    await settle()
+    expect(page.statusLine()).toBe(STATUS_LINE.offline)
+    expect(await page.outbox.list()).toHaveLength(1)
   })
 })

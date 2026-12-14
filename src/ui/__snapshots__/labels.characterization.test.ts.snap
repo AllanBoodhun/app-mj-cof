@@ -54,6 +54,10 @@ exports[`characterization — labels > computed texts 1`] = `
     "1 point à vérifier",
     "2 points à vérifier",
   ],
+  "statusLinePendingNotes": [
+    "1 note en attente · ",
+    "3 notes en attente · ",
+  ],
 }
 `;
 
@@ -180,6 +184,8 @@ exports[`characterization — labels > constant texts 1`] = `
   "STATUS_LINE": {
     "diagnostics": [Function],
     "offline": "Hors ligne : tu lis la version gardée sur cet appareil.",
+    "offlineNotes": "Le grimoire est hors de portée : tes notes attendent le retour du réseau.",
+    "pendingNotes": [Function],
     "readErrors": {
       "auth-expired": "Ta session Google a expiré.",
       "forbidden": "Google refuse l’accès au dossier.",
@@ -193,6 +199,7 @@ exports[`characterization — labels > constant texts 1`] = `
     "upToDate": "Grimoire à jour",
   },
   "STATUS_SEPARATOR": " · ",
+  "STORAGE_NOT_KEPT": "Le navigateur n’a pas promis de garder les notes en attente : s’il manque de place, il pourrait les effacer avant leur envoi.",
   "TASK_DONE_LABEL": "fait",
   "TASK_TODO_LABEL": "à faire",
   "TITLE_SEPARATOR": " — ",

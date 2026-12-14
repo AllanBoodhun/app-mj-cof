@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { statusLineState, type StatusLineInput } from './statusLineState'
 
-const UP_TO_DATE: StatusLineInput = { online: true, syncError: null, signInError: null, syncing: false, signedIn: true, diagnostics: 0 }
+const NO_NOTES = { count: 0, overdue: false }
+const UP_TO_DATE: StatusLineInput = { online: true, syncError: null, signInError: null, syncing: false, signedIn: true, diagnostics: 0, notes: NO_NOTES }
 const state = (input: Partial<StatusLineInput>) => statusLineState({ ...UP_TO_DATE, ...input })
 
 describe('statusLineState', () => {
@@ -49,5 +50,61 @@ describe('statusLineState', () => {
       text: 'Hors ligne : tu lis la version gardée sur cet appareil.',
     })
     expect(state({ online: false }).action).toBeUndefined()
+  })
+
+  describe('notes waiting (story 3.15)', () => {
+    it('offline, recent notes: the notes wait for the network', () => {
+      expect(state({ online: false, notes: { count: 2, overdue: false } })).toEqual({
+        kind: 'offline',
+        tone: 'info',
+        text: 'Le grimoire est hors de portée : tes notes attendent le retour du réseau.',
+      })
+    })
+
+    it('offline, no note: the message of today', () => {
+      expect(state({ online: false }).text).toBe('Hors ligne : tu lis la version gardée sur cet appareil.')
+    })
+
+    it('offline, an old note: the count, then the short message', () => {
+      expect(state({ online: false, notes: { count: 3, overdue: true } })).toMatchObject({
+        kind: 'offline',
+        text: '3 notes en attente · Le grimoire est hors de portée.',
+      })
+      expect(state({ online: false, notes: { count: 1, overdue: true } }).text).toBe('1 note en attente · Le grimoire est hors de portée.')
+    })
+
+    it('online, an error: the count before the message, which keeps its action', () => {
+      expect(state({ syncError: { kind: 'auth-expired' }, notes: { count: 1, overdue: true } })).toEqual({
+        kind: 'read-error',
+        tone: 'warning',
+        text: '1 note en attente · Ta session Google a expiré.',
+        action: 'reconnect',
+      })
+      expect(state({ syncError: { kind: 'not-found' }, notes: { count: 2, overdue: true } })).toMatchObject({
+        text: '2 notes en attente · Dossier du vault introuvable.',
+        action: 'retry',
+      })
+    })
+
+    it('online, up to date: « 2 notes en attente · Grimoire à jour »', () => {
+      expect(state({ notes: { count: 2, overdue: true } })).toEqual({
+        kind: 'up-to-date',
+        tone: 'info',
+        text: '2 notes en attente · Grimoire à jour',
+      })
+    })
+
+    it('online, recent notes: nothing changes', () => {
+      expect(state({ notes: { count: 2, overdue: false } })).toEqual(state({}))
+      expect(state({ syncError: { kind: 'forbidden' }, notes: { count: 2, overdue: false } })).toEqual(state({ syncError: { kind: 'forbidden' } }))
+    })
+
+    it('the order of the other states is unchanged', () => {
+      expect(state({ online: false, syncError: { kind: 'forbidden' }, notes: { count: 1, overdue: true } }).kind).toBe('offline')
+      expect(state({ syncing: true, signedIn: false, notes: { count: 1, overdue: true } })).toMatchObject({
+        kind: 'refreshing',
+        text: '1 note en attente · Actualisation…',
+      })
+    })
   })
 })

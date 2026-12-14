@@ -11,6 +11,8 @@ export interface SessionNoticesProps {
   snapshot: VaultSnapshot
   vault: VaultState
   scenes: SceneState
+  /** Notes waiting in the outbox, as the leading tab shows them (none in any other tab). */
+  notes: { count: number; overdue: boolean }
   onReturn: () => void
   /** Opens « État du grimoire » in the panel; the button gets the focus back when it closes. */
   onDetails: (button: HTMLElement) => void
@@ -22,7 +24,7 @@ export interface SessionNoticesProps {
  * no state of the vault nor change of scene ever moves the text (AD-10). The long messages,
  * the folder form and the diagnostics are in « État du grimoire », behind « Détails ».
  */
-export function SessionNotices({ snapshot, vault, scenes, onReturn, onDetails }: SessionNoticesProps) {
+export function SessionNotices({ snapshot, vault, scenes, notes, onReturn, onDetails }: SessionNoticesProps) {
   if (!snapshot.preparation) return null
   const state = statusLineState({
     online: vault.online,
@@ -31,6 +33,7 @@ export function SessionNotices({ snapshot, vault, scenes, onReturn, onDetails }:
     syncing: vault.syncing,
     signedIn: vault.signedIn,
     diagnostics: snapshot.diagnostics.length,
+    notes: { count: notes.count, overdue: notes.overdue },
   })
   const actions: Record<NonNullable<typeof state.action>, StatusLineAction> = {
     reconnect: { label: RECONNECT_LABEL, onClick: vault.signIn, disabled: vault.signingIn },

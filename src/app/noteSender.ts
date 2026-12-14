@@ -12,6 +12,8 @@ export interface NoteSenderDeps {
   cache: FileCache
   /** True when this tab may write now (leads, has a writer, is online); else why the notes wait. */
   canSend: () => true | 'offline' | 'forbidden'
+  /** Hears the end of each pass, whatever it did: the outbox may have changed. */
+  onPass?: () => void
 }
 
 /** The notes of `notes` by session, each session in the order of its first note, each note in its order. */
@@ -32,7 +34,7 @@ function bySession(notes: readonly QueuedNote[]): QueuedNote[][] {
  * Each write is aborted after `NOTE_SEND_TIMEOUT_MS`, so that a silent Drive
  * never holds the notes behind it.
  */
-export function createNoteSender({ outbox, vault, writer, cache, canSend }: NoteSenderDeps) {
+export function createNoteSender({ outbox, vault, writer, cache, canSend, onPass }: NoteSenderDeps) {
   const waiting = new Map<string, Array<(result: SentNote) => void>>()
   let running: Promise<void> | null = null
   let again = false
@@ -107,6 +109,7 @@ export function createNoteSender({ outbox, vault, writer, cache, canSend }: Note
           do {
             again = false
             await pass()
+            onPass?.()
           } while (again)
         } finally {
           running = null

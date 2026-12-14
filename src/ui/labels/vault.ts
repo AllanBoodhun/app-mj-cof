@@ -59,6 +59,10 @@ export const DIAGNOSTICS = 'Points à vérifier dans le vault :'
 /** Short texts of the status line above the reading: one line each, the long ones stay in « État du grimoire ». */
 export const STATUS_LINE = {
   offline: 'Hors ligne : tu lis la version gardée sur cet appareil.',
+  /** Offline, with notes in the outbox of the leading tab. */
+  offlineNotes: 'Le grimoire est hors de portée : tes notes attendent le retour du réseau.',
+  /** Put before the text when a note has waited more than 5 min. */
+  pendingNotes: (count: number) => (count === 1 ? '1 note en attente · ' : `${count} notes en attente · `),
   readErrors: {
     'not-found': 'Dossier du vault introuvable.',
     'auth-expired': 'Ta session Google a expiré.',
@@ -78,5 +82,8 @@ export const DETAILS_LABEL = 'Détails'
 export const VAULT_STATUS_TITLE = 'État du grimoire'
 /** « État du grimoire » when the vault has nothing to check. */
 export const NO_DIAGNOSTICS = 'Aucun point à vérifier'
+/** Point to check when the browser said no to keeping the outbox (AD-9). */
+export const STORAGE_NOT_KEPT =
+  'Le navigateur n’a pas promis de garder les notes en attente : s’il manque de place, il pourrait les effacer avant leur envoi.'
 export const RETRY = 'Réessayer'
 export const SIGN_IN = 'Se connecter'

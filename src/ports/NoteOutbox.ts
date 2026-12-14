@@ -17,6 +17,9 @@ export interface QueuedNote extends JournalNote {
   queuedAt: number
 }
 
+/** The browser's answer to the request to keep the outbox (AD-9). */
+export type StoragePersistence = 'granted' | 'refused' | 'unsupported'
+
 /**
  * Notes taken but not yet read back in their journal (AD-9, C5). Kept apart
  * from the vault cache: emptying or purging that cache never touches it.
@@ -29,6 +32,9 @@ export interface NoteOutbox {
   list(): Promise<QueuedNote[]>
   /** Forgets the notes of these IDs; an unknown ID is ignored. */
   remove(ids: readonly string[]): Promise<void>
-  /** Asks the browser not to evict this storage; false when refused or not supported. */
-  persist(): Promise<boolean>
+  /**
+   * Asks the browser not to evict this storage: `granted`, `refused` when the
+   * browser says no, `unsupported` without the API or when asking fails.
+   */
+  persist(): Promise<StoragePersistence>
 }

@@ -108,8 +108,10 @@ describe('SessionApp.addNote: the note is kept before any send', () => {
     const added = await app.addNote(a)
     if (added.status === 'queued') await added.result
     expect(keptBeforeWrite).toEqual([a.id])
-    await app.addNote(b)
+    const second = await app.addNote(b)
     expect(persist).toHaveBeenCalledTimes(1)
+    // The second note is still being written: the vault is removed only once it is done.
+    if (second.status === 'queued') await second.result
   })
 
   it('Hors ligne: queued and waiting for the network, nothing written', async () => {
@@ -231,5 +233,68 @@ describe('SessionApp: what sends the outbox', () => {
     if (added.status === 'queued') expect(await added.result).toEqual({ status: 'saved' })
     expect((await read(JOURNAL_02)).endsWith([...notes, n].map(lineOf).join(''))).toBe(true)
     expect(await ids(outbox)).toEqual([])
+  })
+})
+
+describe('SessionApp.notes: the outbox seen by the status line (story 3.15)', () => {
+  it('counts the waiting notes and the age of the oldest, and tells each change', async () => {
+    let online = false
+    const { app, outbox } = await appWith({ online: () => online })
+    expect(await app.notes.pending()).toEqual({ count: 0, oldestQueuedAt: null })
+    const heard = vi.fn()
+    app.notes.subscribe(heard)
+    const before = Date.now()
+    const added = await app.addNote(note('Un'))
+    expect(heard).toHaveBeenCalled()
+    if (added.status === 'queued') await added.result
+    await app.addNote(note('Deux'))
+    const pending = await app.notes.pending()
+    expect(pending.count).toBe(2)
+    expect(pending.oldestQueuedAt).toBe(Math.min(...(await outbox.list()).map((n) => n.queuedAt)))
+    expect(pending.oldestQueuedAt).toBeGreaterThanOrEqual(before)
+
+    heard.mockClear()
+    online = true
+    await app.sendNotes()
+    expect(heard).toHaveBeenCalled()
+    expect(await app.notes.pending()).toEqual({ count: 0, oldestQueuedAt: null })
+  })
+
+  it('an outbox that cannot be read counts no note', async () => {
+    const outbox = createMemoryNoteOutbox()
+    vi.spyOn(outbox, 'list').mockRejectedValue(new Error('IndexedDB'))
+    const { app } = await appWith({ outbox, lead: false })
+    expect(await app.notes.pending()).toEqual({ count: 0, oldestQueuedAt: null })
+  })
+
+  it.each(['granted', 'refused', 'unsupported'] as const)('keeps the answer %s to the request to keep the outbox, null before', async (answer) => {
+    const { app } = await appWith({ outbox: createMemoryNoteOutbox([], answer), online: () => false })
+    expect(app.notes.storage()).toBeNull()
+    const heard = vi.fn()
+    app.notes.subscribe(heard)
+    await app.addNote(note())
+    await until(async () => app.notes.storage() !== null)
+    expect(app.notes.storage()).toBe(answer)
+    expect(heard).toHaveBeenCalled()
+  })
+
+  it('a request that throws counts as unsupported, and is not asked again', async () => {
+    const outbox = createMemoryNoteOutbox()
+    const persist = vi.spyOn(outbox, 'persist').mockRejectedValue(new Error('SecurityError'))
+    const { app } = await appWith({ outbox, online: () => false })
+    await app.addNote(note('Un'))
+    await app.addNote(note('Deux'))
+    await until(async () => app.notes.storage() !== null)
+    expect(app.notes.storage()).toBe('unsupported')
+    expect(persist).toHaveBeenCalledTimes(1)
+  })
+
+  it('never asks at start-up, only at the first note', async () => {
+    const outbox = createMemoryNoteOutbox()
+    const persist = vi.spyOn(outbox, 'persist')
+    const { app } = await appWith({ outbox })
+    await app.sync(LOCAL_ROOT_ID)
+    expect(persist).not.toHaveBeenCalled()
+    expect(app.notes.storage()).toBeNull()
   })
 })
