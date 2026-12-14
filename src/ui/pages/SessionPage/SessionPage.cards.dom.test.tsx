@@ -62,6 +62,14 @@ async function mountedPage() {
   })
   await app.sync(LOCAL_ROOT_ID)
   const polls: Promise<PollState>[] = []
+  // The page syncs once more when it mounts; a refresh during that sync only answers `busy`.
+  const syncs: Promise<unknown>[] = []
+  const sync = app.sync
+  app.sync = (ref) => {
+    const running = sync(ref)
+    syncs.push(running)
+    return running
+  }
   const poll = app.poll
   app.poll = (ref) => {
     const running = poll(ref)
@@ -80,6 +88,8 @@ async function mountedPage() {
     ),
   )
   await settle()
+  // A slow machine may still be in the mount sync: wait for it, so that refreshes run.
+  await settle(Promise.all(syncs))
   const column = container.querySelector('main')
   if (!column) throw new Error('no reading column')
   expect(column.textContent).toContain('Le cimetière sous la lune')
