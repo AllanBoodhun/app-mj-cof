@@ -2,9 +2,9 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { NameHit, RuleHit, SearchHit, SessionHit } from '../../../app/session'
+import type { NameHit, NoteHit, RuleHit, SearchHit, SessionHit } from '../../../app/session'
 import type { EntityKind } from '../../../domain/entities'
-import { HOUSE_RULE_LABEL, NO_RULE_SOURCE_LABEL, NO_SEARCH_RESULT, SEARCH_LABEL } from '../../labels'
+import { HOUSE_RULE_LABEL, NO_RULE_SOURCE_LABEL, NO_SEARCH_RESULT, NOTE_GROUP_LABEL, SEARCH_LABEL } from '../../labels'
 import { SearchBar } from './SearchBar'
 import { searchKeyAction } from './searchKeys'
 
@@ -344,6 +344,50 @@ describe('SearchBar: the rules of the grimoire (story 2.9)', () => {
       'Mana' + NO_RULE_SOURCE_LABEL,
       'Repos' + 'COF p. 221',
     ])
+  })
+})
+
+describe('SearchBar: the notes of the journals (story 3.7)', () => {
+  const note = (number: number, time: string, scene: string, text: string): NoteHit => ({
+    kind: 'note',
+    key: `\u0000note/${number}/${time}`,
+    number,
+    title: 'La crypte',
+    time,
+    scene,
+    text,
+  })
+  const LONG = 'Le groupe fuit par le couloir nord, barricade la porte avec un banc, puis remonte vers la chapelle en ruine.'
+  const NAME: SearchHit = { key: 'val-morne', name: 'Val-Morne', kind: 'mentioned' }
+  const SESSION: SessionHit = { kind: 'session', key: '\u0000session/2 - La crypte', number: 2, title: 'La crypte', groups: [] }
+  const RULE: RuleHit = { kind: 'rule', key: '\u0000regle/fuite', name: 'Fuite', excerpt: '', exact: false }
+
+  function mountWith(hits: SearchHit[]) {
+    const bar = mountBar()
+    act(() => root?.render(<SearchBar search={(query) => (query.trim() ? hits : [])} onChoose={bar.onChoose} onClose={bar.onClose} />))
+    bar.type('fui')
+    return bar
+  }
+
+  it('groups the notes under « Notes », after « Séances » and before « Règles », in the order given', () => {
+    const bar = mountWith([NAME, SESSION, note(3, '20:00', 'Le pont', 'Ils fuient.'), note(2, '21:58', 'La salle du gardien', 'Le groupe fuit.'), RULE])
+    expect(bar.groupTitles()).toEqual(['Aussi cités', 'Séances', NOTE_GROUP_LABEL, 'Règles'])
+    expect(bar.options().slice(2, 4).map((option) => option.textContent)).toEqual([
+      'Séance 03 · 20:00 · Le pont' + 'Ils fuient.',
+      'Séance 02 · 21:58 · La salle du gardien' + 'Le groupe fuit.',
+    ])
+  })
+
+  it('a line: the session, time and scene, then the first 80 characters of the text and « … »', () => {
+    const [option] = mountWith([note(2, '21:58', '(hors scène)', LONG)]).options()
+    expect(option.firstElementChild?.firstElementChild?.textContent).toBe('Séance 02 · 21:58 · (hors scène)')
+    expect(option.firstElementChild?.lastElementChild?.textContent).toBe(`${[...LONG].slice(0, 80).join('').trimEnd()}…`)
+  })
+
+  it('Enter on a note chooses its key', () => {
+    const bar = mountWith([note(2, '21:58', 'La salle du gardien', 'Le groupe fuit.')])
+    bar.press('Enter')
+    expect(bar.onChoose).toHaveBeenCalledWith('\u0000note/2/21:58')
   })
 })
 

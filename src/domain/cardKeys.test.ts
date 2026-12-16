@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { syntheticKey } from './cardKeys'
 import { adventureAppearances, entityCards, placeLinks } from './entities'
+import { noteCards } from './noteSearch'
 import { RULE_CARD_PREFIX, ruleCards } from './ruleSearch'
 import { SESSION_CARD_PREFIX, sessionCards } from './sessionSearch'
 import { buildVaultModel, type VaultFile } from './vault'
@@ -24,12 +25,12 @@ describe('syntheticKey: the one rule of the card keys', () => {
     expect(syntheticKey('vault-status')).toBe('\u0000vault-status')
   })
 
-  it('Clés distinctes: no session, rule or status key of the example vault is the key of an entity card', () => {
+  it('Clés distinctes: no session, rule, note or status key of the example vault is the key of an entity card', () => {
     const model = buildVaultModel(exampleFiles())
     const appearances = adventureAppearances(model)
     const places = placeLinks(model, appearances)
     const entityKeys = new Set(model.sessions.flatMap((session) => [...entityCards(model, session, undefined, appearances, places).cards.keys()]))
-    const synthetic = [...sessionCards(model).keys(), ...ruleCards(model.rules).keys(), syntheticKey('vault-status')]
+    const synthetic = [...sessionCards(model).keys(), ...ruleCards(model.rules).keys(), ...noteCards(model).keys(), syntheticKey('vault-status')]
 
     expect(entityKeys.size).toBeGreaterThan(0)
     expect(synthetic.length).toBeGreaterThan(model.sessions.length)

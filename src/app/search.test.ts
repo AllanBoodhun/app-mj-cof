@@ -81,3 +81,40 @@ describe('adventureSearch: rules of the grimoire (story 2.9)', () => {
     expect(shown(after.search('dodo'))).toEqual(['rule:Repos'])
   })
 })
+
+const journal = (folder: string, ...lines: string[]) => file(`Aventures/A/Séances/${folder}/Journal.md`, `---\ntype: journal\n---\n\n${lines.join('\n')}\n`)
+const kinds = (hits: { kind: string; name?: string; text?: string }[]) => hits.map((hit) => `${hit.kind}:${hit.name ?? hit.text ?? ''}`)
+
+describe('adventureSearch: notes of the journals (story 3.7)', () => {
+  const NOTES = [
+    ...adventure('A', 'On croise [[Repose-Tête]].'),
+    journal('01 - Une', '- 20:00 · Le Reposoir · Repos bien mérité. ^na1', 'Pause repos', '- 20:30 · (hors scène) · Fin de la séance 1. ^na3'),
+    ...GRIMOIRE,
+  ]
+
+  it('the notes come after the sessions and before the rules; an exact rule stays first', async () => {
+    const opened = await openedOver(NOTES)
+    expect(kinds(opened.search('repos'))).toEqual(['rule:Repos', 'mentioned:Repose-Tête', 'note:Repos bien mérité.'])
+    expect(kinds(opened.search('rep'))).toEqual(['mentioned:Repose-Tête', 'note:Repos bien mérité.', 'rule:Repos'])
+    expect(kinds(opened.search('mérité'))).toEqual(['note:Repos bien mérité.'])
+    expect(opened.search('pause')).toEqual([])
+    expect(kinds(opened.search('séance 1'))).toEqual(['session:', 'note:Fin de la séance 1.'])
+  })
+
+  it('cardOf opens a note found, with its session, time and scene', async () => {
+    const opened = await openedOver(NOTES)
+    const [hit] = opened.search('mérité')
+    expect(opened.cardOf(hit.key)).toEqual({
+      kind: 'note',
+      card: { key: hit.key, number: 1, title: 'Une', time: '20:00', scene: 'Le Reposoir', text: 'Repos bien mérité.' },
+    })
+    expect(opened.noteCards.get(hit.key)?.text).toBe('Repos bien mérité.')
+  })
+
+  it('Rafraîchissement: a line added to the journal is found by the next snapshot', async () => {
+    const before = await openedOver(NOTES)
+    expect(before.search('dodo')).toEqual([])
+    const after = await openedOver([...NOTES, journal('02 - Deux', '- 21:00 · (hors scène) · Petit dodo. ^na2')])
+    expect(kinds(after.search('dodo'))).toEqual(['note:Petit dodo.'])
+  })
+})

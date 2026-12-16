@@ -1,9 +1,9 @@
 import type { EntityKind } from '../../../domain/entities'
 import type { SearchHit, SessionHit } from '../../../app/session'
-import { ENTITY_GROUP_LABELS, RULE_GROUP_LABEL, SESSION_GROUP_LABEL } from '../../labels'
+import { ENTITY_GROUP_LABELS, NOTE_GROUP_LABEL, RULE_GROUP_LABEL, SESSION_GROUP_LABEL } from '../../labels'
 
-/** Kind of a group of results: an entity kind, the sessions or the rules. */
-export type HitKind = EntityKind | 'session' | 'rule'
+/** Kind of a group of results: an entity kind, the sessions, the notes or the rules. */
+export type HitKind = EntityKind | 'session' | 'note' | 'rule'
 
 /** The results of one kind, in the order of the search. */
 export interface HitGroup {
@@ -12,7 +12,12 @@ export interface HitGroup {
 }
 
 /** Heading of each group of results. */
-export const HIT_GROUP_LABELS: Record<HitKind, string> = { ...ENTITY_GROUP_LABELS, session: SESSION_GROUP_LABEL, rule: RULE_GROUP_LABEL }
+export const HIT_GROUP_LABELS: Record<HitKind, string> = {
+  ...ENTITY_GROUP_LABELS,
+  session: SESSION_GROUP_LABEL,
+  note: NOTE_GROUP_LABEL,
+  rule: RULE_GROUP_LABEL,
+}
 
 /** Groups of a session the result line sums up, in this order: PNJ, Lieux, Aussi cités. */
 const SESSION_SUMMARY_KINDS: readonly EntityKind[] = ['npc', 'place', 'mentioned']

@@ -1,4 +1,4 @@
-// Search (Ctrl+K) and its results: names, places, sessions and rules.
+// Search (Ctrl+K) and its results: names, places, sessions, notes and rules.
 import { sessionLabel, sessionNumberLabel, STATUS_SEPARATOR, TITLE_SEPARATOR } from './common'
 
 // Search (Ctrl+K).
@@ -70,4 +70,18 @@ export const NO_RULE_SOURCE_LABEL = 'Source non indiquée'
 export const ruleSourceLabel = (source: string | undefined) => {
   if (!source?.trim()) return NO_RULE_SOURCE_LABEL
   return source.trim().toLocaleLowerCase('fr') === 'maison' ? HOUSE_RULE_LABEL : source.trim()
+}
+
+// Notes of the journals (story 3.7).
+
+/** Heading of the group of the notes found, after « Séances » and before « Règles ». */
+export const NOTE_GROUP_LABEL = 'Notes'
+/** Time and scene of a note, e.g. « 21:58 · La salle du gardien ». */
+export const noteMetaLabel = (time: string, scene: string) => `${time}${STATUS_SEPARATOR}${scene}`
+/** Characters of a note its result line shows before « … ». */
+const NOTE_EXCERPT_LENGTH = 80
+/** Start of the text of a note on its result line: the first 80 characters, then « … » when there are more. */
+export const noteExcerpt = (text: string) => {
+  const chars = [...text]
+  return chars.length <= NOTE_EXCERPT_LENGTH ? text : `${chars.slice(0, NOTE_EXCERPT_LENGTH).join('').trimEnd()}…`
 }

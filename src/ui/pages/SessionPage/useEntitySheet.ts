@@ -9,7 +9,7 @@ import { closesSheet, isTextField, openSheet, type OpenSheet } from './sheetStat
 export const STATUS_SHEET_KEY = syntheticKey('vault-status')
 
 /**
- * The card open in the session panel: a card `cardOf` gives (an entity, a session or a rule), or
+ * The card open in the session panel: a card `cardOf` gives (an entity, a session, a rule or a note), or
  * « État du grimoire ». `cardOf` is undefined without a preparation. Never touches the reading: the
  * focus moves with `preventScroll`, and the list keeps its own position.
  */
@@ -87,7 +87,7 @@ export function useEntitySheet(cardOf: ((key: string) => unknown) | undefined) {
   }, [sheet])
 
   // A refresh or another session may drop the open card: close it, so that the next one starts afresh.
-  // A session card stays while its session does, a rule card while its rule does. « État du grimoire » only closes with the panel itself,
+  // A session card stays while its session does, a rule card while its rule does, a note card while its note does. « État du grimoire » only closes with the panel itself,
   // when no preparation is shown.
   useEffect(() => {
     if (!sheet) return

@@ -9,6 +9,7 @@ import { createSessionSync } from './sessionSync'
 import { snapshotFromCache } from './snapshot'
 
 export type { NameHit } from '../domain/search'
+export type { NoteCard, NoteHit } from '../domain/noteSearch'
 export type { RuleCard, RuleHit } from '../domain/ruleSearch'
 export type { SessionCard, SessionHit } from '../domain/sessionSearch'
 export type { CardOf, SearchHit } from './search'

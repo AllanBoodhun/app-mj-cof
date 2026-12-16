@@ -36,7 +36,8 @@ async function openedOver(files: { path: string; text: string }[]): Promise<Open
  * Not the flat order of `search`: only what the bar shows must stay the same.
  */
 const searched = (opened: OpenedPreparation, query: string) => {
-  const groups = groupHits(opened.search(query))
+  // The notes (story 3.7) came after the snapshot: the groups it holds must not change with them.
+  const groups = groupHits(opened.search(query)).filter((group) => group.kind !== 'note')
   // Each kind comes in one run: never two groups with the same heading.
   expect(new Set(groups.map((group) => group.kind)).size).toBe(groups.length)
   return groups

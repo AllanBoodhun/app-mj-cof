@@ -16,13 +16,14 @@ import { BACK_TO_LIST_LABEL, DETAILS_LABEL, SEARCH_LABEL, VAULT_STATUS_TITLE } f
 import { SessionPage } from './SessionPage'
 
 // The card open in the panel across a refresh: kept while the vault keeps it, whatever its kind
-// (an entity, a session, a rule, « État du grimoire »), closed as a dropped sheet when it leaves.
+// (an entity, a session, a rule, a note, « État du grimoire »), closed as a dropped sheet when it leaves.
 // happy-dom computes no layout: these tests prove that nothing writes the scroll position of the reading.
 
 const FIXTURE = join(import.meta.dirname, '../../../../fixtures/vault-exemple')
 const ADV = "Aventures/La Crypte d'Essai"
 const SESSION_01 = `${ADV}/Séances/01 - L'arrivée/Préparation.md`
 const RULE = 'Grimoire/Attaque surprise.md'
+const JOURNAL_02 = `${ADV}/Séances/02 - La crypte/Journal.md`
 
 beforeAll(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -118,10 +119,22 @@ async function mountedPage() {
     if (!found) throw new Error(`no button « ${text} »`)
     return found
   }
+  /** Ctrl+K, `query`, then Enter on the first result. */
+  const searchAndChoose = (query: string) => {
+    act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })))
+    act(() => {
+      const input = field()
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, query)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
+    return null
+  }
   return {
     column,
     writes,
     back,
+    bar,
     /** Title of the card open in the panel (« État du grimoire » included), or null. */
     title: () => back()?.closest('article, section')?.querySelector('h2')?.textContent ?? null,
     /** Opens a card the way Allan does it, and gives what opened it. */
@@ -131,16 +144,8 @@ async function mountedPage() {
         act(() => row.click())
         return row
       },
-      session() {
-        act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })))
-        act(() => {
-          const input = field()
-          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'séance 1')
-          input.dispatchEvent(new Event('input', { bubbles: true }))
-        })
-        act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
-        return null
-      },
+      session: () => searchAndChoose('séance 1'),
+      note: () => searchAndChoose('fui'),
       rule() {
         const link = button(column, 'Attaque surprise')
         act(() => link.click())
@@ -191,6 +196,7 @@ const OPENED: [string, keyof Page['open'], string][] = [
   ['the sheet', 'sheet', 'Grimm Forgeval'],
   ['the session card', 'session', "Séance 01 · L'arrivée"],
   ['the rule card', 'rule', 'Attaque surprise'],
+  ['the note card', 'note', 'Séance 02 · La crypte'],
   ['« État du grimoire »', 'status', VAULT_STATUS_TITLE],
 ]
 
@@ -213,6 +219,7 @@ describe('SessionPage: the open card across a refresh', () => {
   for (const [label, kind, path] of [
     ['its session', 'session', SESSION_01],
     ['its rule', 'rule', RULE],
+    ['its note', 'note', JOURNAL_02],
   ] as const) {
     it(`Carte retirée: a refresh that drops ${label} closes the card as a dropped sheet`, async () => {
       const page = await mountedPage()
@@ -230,5 +237,32 @@ describe('SessionPage: the open card across a refresh', () => {
       expect(page.writes).toEqual([])
     })
   }
+})
 
+describe('SessionPage: Ctrl+K opens a note of the journal (story 3.7)', () => {
+  it('« fui » then Enter: the note card opens in the panel, the reading stays; Escape closes it', async () => {
+    const page = await mountedPage()
+    /** The steps the outline marks (the scene played, the scene read): opening and closing a card moves none. */
+    const marked = () => [...document.querySelectorAll('[aria-current]')].map((step) => `${step.getAttribute('aria-current')}:${step.textContent}`)
+    const before = marked()
+    expect(before.length).toBeGreaterThan(0)
+    page.open.note()
+
+    expect(page.bar()).toBeNull()
+    const card = page.back()?.closest('article')
+    expect(card?.querySelector('h2')?.textContent).toBe('Séance 02 · La crypte')
+    expect(card?.textContent).toContain('21:58 · La salle du gardien')
+    expect(card?.textContent).toContain('Le groupe fuit et barricade la porte.')
+    expect(document.activeElement).toBe(page.back())
+    expect(page.column.scrollTop).toBe(400)
+    expect(page.writes).toEqual([])
+    expect(marked()).toEqual(before)
+
+    act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+
+    expect(page.title()).toBeNull()
+    expect(page.column.scrollTop).toBe(400)
+    expect(page.writes).toEqual([])
+    expect(marked()).toEqual(before)
+  })
 })

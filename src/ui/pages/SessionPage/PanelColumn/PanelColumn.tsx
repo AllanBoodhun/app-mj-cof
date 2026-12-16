@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { OpenedPreparation } from '../../../../app/session'
 import type { Block } from '../../../../domain/preparation'
 import { EntitySheetView } from '../../../organisms/EntitySheetView'
+import { NoteCardView } from '../../../organisms/NoteCardView'
 import { RuleSheetView } from '../../../organisms/RuleSheetView'
 import { SessionCardView } from '../../../organisms/SessionCardView'
 import { SessionPanel } from '../../../organisms/SessionPanel'
@@ -16,7 +17,7 @@ export interface PanelColumnProps {
   status: ReactNode
 }
 
-/** The session panel, or the card, the session card, the rule card or « État du grimoire » open in it; the list keeps its position behind. */
+/** The session panel, or the card, the session card, the rule card, the note card or « État du grimoire » open in it; the list keeps its position behind. */
 export function PanelColumn({ preparation, entitySheet, renderBlocks, status }: PanelColumnProps) {
   const key = entitySheet.sheet?.key
   const statusOpen = key === STATUS_SHEET_KEY
@@ -24,6 +25,7 @@ export function PanelColumn({ preparation, entitySheet, renderBlocks, status }: 
   const card = open?.kind === 'entity' ? open.card : undefined
   const sessionCard = open?.kind === 'session' ? open.card : undefined
   const ruleCard = open?.kind === 'rule' ? open.card : undefined
+  const noteCard = open?.kind === 'note' ? open.card : undefined
   return (
     <>
       <div ref={entitySheet.listRef} className={styles.panelView} hidden={open !== undefined || statusOpen}>
@@ -38,6 +40,11 @@ export function PanelColumn({ preparation, entitySheet, renderBlocks, status }: 
       {ruleCard && (
         <div key={ruleCard.key} className={styles.panelView}>
           <RuleSheetView card={ruleCard} onClose={entitySheet.close} backRef={entitySheet.backRef} renderBlocks={renderBlocks} />
+        </div>
+      )}
+      {noteCard && (
+        <div key={noteCard.key} className={styles.panelView}>
+          <NoteCardView card={noteCard} onClose={entitySheet.close} backRef={entitySheet.backRef} />
         </div>
       )}
       {card && (

@@ -88,6 +88,7 @@ const EXPECTED_SESSION = {
   searchNames: expect.any(Function),
   sessionCards: expect.any(Map),
   ruleCards: expect.any(Map),
+  noteCards: expect.any(Map),
   cardOf: expect.any(Function),
   search: expect.any(Function),
 }

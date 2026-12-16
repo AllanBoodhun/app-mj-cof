@@ -1,12 +1,23 @@
 import type { SearchHit } from '../../../app/session'
 import { EntityAvatar } from '../../atoms/EntityAvatar'
-import { placeSummaryLabel, ruleSourceLabel, sessionLabel, sessionSummaryLabel } from '../../labels'
+import { noteExcerpt, noteMetaLabel, placeSummaryLabel, ruleSourceLabel, sessionLabel, sessionSummaryLabel } from '../../labels'
 import { EntityOrigin } from '../../molecules/EntityOrigin'
 import { sessionSummaryNames } from './searchGroups'
 import styles from './SearchBar.module.scss'
 
-/** What an option shows: a name with its avatar, origin and place links; a session with its names; a rule with its source and first line. */
+/**
+ * What an option shows: a name with its avatar, origin and place links; a session with its names;
+ * a note with its session, time and scene, then the start of its text; a rule with its source and first line.
+ */
 export function HitContent({ hit }: { hit: SearchHit }) {
+  if (hit.kind === 'note') {
+    return (
+      <span className={styles.text}>
+        <span className={styles.place}>{sessionLabel(hit.number, noteMetaLabel(hit.time, hit.scene))}</span>
+        <span className={styles.excerpt}>{noteExcerpt(hit.text)}</span>
+      </span>
+    )
+  }
   if (hit.kind === 'rule') {
     return (
       <span className={styles.text}>
