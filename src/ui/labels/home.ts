@@ -20,3 +20,5 @@ export const launchLabel = (number?: number, title = '') => {
 export const NO_SESSION_TO_LAUNCH = 'Aucune séance préparée dans cette aventure : ajoute un Préparation.md pour la lancer.'
 /** Link at the top of the outline, back to the adventure home. */
 export const BACK_HOME_LABEL = '← Accueil'
+/** Source of the block of the notes of the last session played (story 3.9), e.g. « Séance 05 · Journal ». */
+export const journalSourceLabel = (number: number) => `Séance ${sessionNumberLabel(number)}${STATUS_SEPARATOR}Journal`

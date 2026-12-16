@@ -101,3 +101,13 @@ export function proposedSession(model: VaultModel): VaultSession | undefined {
     model.sessions.findLast((session) => session.hasPreparation)
   )
 }
+
+/**
+ * Last session played (AD-10): the highest `NN` whose journal has a line, or
+ * whose `Compte-rendu.md` has content (a preamble or parts). Only the home reads it.
+ */
+export function lastPlayedSession(model: VaultModel): VaultSession | undefined {
+  return model.sessions.findLast(
+    ({ journal, report }) => journal.length > 0 || (report !== undefined && (report.content.preamble.length > 0 || report.content.parts.length > 0)),
+  )
+}

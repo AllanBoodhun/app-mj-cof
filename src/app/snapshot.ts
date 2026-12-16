@@ -1,5 +1,6 @@
+import type { JournalLine } from '../domain/journal'
 import type { Block, Preparation } from '../domain/preparation'
-import { buildVaultModel, proposedSession, type VaultDiagnostic } from '../domain/vault'
+import { buildVaultModel, lastPlayedSession, proposedSession, type VaultDiagnostic } from '../domain/vault'
 import type { FileCache } from '../ports'
 import type { CurrentSession } from './currentSession'
 import { openPreparation, type OpenedPreparation } from './openPreparation'
@@ -22,6 +23,8 @@ export interface AdventureHome {
   adventure: string
   lastEvent: Block[]
   threads: Block[]
+  /** The journal of the last session played (AD-10, story 3.9), when it has a line; absent otherwise. */
+  journal?: { number: number; lines: JournalLine[] }
 }
 
 /** What the device knows of the vault, built from the cache alone. */
@@ -85,13 +88,16 @@ export async function snapshotFromCache(
       .filter((s) => s.hasPreparation)
       .reverse()
       .map((s) => ({ number: s.number, title: s.title, hasReport: s.hasReport, proposed: s.number === proposed }))
+    const played = lastPlayedSession(model)
+    const home: AdventureHome = { adventure, lastEvent: model.recap?.lastEvent ?? [], threads: model.recap?.threads ?? [] }
+    if (played && played.journal.length > 0) home.journal = { number: played.number, lines: played.journal }
     return {
       cached: true,
       preparation,
       sessions,
       missingSession: session ? picked.missing : null,
       diagnostics,
-      home: { adventure, lastEvent: model.recap?.lastEvent ?? [], threads: model.recap?.threads ?? [] },
+      home,
     }
   } catch {
     // No usable IndexedDB (private browsing, blocked storage): behave as an empty cache.

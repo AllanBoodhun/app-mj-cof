@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { appendFile, cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { act, StrictMode } from 'react'
@@ -13,7 +13,7 @@ import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
 import { createSessionApp, type SessionApp } from '../../../app/session'
 import { currentSessionKey, TAB_SCREEN_KEY, type FileCache, type LocalState, type TabLock } from '../../../ports'
-import { BACK_HOME_LABEL, DETAILS_LABEL, NO_SESSION_TO_LAUNCH, NOTE_FIELD_LABEL, SEARCH_LABEL, SIGN_IN, STATUS_LINE, VAULT_STATUS_TITLE } from '../../labels'
+import { BACK_HOME_LABEL, DETAILS_LABEL, HOUSE_RULE_LABEL, NO_SESSION_TO_LAUNCH, NOTE_FIELD_LABEL, SEARCH_LABEL, SIGN_IN, STATUS_LINE, VAULT_STATUS_TITLE } from '../../labels'
 import { SessionPage } from './SessionPage'
 
 // The adventure home (story 3.8): which screen a tab opens on, and « Lancer la séance ».
@@ -249,5 +249,64 @@ describe('SessionPage: adventure home (story 3.8)', () => {
     expect(page.text()).toContain("Lancer la séance 02 · La crypte")
     await page.click(DETAILS_LABEL)
     expect(page.text()).not.toContain(VAULT_STATUS_TITLE)
+  })
+})
+
+describe('SessionPage: notes of the last session played on the home (story 3.9)', () => {
+  const JOURNAL = join(ADV, 'Séances', '02 - La crypte', 'Journal.md')
+  /** Texts of the items of the block « Séance NN · Journal », or null when there is none. */
+  const journalItems = (container: HTMLElement) => {
+    const source = [...container.querySelectorAll('p')].find((p) => p.textContent?.endsWith('· Journal'))
+    if (!source) return null
+    return [...(source.parentElement?.querySelectorAll('li') ?? [])].map((li) => li.textContent ?? '')
+  }
+
+  it('Vault d’exemple: « Séance 02 · Journal » after « Fils en suspens », before « Séance à lancer », marks and no ID', async () => {
+    const page = await openTab(await device(), createMemoryLocalState())
+    const text = page.text()
+    expect(text.indexOf('Aventure.md · Fils en suspens')).toBeLessThan(text.indexOf('Séance 02 · Journal'))
+    expect(text.indexOf('Séance 02 · Journal')).toBeLessThan(text.indexOf('Séance à lancer'))
+    expect(journalItems(page.container)).toEqual([
+      '20:41 · Le cimetière sous la lune · Deux rats géants, vite réglés.',
+      `21:12 · La porte scellée · Lysandre crochète la serrure du premier coup.${HOUSE_RULE_LABEL}`,
+      '21:58 · La salle du gardien · Le groupe fuit et barricade la porte.',
+    ])
+    expect(text).not.toContain('^n')
+    expect(text).not.toContain('#regle-maison')
+    // A note is plain text: no button, no link.
+    expect(page.button('Lysandre crochète')).toBeUndefined()
+    expect(page.container.querySelector('li a')).toBeNull()
+  })
+
+  it('Sans Journal.md: no block and no message', async () => {
+    const vault = await device(async (path) => {
+      await rm(join(path, JOURNAL))
+    })
+    const page = await openTab(vault, createMemoryLocalState())
+    expect(page.isHome()).toBe(true)
+    expect(journalItems(page.container)).toBeNull()
+    expect(page.text()).not.toContain('· Journal')
+    // Nothing between « Fils en suspens » and the session picker.
+    expect(page.text()).toContain('surveillent-ils encore le village ?Séance à lancer')
+    expect(page.button('Lancer la séance 02 · La crypte')).toBeDefined()
+  })
+
+  it('Ligne brute: a heading and a sentence show as written, in their place', async () => {
+    const vault = await device(async (path) => {
+      await appendFile(join(path, JOURNAL), '## Combat\nLe gardien hurle.\n- 22:10 · La salle du gardien · Ils reviennent. ^nk3fd10\n')
+    })
+    const items = journalItems((await openTab(vault, createMemoryLocalState())).container)
+    expect(items?.slice(3)).toEqual(['## Combat', 'Le gardien hurle.', '22:10 · La salle du gardien · Ils reviennent.'])
+  })
+
+  it('Rafraîchissement: a note added to the journal on Drive shows at the end of the block', async () => {
+    const vault = await device()
+    await appendFile(join(dir, JOURNAL), '- 22:30 · La salle du gardien · Le gardien se relève. ^nk3fe01\n')
+    const page = await openTab(vault, createMemoryLocalState(), { signedIn: false, online: true })
+    // The cache first: the note added on Drive is not read yet.
+    expect(journalItems(page.container)).toHaveLength(3)
+    await page.click(SIGN_IN)
+    expect(page.isHome()).toBe(true)
+    expect(journalItems(page.container)?.at(-1)).toBe('22:30 · La salle du gardien · Le gardien se relève.')
   })
 })

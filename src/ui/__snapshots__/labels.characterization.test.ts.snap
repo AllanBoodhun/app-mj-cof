@@ -223,6 +223,7 @@ exports[`characterization — labels > names of the functions 1`] = `
 [
   "diagnosticLabel",
   "emptyRecapLabel",
+  "journalSourceLabel",
   "launchLabel",
   "missingSessionLabel",
   "noteExcerpt",

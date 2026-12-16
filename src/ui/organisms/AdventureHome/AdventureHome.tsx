@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import type { Block } from '../../../domain/preparation'
+import type { JournalLine } from '../../../domain/journal'
 import { Button } from '../../atoms/Button'
 import {
   emptyRecapLabel,
@@ -13,12 +14,15 @@ import {
 } from '../../labels'
 import { SessionPicker, type SessionPickerOption } from '../../molecules/SessionPicker'
 import styles from './AdventureHome.module.scss'
+import { HomeJournal } from './HomeJournal'
 
 export interface AdventureHomeProps {
   adventure: string
   /** Sections « Dernier événement » and « Fils en suspens » of `Aventure.md`; empty when missing. */
   lastEvent: readonly Block[]
   threads: readonly Block[]
+  /** Journal of the last session played (story 3.9), when it has a line; no block otherwise. */
+  journal?: { number: number; lines: readonly JournalLine[] }
   /** Sessions that have a preparation, from the most recent to the oldest; one is proposed (AD-10). */
   sessions: readonly SessionPickerOption[]
   /** Called with the `NN` of the session to launch. */
@@ -44,10 +48,11 @@ function RecapBlock({ section, blocks, renderBlocks }: RecapBlockProps) {
 }
 
 /**
- * Home of the adventure (story 3.8): its name, « Précédemment » from `Aventure.md`,
+ * Home of the adventure (story 3.8): its name, « Précédemment » from `Aventure.md`
+ * and the notes of the last session played (story 3.9),
  * then the session to launch, proposed by default, and « Lancer la séance ».
  */
-export function AdventureHome({ adventure, lastEvent, threads, sessions, onLaunch, renderBlocks }: AdventureHomeProps) {
+export function AdventureHome({ adventure, lastEvent, threads, journal, sessions, onLaunch, renderBlocks }: AdventureHomeProps) {
   const titleId = useId()
   const proposed = sessions.find((session) => session.proposed) ?? sessions[0]
   const [chosen, setChosen] = useState<number | null>(null)
@@ -62,6 +67,7 @@ export function AdventureHome({ adventure, lastEvent, threads, sessions, onLaunc
         <h3 className={styles.title}>{PREVIOUSLY_TITLE}</h3>
         <RecapBlock section={LAST_EVENT_LABEL} blocks={lastEvent} renderBlocks={renderBlocks} />
         <RecapBlock section={OPEN_THREADS_LABEL} blocks={threads} renderBlocks={renderBlocks} />
+        {journal && <HomeJournal number={journal.number} lines={journal.lines} />}
       </section>
       <div className={styles.launch}>
         {selected ? (
