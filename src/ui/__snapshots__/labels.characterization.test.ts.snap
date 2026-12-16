@@ -65,6 +65,7 @@ exports[`characterization — labels > constant texts 1`] = `
 {
   "APPEARS_IN_LABEL": "Apparaît dans",
   "APP_TITLE": "Journal de quête",
+  "AWAY_PLAYING_DEDUCED_LABEL": " · scène en cours (d'après la dernière note) : ",
   "AWAY_PLAYING_LABEL": " · scène en cours : ",
   "AWAY_READING_LABEL": "Tu lis ",
   "AWAY_SCENE_ARTICLE": "la ",
@@ -134,6 +135,7 @@ exports[`characterization — labels > constant texts 1`] = `
   "PATH_SEPARATOR": " › ",
   "PLACE_SESSIONS_LABEL": "Séances",
   "PLAYED_SESSION_TAG": "jouée",
+  "PLAYING_DEDUCED_TAG_LABEL": "en cours · d'après la dernière note",
   "PLAYING_TAG_LABEL": "en cours",
   "PLAY_SCENE_LABEL": "▶ Jouer cette scène",
   "PROPOSED_SESSION_TAG": "proposée",

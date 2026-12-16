@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { createLocalStorageState } from '../../../adapters/browser-storage/localStorageState'
 import { LOCAL_ROOT_ID, localVaultReader } from '../../../adapters/local/localVaultReader'
 import { localVaultWriter } from '../../../adapters/local/localVaultWriter'
 import { createMemoryFileCache } from '../../../adapters/memory/memoryFileCache'
@@ -13,9 +14,12 @@ import { createMemoryNoteOutbox } from '../../../adapters/memory/memoryNoteOutbo
 import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
 import { createSessionApp, freezeNote, NOTE_SEND_TIMEOUT_MS, type FrozenNote, type NoteAdded, type PollState, type VaultErrorKind } from '../../../app/session'
-import { LEAD_LOCK, playingSceneKey, VaultError, type NoteOutbox, type QueuedNote, type TabLock, type VaultWriter } from '../../../ports'
+import { LEAD_LOCK, playingSceneKey, VaultError, type LocalState, type NoteOutbox, type QueuedNote, type TabLock, type VaultWriter } from '../../../ports'
 import {
+  AWAY_PLAYING_DEDUCED_LABEL,
+  AWAY_PLAYING_LABEL,
   DETAILS_LABEL,
+  NO_PLAYING_SCENE_LABEL,
   NOTE_FIELD_LABEL,
   NOTE_HOUSE_RULE,
   NOTE_SAVED,
@@ -23,11 +27,14 @@ import {
   NOTE_WAITING_NETWORK,
   NOTE_WAITING_SEND,
   noteFailedLabel,
+  PLAY_SCENE_LABEL,
+  PLAYING_DEDUCED_TAG_LABEL,
   PLAYING_TAG_LABEL,
   READ_ONLY_LABEL,
   SEARCH_LABEL,
   STATUS_LINE,
   STORAGE_NOT_KEPT,
+  TITLE_SEPARATOR,
   UNTITLED_SCENE_LABEL,
   VAULT_STATUS_TITLE,
 } from '../../labels'
@@ -46,6 +53,12 @@ const SHEET = `${ADV}/Personnages/Grimm Forgeval.md`
 const PLAYING_KEY = playingSceneKey(ADV_NAME, 2)
 const CEMETERY = JSON.stringify({ part: 1, scene: 1, title: 'Le cimetière sous la lune' })
 const DOOR = JSON.stringify({ part: 1, scene: 2, title: 'La porte scellée' })
+const JOURNAL_HEAD = '---\ntype: journal\nseance: "02"\n---\n\n'
+/** Journal of session 02 with only these lines after its properties. */
+const journalWith =
+  (...lines: string[]) =>
+  (at: string) =>
+    writeFile(join(at, JOURNAL), `${JOURNAL_HEAD}${lines.map((line) => `${line}\n`).join('')}`)
 
 beforeAll(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -79,6 +92,8 @@ interface MountOptions {
   prepare?: (dir: string) => Promise<void>
   /** The outbox of the device. */
   outbox?: NoteOutbox
+  /** The local state of this tab, in place of one shared with `otherTab`. */
+  state?: LocalState
 }
 
 /** Waits for `gate`; fails as `offline` once `signal` aborts, as `fetch` does. */
@@ -116,13 +131,13 @@ function controlledWriter(real: VaultWriter) {
 }
 
 /** `SessionPage` on a copy of the example vault, synced on session 02, its reading at `scrollTop = 400`. */
-async function mountedPage({ lock = createMemoryTabLock(), playing, prepare, outbox = createMemoryNoteOutbox() }: MountOptions = {}) {
+async function mountedPage({ lock = createMemoryTabLock(), playing, prepare, outbox = createMemoryNoteOutbox(), state: ownState }: MountOptions = {}) {
   dir = await mkdtemp(join(tmpdir(), 'vault-notes-'))
   await cp(FIXTURE, dir, { recursive: true })
   await prepare?.(dir)
   const changes = createMemoryVaultChanges()
   const store = createMemoryLocalStore()
-  const state = store.tab()
+  const state = ownState ?? store.tab()
   if (playing) state.set(PLAYING_KEY, playing)
   const reader = localVaultReader(dir)
   const { control, writer } = controlledWriter(localVaultWriter(dir))
@@ -241,10 +256,13 @@ async function mountedPage({ lock = createMemoryTabLock(), playing, prepare, out
     press(init: KeyboardEventInit = {}) {
       act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init })))
     },
-    /** Runs one background refresh after an edit of a sheet, as when the network comes back. */
-    async refresh(): Promise<PollState> {
-      await writeFile(join(dir, SHEET), '---\ntype: personnage\nrole: pnj\nresume: Forgeron bourru.\n---\n# Grimm Forgeval\n')
-      changes.push({ fileId: SHEET, removed: false, parents: [`${ADV}/Personnages`] })
+    /** Runs one background refresh after an edit of a sheet (or of `path`), as when the network comes back. */
+    async refresh(
+      path = SHEET,
+      text = '---\ntype: personnage\nrole: pnj\nresume: Forgeron bourru.\n---\n# Grimm Forgeval\n',
+    ): Promise<PollState> {
+      await writeFile(join(dir, path), text)
+      changes.push({ fileId: path, removed: false, parents: [path.slice(0, path.lastIndexOf('/'))] })
       const before = polls.length
       act(() => void window.dispatchEvent(new Event('online')))
       const result = await polls[before]
@@ -346,7 +364,7 @@ describe('SessionPage: the notes bar notes in session without moving the reading
   })
 
   it('Rappel: « hors scène » when no scene is played, and the note says so', async () => {
-    const page = await mountedPage()
+    const page = await mountedPage({ prepare: journalWith() })
     expect(page.target()).toBe('Séance 02 · hors scène')
     page.type('Pause')
     page.press()
@@ -453,7 +471,8 @@ describe('SessionPage: the notes bar notes in session without moving the reading
     expect(page.field().value).toBe('')
     const [first, again] = page.sent()
     expect(again).toBe(first)
-    expect(await linesOf(page, 'Ils fuient')).toEqual([`- ${first.time} · (hors scène) · Ils fuient ^${first.id}`])
+    // Nothing kept: the note goes to the scene deduced from the last note of the journal.
+    expect(await linesOf(page, 'Ils fuient')).toEqual([`- ${first.time} · La salle du gardien · Ils fuient ^${first.id}`])
   })
 
   it('Stockage indisponible puis saisie: one character typed clears the failure; Enter now keeps a new note, with the scene of the new Enter', async () => {
@@ -863,5 +882,92 @@ describe('SessionPage: the house-rule mark and the « n » shortcut (story 3.5)'
     page.press({ ctrlKey: true })
     await page.sends()
     expect(page.addNote).not.toHaveBeenCalled()
+  })
+})
+
+describe('SessionPage: the scene being played deduced from the last note (story 3.6)', () => {
+  /** The outline step that carries the badge, and the badge itself. */
+  const badge = () => document.querySelector('nav li [aria-current="step"]')
+  const tag = () => badge()?.lastElementChild?.lastElementChild?.textContent ?? null
+  const playButton = () => [...document.querySelectorAll('button')].find((b) => b.textContent === PLAY_SCENE_LABEL) as HTMLButtonElement
+  /** Text of the « tu lis ailleurs » reminder, empty when hidden. */
+  const reminder = (page: Page) => page.column.previousElementSibling?.children[1]?.querySelector('p')?.textContent ?? ''
+
+  it('Déduite: the scene of the last note is played, with the mention, and nothing is kept on the device', async () => {
+    const page = await mountedPage()
+    expect(badge()?.textContent).toContain('La salle du gardien')
+    expect(tag()).toBe(PLAYING_DEDUCED_TAG_LABEL)
+    expect(page.target()).toBe('Séance 02 · rattaché à La salle du gardien')
+    expect(page.otherTab.get(PLAYING_KEY)).toBeNull()
+    page.still()
+  })
+
+  it('Rappel: reading another scene, the reminder says the scene is deduced', async () => {
+    // happy-dom measures every scene at the top: the reading is on the last scene.
+    const page = await mountedPage({ prepare: journalWith('- 20:41 · Le cimetière sous la lune · Des rats. ^nk1') })
+    expect(reminder(page)).toBe(`Tu lis la Scène 3${AWAY_PLAYING_DEDUCED_LABEL}Scène 1${TITLE_SEPARATOR}Le cimetière sous la lune`)
+    act(() => page.otherTab.set(PLAYING_KEY, CEMETERY))
+    expect(reminder(page)).toBe(`Tu lis la Scène 3${AWAY_PLAYING_LABEL}Scène 1${TITLE_SEPARATOR}Le cimetière sous la lune`)
+    page.still()
+  })
+
+  it('Confirmer: « ▶ Jouer » stays offered on the deduced scene; a click keeps it, and the mention goes', async () => {
+    const page = await mountedPage()
+    expect(playButton().getAttribute('aria-hidden')).toBeNull()
+    expect(playButton().disabled).toBe(false)
+    act(() => playButton().click())
+    expect(tag()).toBe(PLAYING_TAG_LABEL)
+    expect(playButton().getAttribute('aria-hidden')).toBe('true')
+    expect(JSON.parse(page.otherTab.get(PLAYING_KEY)!)).toMatchObject({ part: 2, scene: 1, title: 'La salle du gardien' })
+    page.still()
+  })
+
+  it('Stockage indisponible: « ▶ Jouer » on the deduced scene still keeps it for the visit, and the mention goes', async () => {
+    const real = window.localStorage
+    const refuse = () => {
+      throw new Error('SecurityError')
+    }
+    Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: refuse, setItem: refuse } })
+    try {
+      await mountedPage({ state: createLocalStorageState() })
+      expect(tag()).toBe(PLAYING_DEDUCED_TAG_LABEL)
+      act(() => playButton().click())
+      expect(tag()).toBe(PLAYING_TAG_LABEL)
+      expect(playButton().getAttribute('aria-hidden')).toBe('true')
+    } finally {
+      Object.defineProperty(window, 'localStorage', { configurable: true, value: real })
+    }
+  })
+
+  it('Nouvelle note: after a refresh, the deduced scene follows the new last note', async () => {
+    const page = await mountedPage()
+    await until(async () => page.statusLine() !== STATUS_LINE.refreshing)
+    const text = `${await page.journal()}- 22:10 · La porte scellée · On revient en arrière. ^nk9\n`
+    expect(await page.refresh(JOURNAL, text)).toMatchObject({ status: 'ok' })
+    expect(badge()?.textContent).toContain('La porte scellée')
+    expect(tag()).toBe(PLAYING_DEDUCED_TAG_LABEL)
+    expect(page.otherTab.get(PLAYING_KEY)).toBeNull()
+    page.still()
+  })
+
+  it('Gardée introuvable: a kept scene gone from the preparation prevents the deduction', async () => {
+    await mountedPage({ playing: JSON.stringify({ part: 9, scene: 1, title: 'Disparue' }) })
+    expect(badge()).toBeNull()
+    expect(document.body.textContent).toContain(NO_PLAYING_SCENE_LABEL)
+  })
+
+  it('Hors scène, titre inconnu: no scene, the notes before are not read', async () => {
+    await mountedPage({ prepare: journalWith('- 20:41 · La porte scellée · A. ^nk1', '- 20:42 · Une scène disparue · B. ^nk2') })
+    expect(badge()).toBeNull()
+    expect(document.body.textContent).toContain(NO_PLAYING_SCENE_LABEL)
+  })
+
+  it('Suiveur: a following tab shows the deduced scene; « ▶ Jouer » is disabled', async () => {
+    const lock = createMemoryTabLock()
+    lock.acquire(LEAD_LOCK, { onLead: () => {}, onWait: () => {} })
+    const page = await mountedPage({ lock })
+    expect(tag()).toBe(PLAYING_DEDUCED_TAG_LABEL)
+    expect(playButton().disabled).toBe(true)
+    expect(page.otherTab.get(PLAYING_KEY)).toBeNull()
   })
 })

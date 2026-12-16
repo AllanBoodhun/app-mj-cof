@@ -1,4 +1,5 @@
 import { adventureAppearances, entityCards, placeLinks, sessionEntities, type EntityCard, type SessionEntities } from '../domain/entities'
+import type { JournalLine } from '../domain/journal'
 import type { Outline, Preparation } from '../domain/preparation'
 import type { VaultModel, VaultSession } from '../domain/vault'
 import { adventureSearch, type AdventureSearch } from './search'
@@ -13,6 +14,8 @@ export interface OpenedPreparation extends AdventureSearch {
   outline: Outline
   /** The whole analysed preparation, as built by the vault model (no new analysis). */
   content: Preparation
+  /** Lines of the session's journal (AD-9), as the vault model reads them: the scene being played is deduced from them (AD-10). */
+  journal: readonly JournalLine[]
   /** PJ, PNJ, places, factions and names of the session, for the session panel (AD-6). */
   entities: SessionEntities
   /**
@@ -36,6 +39,7 @@ export function openPreparation(model: VaultModel, adventure: string, session: V
     sessionFolder: session.folder,
     outline: session.outline,
     content: session.preparation.preparation,
+    journal: session.journal,
     entities,
     cards,
     ...adventureSearch(model, cards, resolve),

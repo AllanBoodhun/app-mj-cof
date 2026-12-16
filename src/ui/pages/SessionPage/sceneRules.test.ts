@@ -18,4 +18,10 @@ describe('bannerRules', () => {
     expect(bannerRules(1, null)).toEqual({ canPlay: true, away: false })
     expect(bannerRules(null, null)).toEqual({ canPlay: false, away: false })
   })
+
+  it('deduced scene being read: « Jouer » stays offered, no reminder', () => {
+    expect(bannerRules(2, 2, true)).toEqual({ canPlay: true, away: false })
+    expect(bannerRules(1, 2, true)).toEqual({ canPlay: true, away: true })
+    expect(bannerRules(null, 2, true)).toEqual({ canPlay: false, away: true })
+  })
 })

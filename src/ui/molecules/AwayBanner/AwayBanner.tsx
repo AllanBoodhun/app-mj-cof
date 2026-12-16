@@ -1,5 +1,6 @@
 import { Button } from '../../atoms/Button'
 import {
+  AWAY_PLAYING_DEDUCED_LABEL,
   AWAY_PLAYING_LABEL,
   AWAY_READING_LABEL,
   AWAY_SCENE_ARTICLE,
@@ -14,8 +15,8 @@ import styles from './AwayBanner.module.scss'
 export interface AwayBannerProps {
   /** Rank of the scene being read, or null before the first scene. */
   readingNumber: number | null
-  /** The scene being played; null keeps the slot empty. */
-  playing: { number: number; title: string } | null
+  /** The scene being played, `deduced` from the last note (AD-10); null keeps the slot empty. */
+  playing: { number: number; title: string; deduced?: boolean } | null
   /** False keeps the slot, empty and invisible: the reading below never moves. */
   away: boolean
   /** Scrolls the reading, and only it, back to the scene being played. */
@@ -39,7 +40,7 @@ export function AwayBanner({ readingNumber, playing, away, onReturn }: AwayBanne
                 <b>{sceneLabel(readingNumber)}</b>
               </>
             )}
-            {AWAY_PLAYING_LABEL}
+            {playing.deduced ? AWAY_PLAYING_DEDUCED_LABEL : AWAY_PLAYING_LABEL}
             <b>
               {sceneLabel(playing.number)}
               {TITLE_SEPARATOR}

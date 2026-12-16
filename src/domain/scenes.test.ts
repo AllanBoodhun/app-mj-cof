@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { journalLines } from './journal'
 import { analyzePreparation } from './preparation'
 import {
+  deduceScene,
   locateScene,
   parseSceneKey,
   readingSceneAt,
@@ -90,5 +92,46 @@ describe('scenes — one test per row of the matrix', () => {
     for (const value of [null, '', 'oops', '{"part":"1","scene":2,"title":"x"}', 'null', '3']) {
       expect(parseSceneKey(value)).toBeNull()
     }
+  })
+})
+
+/** A journal whose lines are notes of these scene titles, or raw text when prefixed by `raw:`. */
+const journal = (...lines: string[]) =>
+  journalLines(lines.map((line, i) => (line.startsWith('raw:') ? line.slice(4) : `- 20:0${i} · ${line} · Texte. ^n${i}`)).join('\n'))
+
+describe('deduceScene — one test per row of the matrix', () => {
+  it('Déduite: the scene of the last note', () => {
+    expect(deduceScene(PORT_ULYSSE, journal('Rendez-vous au Chat Pito', 'Le port à l’aube'))).toEqual({
+      key: { part: 1, scene: 2, title: 'Le port à l’aube' },
+      number: 2,
+      partTitle: 'Port Ulysse',
+    })
+  })
+
+  it('Ligne illisible à la fin: the last readable note', () => {
+    expect(deduceScene(PORT_ULYSSE, journal('Rendez-vous au Chat Pito', 'raw:Une ligne libre'))?.number).toBe(1)
+  })
+
+  it('Hors scène: no scene, the note before is not read', () => {
+    expect(deduceScene(PORT_ULYSSE, journal('Rendez-vous au Chat Pito', '(hors scène)'))).toBeNull()
+  })
+
+  it('Titre inconnu: no scene, the note before is not read', () => {
+    expect(deduceScene(PORT_ULYSSE, journal('Rendez-vous au Chat Pito', 'Une scène disparue'))).toBeNull()
+  })
+
+  it('Pas de note: no scene for an empty journal or one without notes', () => {
+    expect(deduceScene(PORT_ULYSSE, [])).toBeNull()
+    expect(deduceScene(PORT_ULYSSE, journal('raw:Rendez-vous au Chat Pito'))).toBeNull()
+  })
+
+  it('Titre en double: the scene of the first part', () => {
+    const twice = parts('# Un\n\n## Prologue\n\n## Le pont\n\n# Deux\n\n## Le pont\n')
+    expect(deduceScene(twice, journal('Le pont'))).toMatchObject({ key: { part: 1, scene: 2 }, number: 2 })
+  })
+
+  it('compares titles as a note writes them: case counts, ` · ` became ` – `', () => {
+    expect(deduceScene(PORT_ULYSSE, journal('le port à l’aube'))).toBeNull()
+    expect(deduceScene(parts('# Un\n\n## Le pont · nuit\n'), journal('Le pont – nuit'))?.number).toBe(1)
   })
 })

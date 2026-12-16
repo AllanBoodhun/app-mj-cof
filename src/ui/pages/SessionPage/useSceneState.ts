@@ -29,10 +29,12 @@ export function useSceneState(
   )
   const playingScene = playing.status === 'playing' ? playing.scene : null
   const playingNumber = playingScene?.number ?? null
+  /** The scene played comes from the last note, not from Allan (AD-10). */
+  const deduced = playing.status === 'playing' && playing.deduced === true
 
   const statusOf = useCallback(
-    (number: number) => sceneStatus(number, playingNumber, readingNumber),
-    [playingNumber, readingNumber],
+    (number: number) => ({ ...sceneStatus(number, playingNumber, readingNumber), deduced: deduced && number === playingNumber }),
+    [playingNumber, readingNumber, deduced],
   )
 
   return {
@@ -41,7 +43,7 @@ export function useSceneState(
     playingRank: playingNumber ?? 0,
     reading: reading && bannerScene(reading),
     readingNumber,
-    playing: playingScene && bannerScene(playingScene),
+    playing: playingScene && { ...bannerScene(playingScene), deduced },
     /** The scene played itself, as a note freezes it. */
     playingScene,
     /** Role of this tab (AD-10): only the leader notes. */
@@ -49,7 +51,7 @@ export function useSceneState(
     readOnly: role === 'follower',
     /** « Jouer » is disabled until this tab leads. */
     playDisabled: role !== 'leader',
-    ...bannerRules(readingNumber, playingNumber),
+    ...bannerRules(readingNumber, playingNumber, deduced),
     playReading: () => {
       if (reading) play(reading.number)
     },

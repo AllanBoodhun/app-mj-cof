@@ -71,6 +71,9 @@ const EXPECTED_SESSION = {
       expect.objectContaining({ title: 'La crypte', scenes: [expect.objectContaining({ title: 'La salle du gardien' })] }),
     ],
   }),
+  journal: ['Le cimetière sous la lune', 'La porte scellée', 'La salle du gardien'].map((scene) =>
+    expect.objectContaining({ kind: 'note', note: expect.objectContaining({ scene }) }),
+  ),
   entities: expect.objectContaining({
     groups: [
       expect.objectContaining({ kind: 'pc', entities: [expect.objectContaining({ name: 'Héloïse Brume' }), expect.objectContaining({ name: 'Lysandre' })] }),
@@ -238,8 +241,8 @@ async function openTab(state: LocalState, lock: TabLock, cache: FileCache) {
   const roles: TabRole[] = []
   const release = app.lead((role) => roles.push(role))
   const preparation = (await app.loadFromCache()).preparation as OpenedPreparation
-  const session = { adventure: preparation.adventure, sessionNumber: preparation.sessionNumber, parts: preparation.content.parts }
-  return { app, roles, release, session }
+  const session = { adventure: preparation.adventure, sessionNumber: preparation.sessionNumber, parts: preparation.content.parts, journal: preparation.journal }
+  return { app, roles, release, session, journal: preparation.journal }
 }
 
 async function exampleCache() {
@@ -255,7 +258,8 @@ describe('createSessionApp: scene being played (AD-10)', () => {
     const cache = await exampleCache()
     const store = createMemoryLocalStore()
     const tab = await openTab(store.tab(), createMemoryTabLock(), cache)
-    expect(tab.app.playingScene(tab.session)).toEqual({ status: 'none' })
+    // Without a note in the journal, nothing is deduced.
+    expect(tab.app.playingScene({ ...tab.session, journal: [] })).toEqual({ status: 'none' })
 
     expect(playing(tab.app.playScene(tab.session, 2)!)).toEqual({ part: 1, scene: 2, title: 'La porte scellée' })
 
@@ -266,11 +270,55 @@ describe('createSessionApp: scene being played (AD-10)', () => {
     })
   })
 
+  it('Déduite: with nothing kept, the scene of the last note, never kept on the device', async () => {
+    const store = createMemoryLocalStore()
+    const state = store.tab()
+    const tab = await openTab(state, createMemoryTabLock(), await exampleCache())
+    const session = { ...tab.session, journal: tab.journal }
+    expect(tab.app.playingScene(session)).toEqual({
+      status: 'playing',
+      scene: { key: { part: 2, scene: 1, title: 'La salle du gardien' }, number: 3, partTitle: 'La crypte' },
+      deduced: true,
+    })
+    expect(state.get(playingSceneKey(session.adventure, 2))).toBeNull()
+  })
+
+  it('Confirmer: marking the deduced scene keeps it, without the mention', async () => {
+    const state = createMemoryLocalState()
+    const tab = await openTab(state, createMemoryTabLock(), await exampleCache())
+    const session = { ...tab.session, journal: tab.journal }
+    expect(tab.app.playScene(session, 3)).toEqual({ status: 'playing', scene: expect.objectContaining({ number: 3 }) })
+    expect(tab.app.playingScene(session)).not.toHaveProperty('deduced')
+    expect(JSON.parse(state.get(playingSceneKey(session.adventure, 2))!)).toMatchObject({ part: 2, scene: 1 })
+  })
+
+  it('Gardée introuvable: a kept value prevents the deduction, even when its scene is gone', async () => {
+    const state = createMemoryLocalState()
+    const tab = await openTab(state, createMemoryTabLock(), await exampleCache())
+    state.set(playingSceneKey(tab.session.adventure, 2), JSON.stringify({ part: 9, scene: 1, title: 'Disparue' }))
+    expect(tab.app.playingScene({ ...tab.session, journal: tab.journal })).toEqual({ status: 'none' })
+  })
+
+  it('Second onglet: a following tab shows the deduced scene and hears it once another tab marks one', async () => {
+    const cache = await exampleCache()
+    const store = createMemoryLocalStore()
+    const lock = createMemoryTabLock()
+    const first = await openTab(store.tab(), lock, cache)
+    const second = await openTab(store.tab(), lock, cache)
+    const session = { ...second.session, journal: second.journal }
+    expect(second.app.playingScene(session)).toMatchObject({ deduced: true, scene: { number: 3 } })
+    const followed: PlayingScene[] = []
+    second.app.watchPlayingScene(session, (scene) => followed.push(scene))
+    first.app.playScene({ ...first.session, journal: first.journal }, 1)
+    expect(followed).toEqual([{ status: 'playing', scene: expect.objectContaining({ number: 1 }) }])
+  })
+
   it('keeps the scene per session: another session or adventure has none', async () => {
     const tab = await openTab(createMemoryLocalState(), createMemoryTabLock(), await exampleCache())
     tab.app.playScene(tab.session, 3)
-    expect(tab.app.playingScene({ ...tab.session, sessionNumber: 1 })).toEqual({ status: 'none' })
-    expect(tab.app.playingScene({ ...tab.session, adventure: 'Autre' })).toEqual({ status: 'none' })
+    // Session 01 has no journal; the scene kept in session 02 never stands for another session or adventure.
+    expect(tab.app.playingScene({ ...tab.session, sessionNumber: 1, journal: [] })).toEqual({ status: 'none' })
+    expect(tab.app.playingScene({ ...tab.session, adventure: 'Autre', journal: [] })).toEqual({ status: 'none' })
   })
 
   it('Titre renommé: finds the scene by its rank, without rewriting what Allan marked', async () => {

@@ -1,18 +1,21 @@
+import type { JournalLine } from '../domain/journal'
 import type { Part } from '../domain/preparation'
-import { locateScene, parseSceneKey, sceneAt, serializeSceneKey, type SceneRef } from '../domain/scenes'
+import { deduceScene, locateScene, parseSceneKey, sceneAt, serializeSceneKey, type SceneRef } from '../domain/scenes'
 import { LEAD_LOCK, playingSceneKey, type LocalState, type TabLock } from '../ports'
 
 /** Whether this tab leads the session (AD-10); `pending` until the lock answers. */
 export type TabRole = 'pending' | 'leader' | 'follower'
 
-/** The scene being played, as every surface reads it (AD-10). */
-export type PlayingScene = { status: 'none' } | { status: 'playing'; scene: SceneRef }
+/** The scene being played, as every surface reads it (AD-10); `deduced` when no scene is kept and the journal named it. */
+export type PlayingScene = { status: 'none' } | { status: 'playing'; scene: SceneRef; deduced?: true }
 
 /** What identifies a session and its scenes. */
 export interface SessionScenes {
   adventure: string
   sessionNumber: number
   parts: readonly Part[]
+  /** Lines of the session's journal: the scene is deduced from its last note when none is kept. */
+  journal: readonly JournalLine[]
 }
 
 export interface SceneTrackerDeps {
@@ -24,13 +27,19 @@ const NONE: PlayingScene = { status: 'none' }
 
 /**
  * Scene being played, kept per session (AD-10), and the one tab allowed to
- * change it. No deduction from `Journal.md` yet: without a local state, no scene.
+ * change it. With nothing kept for the session, the scene is deduced from the
+ * last readable note of `Journal.md`, and never kept; a kept value, even one
+ * no longer found in the preparation, prevents the deduction.
  */
 export function createSceneTracker({ state, lock }: SceneTrackerDeps) {
   let role: TabRole = 'pending'
   const keyOf = (session: SessionScenes) => playingSceneKey(session.adventure, session.sessionNumber)
 
   function resolve(session: SessionScenes, value: string | null): PlayingScene {
+    if (value === null) {
+      const deduced = deduceScene(session.parts, session.journal)
+      return deduced ? { status: 'playing', scene: deduced, deduced: true } : NONE
+    }
     const key = parseSceneKey(value)
     const scene = key && locateScene(session.parts, key)
     return scene ? { status: 'playing', scene } : NONE

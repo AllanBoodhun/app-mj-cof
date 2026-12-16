@@ -18,6 +18,8 @@ export interface OutlineSceneStatus {
   playing: boolean
   reading: boolean
   done: boolean
+  /** The scene played is deduced from the last note (AD-10). */
+  deduced?: boolean
 }
 
 /** Background refresh state, shown on one discreet line at the bottom of the outline. */

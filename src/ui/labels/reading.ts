@@ -36,6 +36,8 @@ export const BACK_TO_LIST_LABEL = 'Revenir à la liste du panneau'
 export const sceneLabel = (number: number) => `Scène ${number}`
 /** Badge of the scene being played in the outline (DESIGN.md: playing-tag). */
 export const PLAYING_TAG_LABEL = 'en cours'
+/** Badge of the scene being played when it is deduced from the last note of the journal (AD-10). */
+export const PLAYING_DEDUCED_TAG_LABEL = "en cours · d'après la dernière note"
 /** Mark of the scenes before the one being played (DESIGN.md: outline-step-done). */
 export const DONE_MARK = '✔'
 /** Accessible name of the progress bar under the session heading. */
@@ -60,6 +62,8 @@ export const AWAY_SCENE_ARTICLE = 'la '
 export const READING_PREAMBLE_LABEL = 'le début de la préparation'
 /** Between the place read and the scene played in the reminder. */
 export const AWAY_PLAYING_LABEL = ' · scène en cours : '
+/** Same, when the scene being played is deduced from the last note of the journal (AD-10). */
+export const AWAY_PLAYING_DEDUCED_LABEL = " · scène en cours (d'après la dernière note) : "
 
 /** Bottom line of the outline after a successful refresh from Drive, e.g. « Actualisé à 21:07 ». */
 export const refreshedAtLabel = (date: Date) =>

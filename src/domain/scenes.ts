@@ -1,4 +1,6 @@
 import type { SceneKey } from './entities'
+import { OFF_SCENE_TITLE } from './glossary'
+import { cleanSceneTitle, type JournalLine } from './journal'
 import { sameSceneTitle } from './names'
 import type { Part } from './preparation'
 
@@ -46,6 +48,22 @@ export function locateScene(parts: readonly Part[], key: SceneKey): SceneRef | n
   if (byTitle >= 0) return refOf(parts, partIndex, byTitle)
   const byRank = key.scene - 1
   return byRank >= 0 && byRank < part.scenes.length ? refOf(parts, partIndex, byRank) : null
+}
+
+/**
+ * Scene being played deduced from the journal (AD-10): the scene named by the
+ * last readable note, the first of that title in the order of the parts; null
+ * when that note is off scene or names no scene. Older notes are never read.
+ */
+export function deduceScene(parts: readonly Part[], journal: readonly JournalLine[]): SceneRef | null {
+  const last = journal.findLast((line) => line.kind === 'note')
+  if (last?.kind !== 'note' || sameSceneTitle(last.note.scene, OFF_SCENE_TITLE)) return null
+  // A note freezes the title as `cleanSceneTitle` writes it.
+  for (const [p, part] of parts.entries()) {
+    const s = part.scenes.findIndex((scene) => sameSceneTitle(cleanSceneTitle(scene.title), last.note.scene))
+    if (s >= 0) return refOf(parts, p, s)
+  }
+  return null
 }
 
 /** How the outline shows a scene: several states may hold at once. */

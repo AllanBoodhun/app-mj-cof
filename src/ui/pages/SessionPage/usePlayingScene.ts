@@ -14,7 +14,13 @@ export function usePlayingScene(app: SessionApp, preparation: OpenedPreparation 
   const session = useMemo<SessionScenes | null>(
     () =>
       preparation
-        ? { adventure: preparation.adventure, sessionNumber: preparation.sessionNumber, parts: preparation.content.parts }
+        ? {
+            adventure: preparation.adventure,
+            sessionNumber: preparation.sessionNumber,
+            parts: preparation.content.parts,
+            // A new journal (note written, refresh) deduces the scene again.
+            journal: preparation.journal,
+          }
         : null,
     [preparation],
   )
