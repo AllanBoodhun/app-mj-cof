@@ -11,14 +11,19 @@ export interface PendingNotesState {
   count: number
   /** The oldest note has waited more than `NOTE_OVERDUE_MS`. */
   overdue: boolean
-  /** The browser said no to keeping the outbox (AD-9). */
+  /**
+   * The browser said no to keeping the outbox (AD-9): to this tab, or to an earlier page
+   * while notes still wait.
+   */
   storageRefused: boolean
+  /** The outbox could not be read: the count says nothing (C5). Set only when true. */
+  unreadable?: boolean
 }
 
 const NONE: PendingNotesState = { count: 0, overdue: false, storageRefused: false }
 
 const same = (a: PendingNotesState, b: PendingNotesState) =>
-  a.count === b.count && a.overdue === b.overdue && a.storageRefused === b.storageRefused
+  a.count === b.count && a.overdue === b.overdue && a.storageRefused === b.storageRefused && a.unreadable === b.unreadable
 
 /**
  * The outbox as the status line shows it (AD-9, C5): the waiting notes, whether one
@@ -36,13 +41,15 @@ export function usePendingNotes(app: SessionApp, role: TabRole): PendingNotesSta
     let reading = 0
     async function refresh() {
       const turn = ++reading
-      const { count, oldestQueuedAt } = await app.notes.pending()
+      const { count, oldestQueuedAt, unreadable } = await app.notes.pending()
       // Only the last read counts: an older one may end after it.
       if (!alive || turn !== reading) return
       const next: PendingNotesState = {
         count,
         overdue: oldestQueuedAt !== null && Date.now() - oldestQueuedAt > NOTE_OVERDUE_MS,
-        storageRefused: app.notes.storage() === 'refused',
+        // An answer kept by an earlier page shows only while notes wait (2026-12-17).
+        storageRefused: app.notes.storage() === 'refused' && (count > 0 || app.notes.answeredHere()),
+        ...(unreadable && { unreadable: true }),
       }
       setState((previous) => (same(previous, next) ? previous : next))
     }

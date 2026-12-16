@@ -9,11 +9,14 @@ export interface StatusLineInput {
   syncing: boolean
   signedIn: boolean
   diagnostics: number
-  /** Notes waiting in the outbox of the leading tab; `overdue` once the oldest has waited more than 5 min. */
-  notes: { count: number; overdue: boolean }
+  /**
+   * Notes waiting in the outbox of the leading tab; `overdue` once the oldest has waited more
+   * than 5 min; `unreadable` when the outbox could not be read.
+   */
+  notes: { count: number; overdue: boolean; unreadable?: boolean }
 }
 
-export type StatusLineKind = 'offline' | 'read-error' | 'sign-in-error' | 'refreshing' | 'signed-out' | 'diagnostics' | 'up-to-date'
+export type StatusLineKind = 'storage' | 'offline' | 'read-error' | 'sign-in-error' | 'refreshing' | 'signed-out' | 'diagnostics' | 'up-to-date'
 
 export interface StatusLineState {
   kind: StatusLineKind
@@ -24,10 +27,12 @@ export interface StatusLineState {
 }
 
 /**
- * The state shown by the status line: the first that applies, in this order. Once a
- * note has waited more than 5 min, the text starts with the count of the waiting notes.
+ * The state shown by the status line: the first that applies, in this order, an outbox
+ * that cannot be read first of all. Once a note has waited more than 5 min, the text
+ * starts with the count of the waiting notes.
  */
 export function statusLineState({ notes, ...input }: StatusLineInput): StatusLineState {
+  if (notes.unreadable) return { kind: 'storage', tone: 'warning', text: STATUS_LINE.storageUnreadable }
   if (notes.count === 0) return baseState(input, false)
   if (!notes.overdue) return baseState(input, true)
   const state = baseState(input, false)

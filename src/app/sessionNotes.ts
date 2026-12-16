@@ -18,15 +18,24 @@ export interface SessionNotesDeps extends Pick<SessionAppDeps, 'outbox' | 'vault
  */
 export function createSessionNotes({ outbox, vault, writer, cache, state, leads, isOnline }: SessionNotesDeps) {
   const canSend = () => (!leads() ? 'forbidden' : isOnline() ? true : 'offline') as true | 'offline' | 'forbidden'
-  const watch = createNoteWatch(outbox)
-  const sender = createNoteSender({ outbox, vault, writer, cache, state, canSend, onPass: watch.notify })
+  const watch = createNoteWatch(outbox, state)
+  const sender = createNoteSender({ outbox, vault, writer, cache, state, canSend, onPass: watch.notify, onSaved: watch.readBack })
   const send = () => sender.send()
 
   return {
     send,
 
-    /** The outbox seen by the status line: waiting notes, the answer to keep it, and its changes. */
-    notes: { pending: watch.pending, storage: watch.storage, subscribe: watch.subscribe },
+    /**
+     * The outbox seen by the status line and the notes bar: waiting notes, the answer to keep
+     * it (and whether it came to this tab), its changes, and when a note is read back.
+     */
+    notes: {
+      pending: watch.pending,
+      storage: watch.storage,
+      answeredHere: watch.answeredHere,
+      subscribe: watch.subscribe,
+      arrived: watch.arrived,
+    },
 
     /** Sends the outbox now, e.g. when the network returns. Never rejects. */
     sendNotes: send,
@@ -46,6 +55,8 @@ export function createSessionNotes({ outbox, vault, writer, cache, state, leads,
       try {
         await outbox.add({ ...note, queuedAt: Date.now() })
       } catch (error) {
+        // The status line reads the outbox again: if it reads, the bar alone tells the failure.
+        watch.notify()
         return { status: 'failed', kind: 'storage', detail: String(error) }
       }
       const result = sender.result(note.id)

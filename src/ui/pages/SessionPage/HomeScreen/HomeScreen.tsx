@@ -15,7 +15,7 @@ export interface HomeScreenProps {
   snapshot: VaultSnapshot
   vault: VaultState
   /** Notes waiting in the outbox, as the leading tab shows them (none in any other tab). */
-  notes: { count: number; overdue: boolean }
+  notes: { count: number; overdue: boolean; unreadable?: boolean }
   /** Role of this tab (AD-10): only the leading tab changes adventure (story 3.10). */
   role: TabRole
   onLaunch: (number: number) => void

@@ -107,4 +107,24 @@ describe('statusLineState', () => {
       })
     })
   })
+
+  describe('outbox that cannot be read (story « La ligne d’état dit vrai »)', () => {
+    const UNREADABLE = { count: 0, overdue: false, unreadable: true }
+
+    it('File illisible: « L’appareil ne lit plus ses notes en attente. », warning, without count nor action', () => {
+      expect(state({ notes: UNREADABLE })).toEqual({ kind: 'storage', tone: 'warning', text: 'L’appareil ne lit plus ses notes en attente.' })
+    })
+
+    it('comes before every other state, offline included', () => {
+      expect(state({ online: false, notes: UNREADABLE }).kind).toBe('storage')
+      expect(state({ online: false, syncError: { kind: 'forbidden' }, signInError: { kind: 'forbidden' }, syncing: true, signedIn: false, diagnostics: 2, notes: UNREADABLE })).toEqual(
+        state({ notes: UNREADABLE }),
+      )
+    })
+
+    it('File relue: once read, the usual state again', () => {
+      expect(state({ online: false, notes: { count: 0, overdue: false, unreadable: false } }).kind).toBe('offline')
+      expect(state({ notes: { count: 2, overdue: true, unreadable: false } }).text).toBe('2 notes en attente · Grimoire à jour')
+    })
+  })
 })

@@ -49,6 +49,12 @@ export const TAB_SCREEN_KEY = 'tab-screen'
  */
 export const NOTE_SEND_ABANDONED = 'note-send-abandoned'
 
+/**
+ * `LocalState` key of the browser's answer to the request to keep the outbox (AD-9):
+ * `granted`, `refused` or `unsupported`, read again at start-up without asking again.
+ */
+export const NOTE_STORAGE_ANSWER = 'note-storage-answer'
+
 /** Name of the lock shared by the tabs of the browser: its holder leads the session (AD-10). */
 export const LEAD_LOCK = 'cof-mj:lead'
 

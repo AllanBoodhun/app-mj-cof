@@ -209,6 +209,7 @@ exports[`characterization — labels > constant texts 1`] = `
     "refreshing": "Actualisation…",
     "signInError": "La connexion Google n’a pas abouti.",
     "signedOut": "Tu lis la version gardée sur cet appareil.",
+    "storageUnreadable": "L’appareil ne lit plus ses notes en attente.",
     "upToDate": "Grimoire à jour",
   },
   "STATUS_SEPARATOR": " · ",

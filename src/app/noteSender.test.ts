@@ -65,6 +65,7 @@ interface SenderOptions {
   writer?: VaultWriter
   canSend?: () => true | 'offline' | 'forbidden'
   onPass?: () => void
+  onSaved?: (ids: readonly string[]) => void
   state?: LocalState
 }
 
@@ -74,9 +75,10 @@ function senderWith({
   writer = localVaultWriter(dir),
   canSend = () => true,
   onPass,
+  onSaved,
   state = createMemoryLocalState(),
 }: SenderOptions) {
-  return createNoteSender({ outbox, vault, writer, cache: createMemoryFileCache([], LOCAL_ROOT_ID), state, canSend, onPass })
+  return createNoteSender({ outbox, vault, writer, cache: createMemoryFileCache([], LOCAL_ROOT_ID), state, canSend, onPass, onSaved })
 }
 
 /** Moves the clock of `Date.now` (only) forward by `ms` from now on. */
@@ -416,6 +418,15 @@ describe('noteSender', () => {
       expect(await ids(outbox)).toEqual([])
     })
 
+    it('Notes relues pendant la garde: onSaved hears the notes read back, though they stay on the device', async () => {
+      const state = createMemoryLocalState()
+      const { a, outbox } = await abandoned(state)
+      const onSaved = vi.fn()
+      await senderWith({ outbox, state, onSaved }).send()
+      expect(await ids(outbox)).toEqual([a.id])
+      expect(onSaved).toHaveBeenCalledWith([a.id])
+    })
+
     it('a pass that starts inside the guard and ends after it keeps its notes; the next pass forgets them', async () => {
       const state = createMemoryLocalState()
       const { a, outbox } = await abandoned(state)
@@ -453,6 +464,19 @@ describe('noteSender', () => {
       const outbox = await outboxOf(queued('Vite'))
       await senderWith({ outbox }).send()
       expect(vi.getTimerCount()).toBe(0)
+    })
+  })
+
+  describe('onSaved (story « La ligne d’état dit vrai »)', () => {
+    it('hears only the notes read back, once per pass that reads them back', async () => {
+      const a = queued('Un')
+      const outbox = await outboxOf(a)
+      const onSaved = vi.fn()
+      await senderWith({ outbox, canSend: () => 'offline', onSaved }).send()
+      expect(onSaved).not.toHaveBeenCalled()
+      await senderWith({ outbox, onSaved }).send()
+      expect(onSaved).toHaveBeenCalledTimes(1)
+      expect(onSaved).toHaveBeenCalledWith([a.id])
     })
   })
 

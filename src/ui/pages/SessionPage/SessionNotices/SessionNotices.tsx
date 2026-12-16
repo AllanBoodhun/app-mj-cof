@@ -12,7 +12,7 @@ export interface SessionNoticesProps {
   vault: VaultState
   scenes: SceneState
   /** Notes waiting in the outbox, as the leading tab shows them (none in any other tab). */
-  notes: { count: number; overdue: boolean }
+  notes: { count: number; overdue: boolean; unreadable?: boolean }
   onReturn: () => void
   /** Opens « État du grimoire » in the panel; the button gets the focus back when it closes. */
   onDetails: (button: HTMLElement) => void

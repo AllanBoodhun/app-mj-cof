@@ -75,6 +75,8 @@ export const STATUS_LINE = {
   signedOut: 'Tu lis la version gardée sur cet appareil.',
   diagnostics: (count: number) => (count === 1 ? '1 point à vérifier' : `${count} points à vérifier`),
   upToDate: 'Grimoire à jour',
+  /** The outbox of the notes cannot be read on the device: before every other state (C5). */
+  storageUnreadable: 'L’appareil ne lit plus ses notes en attente.',
 } as const
 /** Button of the status line that opens « État du grimoire ». */
 export const DETAILS_LABEL = 'Détails'

@@ -38,4 +38,37 @@ describe('usePendingNotes (story 3.15)', () => {
     expect(seen.slice(from)).not.toHaveLength(0)
     for (const state of seen.slice(from)) expect(state).toEqual({ count: 0, overdue: false, storageRefused: false })
   })
+
+  /** The state the hook shows for the leading tab of an app whose outbox answers `pending`. */
+  async function shown(pending: PendingNotes, storage: string | null, answeredHere: boolean) {
+    const app = { notes: { pending: async () => pending, storage: () => storage, answeredHere: () => answeredHere, subscribe: () => () => {} } } as unknown as SessionApp
+    const seen: PendingNotesState[] = []
+    function Probe() {
+      seen.push(usePendingNotes(app, 'leader'))
+      return null
+    }
+    root = createRoot(document.createElement('div'))
+    await act(async () => root?.render(<Probe />))
+    act(() => root?.unmount())
+    root = null
+    return seen.at(-1)
+  }
+
+  it('File illisible: unreadable, no count', async () => {
+    expect(await shown({ count: 0, oldestQueuedAt: null, unreadable: true }, null, false)).toEqual({
+      count: 0,
+      overdue: false,
+      storageRefused: false,
+      unreadable: true,
+    })
+  })
+
+  it('Refus puis rechargement: a refusal kept by an earlier page shows only while notes wait; one of this tab always', async () => {
+    const one = { count: 1, oldestQueuedAt: Date.now() }
+    const none = { count: 0, oldestQueuedAt: null }
+    expect((await shown(one, 'refused', false))?.storageRefused).toBe(true)
+    expect((await shown(none, 'refused', false))?.storageRefused).toBe(false)
+    expect((await shown(none, 'refused', true))?.storageRefused).toBe(true)
+    expect((await shown(one, 'granted', false))?.storageRefused).toBe(false)
+  })
 })

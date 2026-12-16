@@ -14,7 +14,7 @@ import { createMemoryNoteOutbox } from '../../../adapters/memory/memoryNoteOutbo
 import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
 import { createSessionApp, freezeNote, NOTE_SEND_GUARD_MS, NOTE_SEND_TIMEOUT_MS, type FrozenNote, type NoteAdded, type PollState, type VaultErrorKind } from '../../../app/session'
-import { LEAD_LOCK, playingSceneKey, VaultError, type LocalState, type NoteOutbox, type QueuedNote, type TabLock, type VaultWriter } from '../../../ports'
+import { LEAD_LOCK, NOTE_SEND_ABANDONED, NOTE_STORAGE_ANSWER, playingSceneKey, VaultError, type LocalState, type NoteOutbox, type QueuedNote, type TabLock, type VaultWriter } from '../../../ports'
 import {
   AWAY_PLAYING_DEDUCED_LABEL,
   AWAY_PLAYING_LABEL,
@@ -979,5 +979,128 @@ describe('SessionPage: the scene being played deduced from the last note (story 
     expect(tag()).toBe(PLAYING_DEDUCED_TAG_LABEL)
     expect(playButton().disabled).toBe(true)
     expect(page.otherTab.get(PLAYING_KEY)).toBeNull()
+  })
+})
+
+describe('SessionPage: the status line tells the truth about the outbox (story « La ligne d’état dit vrai »)', () => {
+  const MINUTE = 60_000
+  const synced = (page: Page) => until(async () => page.statusLine() !== STATUS_LINE.refreshing)
+
+  it('Envoi, file en panne: « Gardé, envoi en attente. » in the bar, the storage sentence in the line, offline too; File relue: the usual line', async () => {
+    const outbox = createMemoryNoteOutbox()
+    const page = await mountedPage({ outbox })
+    await synced(page)
+    const list = vi.spyOn(outbox, 'list').mockRejectedValue(new Error('IndexedDB'))
+    page.type('Ils fuient')
+    page.press()
+    await page.sends()
+    await settle()
+    expect(page.status()).toBe(NOTE_WAITING_SEND)
+    expect(page.statusLine()).toBe(STATUS_LINE.storageUnreadable)
+    page.setOnline(false)
+    await settle()
+    expect(page.statusLine()).toBe(STATUS_LINE.storageUnreadable)
+
+    list.mockRestore()
+    page.setOnline(true)
+    await until(async () => (await outbox.list()).length === 0)
+    await settle()
+    expect(page.statusLine()).toBe(STATUS_LINE.upToDate)
+    expect(page.status()).toBe(NOTE_SAVED)
+  })
+
+  it('Note non gardée: the bar tells the failure; the outbox reads, so the line stays as usual', async () => {
+    const outbox = createMemoryNoteOutbox()
+    vi.spyOn(outbox, 'add').mockRejectedValueOnce(new Error('QuotaExceededError'))
+    const page = await mountedPage({ outbox })
+    await synced(page)
+    page.type('Ils fuient')
+    page.press()
+    await page.sends()
+    await settle()
+    expect(page.status()).toBe(noteFailedLabel('storage'))
+    expect(page.statusLine()).toBe(STATUS_LINE.upToDate)
+  })
+
+  /** A note for a session folder the vault lacks: it stays in the outbox, sends or not. */
+  const stuck = (): QueuedNote => ({
+    ...freezeNote({ session: { adventure: ADV_NAME, sessionNumber: 9, sessionFolder: '09 - Nulle part' }, scene: null, text: 'Égarée', now: new Date() }),
+    queuedAt: Date.now(),
+  })
+
+  it('Refus puis rechargement: the refusal kept on the device shows at start-up while notes wait, without asking again', async () => {
+    const state = createMemoryLocalStore().tab()
+    state.set(NOTE_STORAGE_ANSWER, 'refused')
+    const outbox = createMemoryNoteOutbox([stuck()], 'refused')
+    const persist = vi.spyOn(outbox, 'persist')
+    const page = await mountedPage({ outbox, state })
+    await synced(page)
+    expect(page.statusLine()).toBe('1 point à vérifier')
+    expect(page.statusView()).toContain(STORAGE_NOT_KEPT)
+    expect(persist).not.toHaveBeenCalled()
+  })
+
+  it('Refus puis rechargement, file vide: no point to check', async () => {
+    const state = createMemoryLocalStore().tab()
+    state.set(NOTE_STORAGE_ANSWER, 'refused')
+    const page = await mountedPage({ outbox: createMemoryNoteOutbox([], 'refused'), state })
+    await synced(page)
+    expect(page.statusLine()).toBe(STATUS_LINE.upToDate)
+  })
+
+  it('Notes relues pendant la garde: a note read back but kept on the device is never counted, even after 5 min', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    const state = createMemoryLocalStore().tab()
+    // An abort dated ahead: the guard stays on past the 5 min, so the note never leaves the device here.
+    state.set(NOTE_SEND_ABANDONED, String(Date.now() + 10 * MINUTE))
+    const page = await mountedPage({ state })
+    await synced(page)
+    page.type('Relue')
+    page.press()
+    await page.sends()
+    expect(page.status()).toBe(NOTE_SAVED)
+    expect(await page.outbox.list()).toHaveLength(1)
+    await act(() => vi.advanceTimersByTimeAsync(6 * MINUTE))
+    await settle()
+    const [kept] = await page.outbox.list()
+    expect(Date.now() - kept.queuedAt).toBeGreaterThan(5 * MINUTE)
+    expect(page.statusLine()).toBe(STATUS_LINE.upToDate)
+  })
+
+  it('Barre rattrapée: « Gardé, en attente du réseau. » becomes « Noté. » once a later pass reads the note back', async () => {
+    const page = await mountedPage()
+    await synced(page)
+    page.setOnline(false)
+    page.type('Hors ligne')
+    page.press()
+    await page.sends()
+    expect(page.status()).toBe(NOTE_WAITING_NETWORK)
+    page.setOnline(true)
+    await until(async () => (await page.outbox.list()).length === 0)
+    await settle()
+    expect(page.status()).toBe(NOTE_SAVED)
+  })
+
+  it('Autre note prise entre-temps: the note read back later never takes the bar from the note taken after it', async () => {
+    const outbox = createMemoryNoteOutbox()
+    const page = await mountedPage({ outbox })
+    await synced(page)
+    page.setOnline(false)
+    page.type('Première')
+    page.press()
+    await page.sends()
+    expect(page.status()).toBe(NOTE_WAITING_NETWORK)
+    // The second note is taken, but the device cannot keep it: the bar tells its failure.
+    vi.spyOn(outbox, 'add').mockRejectedValueOnce(new Error('QuotaExceededError'))
+    page.type('Seconde')
+    page.press()
+    await page.sends()
+    expect(page.status()).toBe(noteFailedLabel('storage'))
+    page.setOnline(true)
+    await until(async () => (await outbox.list()).length === 0)
+    await settle()
+    expect(await linesOf(page, 'Première')).toHaveLength(1)
+    expect(page.status()).toBe(noteFailedLabel('storage'))
+    expect(page.field().value).toBe('Seconde')
   })
 })

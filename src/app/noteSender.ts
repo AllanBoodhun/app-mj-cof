@@ -19,6 +19,8 @@ export interface NoteSenderDeps {
   canSend: () => true | 'offline' | 'forbidden'
   /** Hears the end of each pass, whatever it did: the outbox may have changed. */
   onPass?: () => void
+  /** Hears the notes read back in their journal, those the 2 min guard keeps on the device included. */
+  onSaved?: (ids: readonly string[]) => void
 }
 
 type SendDeps = { writer: VaultWriter; rootId: string }
@@ -44,7 +46,7 @@ function bySession(notes: readonly QueuedNote[]): QueuedNote[][] {
  * back stay queued for `NOTE_SEND_GUARD_MS`, each pass adding them again if
  * the aborted write, landing late, erased them (C5).
  */
-export function createNoteSender({ outbox, vault, writer, cache, state, canSend, onPass }: NoteSenderDeps) {
+export function createNoteSender({ outbox, vault, writer, cache, state, canSend, onPass, onSaved }: NoteSenderDeps) {
   const guard = createSendGuard(state)
   const waiting = new Map<string, Array<(result: SentNote) => void>>()
   let running: Promise<void> | null = null
@@ -84,6 +86,7 @@ export function createNoteSender({ outbox, vault, writer, cache, state, canSend,
     // Nor if the guard was on when the write started or is on now: a write aborted may still land and
     // erase them; a pass that starts after the guard adds them again if need be, then forgets them.
     if (sent.saved.length > 0 && !heldBefore && !guard.guarded()) await outbox.remove(sent.saved).catch(() => undefined)
+    if (sent.saved.length > 0) onSaved?.(sent.saved)
     publish(sent.saved, { status: 'saved' })
     publish(sent.missing, { status: 'pending', kind: sent.error?.kind ?? 'not-found' })
   }

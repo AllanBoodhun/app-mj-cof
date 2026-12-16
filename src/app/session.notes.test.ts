@@ -6,12 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
 import { localVaultWriter } from '../adapters/local/localVaultWriter'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
-import { createMemoryLocalState } from '../adapters/memory/memoryLocalState'
+import { createMemoryLocalState, createMemoryLocalStore } from '../adapters/memory/memoryLocalState'
 import { createMemoryNoteOutbox } from '../adapters/memory/memoryNoteOutbox'
 import { createMemoryTabLock } from '../adapters/memory/memoryTabLock'
 import { noVaultChanges } from '../adapters/memory/memoryVaultChanges'
 import type { SceneRef } from '../domain/scenes'
-import { LEAD_LOCK, SESSION_FOLDERS_KEY, type AuthSession, type NoteOutbox, type TabLock, type VaultWriter } from '../ports'
+import { LEAD_LOCK, NOTE_SEND_ABANDONED, SESSION_FOLDERS_KEY, type AuthSession, type LocalState, type NoteOutbox, type TabLock, type VaultWriter } from '../ports'
 import { createSessionApp, freezeNote, type FrozenNote, type NoteSession, type TabRole } from './session'
 
 // The outbox seen from the session app (story 3.4): what Enter keeps, and what sends it.
@@ -69,13 +69,22 @@ interface AppOptions {
   lock?: TabLock
   /** Asks to lead right away (default). */
   lead?: boolean
+  /** The local state of the device; a new one by default. */
+  state?: LocalState
 }
 
-async function appWith({ outbox = createMemoryNoteOutbox(), writer = spyWriter(), online = () => true, lock = createMemoryTabLock(), lead = true }: AppOptions = {}) {
+async function appWith({
+  outbox = createMemoryNoteOutbox(),
+  writer = spyWriter(),
+  online = () => true,
+  lock = createMemoryTabLock(),
+  lead = true,
+  state = createMemoryLocalState(),
+}: AppOptions = {}) {
   const cache = createMemoryFileCache()
   await cache.setRootId(LOCAL_ROOT_ID)
   const vault = { ...noVaultChanges(), ...localVaultReader(dir) }
-  const app = createSessionApp({ auth, vault, writer: writer ?? undefined, outbox, cache, state: createMemoryLocalState(), lock, isOnline: online })
+  const app = createSessionApp({ auth, vault, writer: writer ?? undefined, outbox, cache, state, lock, isOnline: online })
   const roles: TabRole[] = []
   const release = lead ? app.lead((role) => roles.push(role)) : () => {}
   return { app, outbox, roles, release, cache }
@@ -285,11 +294,63 @@ describe('SessionApp.notes: the outbox seen by the status line (story 3.15)', ()
     expect(await app.notes.pending()).toEqual({ count: 0, oldestQueuedAt: null })
   })
 
-  it('an outbox that cannot be read counts no note', async () => {
+  it('File illisible: an outbox that cannot be read says so, and counts no note; File relue: the next read counts again', async () => {
     const outbox = createMemoryNoteOutbox()
-    vi.spyOn(outbox, 'list').mockRejectedValue(new Error('IndexedDB'))
-    const { app } = await appWith({ outbox, lead: false })
+    const list = vi.spyOn(outbox, 'list').mockRejectedValue(new Error('IndexedDB'))
+    const { app } = await appWith({ outbox, online: () => false })
+    expect(await app.notes.pending()).toEqual({ count: 0, oldestQueuedAt: null, unreadable: true })
+    list.mockRestore()
+    await app.addNote(note())
+    expect(await app.notes.pending()).toMatchObject({ count: 1 })
+    expect((await app.notes.pending()).unreadable).toBeUndefined()
+  })
+
+  it('Note non gardée: a note the outbox refuses is failed, and the status line hears it', async () => {
+    const outbox = createMemoryNoteOutbox()
+    vi.spyOn(outbox, 'add').mockRejectedValue(new Error('QuotaExceeded'))
+    const { app } = await appWith({ outbox, online: () => false })
+    const heard = vi.fn()
+    app.notes.subscribe(heard)
+    expect(await app.addNote(note())).toMatchObject({ status: 'failed', kind: 'storage' })
+    expect(heard).toHaveBeenCalled()
     expect(await app.notes.pending()).toEqual({ count: 0, oldestQueuedAt: null })
+  })
+
+  it('Notes relues pendant la garde: a note read back but kept on the device is not counted; one not read back is', async () => {
+    let online = true
+    const state = createMemoryLocalState()
+    // A write was aborted just now: the notes read back stay on the device for 2 min.
+    state.set(NOTE_SEND_ABANDONED, String(Date.now()))
+    const { app, outbox } = await appWith({ state, online: () => online })
+    const kept = note('Relue')
+    const added = await app.addNote(kept)
+    if (added.status !== 'queued') throw new Error('not queued')
+    expect(await added.result).toEqual({ status: 'saved' })
+    expect(await ids(outbox)).toEqual([kept.id])
+    expect(await app.notes.pending()).toEqual({ count: 0, oldestQueuedAt: null })
+
+    online = false
+    const waiting = note('Pas relue')
+    await app.addNote(waiting)
+    const pending = await app.notes.pending()
+    expect(pending.count).toBe(1)
+    expect(pending.oldestQueuedAt).toBe((await outbox.list()).find((n) => n.id === waiting.id)!.queuedAt)
+  })
+
+  it('Barre rattrapée: arrived resolves once a later pass reads the note back', async () => {
+    let online = false
+    const { app } = await appWith({ online: () => online })
+    const n = note()
+    const added = await app.addNote(n)
+    if (added.status !== 'queued') throw new Error('not queued')
+    expect(await added.result).toEqual({ status: 'pending', kind: 'offline' })
+    let arrived = false
+    void app.notes.arrived(n.id).then(() => (arrived = true))
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(arrived).toBe(false)
+    online = true
+    await app.sendNotes()
+    await until(async () => arrived)
   })
 
   it.each(['granted', 'refused', 'unsupported'] as const)('keeps the answer %s to the request to keep the outbox, null before', async (answer) => {
@@ -312,6 +373,35 @@ describe('SessionApp.notes: the outbox seen by the status line (story 3.15)', ()
     await until(async () => app.notes.storage() !== null)
     expect(app.notes.storage()).toBe('unsupported')
     expect(persist).toHaveBeenCalledTimes(1)
+  })
+
+  it('Refus puis rechargement: the answer kept on the device is read at start-up, without asking again', async () => {
+    const store = createMemoryLocalStore()
+    const outbox = createMemoryNoteOutbox([], 'refused')
+    const first = await appWith({ outbox, state: store.tab(), online: () => false })
+    await first.app.addNote(note())
+    await until(async () => first.app.notes.storage() !== null)
+    expect(first.app.notes.answeredHere()).toBe(true)
+    first.release()
+
+    const persist = vi.spyOn(outbox, 'persist')
+    const { app } = await appWith({ outbox, state: store.tab(), online: () => false })
+    expect(app.notes.storage()).toBe('refused')
+    expect(app.notes.answeredHere()).toBe(false)
+    expect(persist).not.toHaveBeenCalled()
+  })
+
+  it('a device that cannot keep the answer still has it in this tab, and none after a reload', async () => {
+    const state = createMemoryLocalState()
+    vi.spyOn(state, 'set').mockImplementation(() => {
+      throw new Error('QuotaExceeded')
+    })
+    const { app } = await appWith({ outbox: createMemoryNoteOutbox([], 'refused'), state, online: () => false })
+    await app.addNote(note())
+    await until(async () => app.notes.storage() !== null)
+    expect(app.notes.storage()).toBe('refused')
+    const reloaded = await appWith({ state, online: () => false, lead: false })
+    expect(reloaded.app.notes.storage()).toBeNull()
   })
 
   it('never asks at start-up, only at the first note', async () => {

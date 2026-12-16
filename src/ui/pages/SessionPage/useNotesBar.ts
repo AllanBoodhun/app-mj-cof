@@ -121,6 +121,10 @@ export function useNotesBar(
     const result = await added.result
     if (!mounted.current || seen !== shown.current) return
     setSend(result.status === 'saved' ? { status: 'saved' } : { status: 'pending', kind: result.kind })
+    if (result.status === 'saved') return
+    // A later pass reads it back: « Noté. », unless another note was taken since (C5).
+    await app.notes.arrived(note.id)
+    if (mounted.current && seen === shown.current) setSend({ status: 'saved' })
   }
 
   return {
