@@ -69,7 +69,7 @@ export function SessionPage({ app }: SessionPageProps) {
   // Out of `EntityLinksContext`: the links of the home are plain text; no notes bar, panel nor Ctrl+K.
   if (home) {
     const onLaunch = (number: number) => void screen.launch(number)
-    return <HomeScreen home={home} snapshot={shown} vault={vault} notes={notes} onLaunch={onLaunch} renderBlocks={renderBlocks} />
+    return <HomeScreen home={home} snapshot={shown} vault={vault} notes={notes} role={scenes.role} onLaunch={onLaunch} renderBlocks={renderBlocks} />
   }
 
   const preparation = snapshot.preparation

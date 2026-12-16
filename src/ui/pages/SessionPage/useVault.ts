@@ -56,15 +56,31 @@ export function useVault(app: SessionApp) {
     }
   }, [app])
 
+  /** What a sync says besides its snapshot: its error, the sign-in it lost, the time it succeeded. */
+  const showResult = (result: SyncState) => {
+    setSyncError(result.status === 'error' ? result : null)
+    if (result.status === 'error' && result.kind === 'auth-expired') setSignedIn(false)
+    setSynced(result.status === 'ok')
+    if (result.status === 'ok') setRefreshedAt(new Date())
+  }
+
   const sync = async (ref: string) => {
     setSyncing(true)
     const seen = choices.current
     const result = await app.sync(ref)
     setSnapshot(await afterChoice(seen, result.snapshot))
-    setSyncError(result.status === 'error' ? result : null)
-    if (result.status === 'error' && result.kind === 'auth-expired') setSignedIn(false)
-    setSynced(result.status === 'ok')
-    if (result.status === 'ok') setRefreshedAt(new Date())
+    showResult(result)
+    setSyncing(false)
+  }
+
+  /** Opens another adventure by a sync towards it (story 3.10); a failure keeps the one shown, with its error. */
+  const chooseAdventure = async (name: string) => {
+    setSyncing(true)
+    // A session chosen during the switch is shown, rebuilt from the cache, as after `sync`.
+    const seen = ++choices.current
+    const result = await app.chooseAdventure(app.savedRootFolder(), name)
+    if (result) setSnapshot(await afterChoice(seen, result.snapshot))
+    if (result) showResult(result)
     setSyncing(false)
   }
 
@@ -126,6 +142,7 @@ export function useVault(app: SessionApp) {
     signIn,
     sync: () => sync(folder),
     chooseSession,
+    chooseAdventure,
   }
 }
 

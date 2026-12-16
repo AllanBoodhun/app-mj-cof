@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
-import type { AdventureHome as Home, VaultSnapshot } from '../../../../app/session'
+import type { AdventureHome as Home, TabRole, VaultSnapshot } from '../../../../app/session'
 import type { Block } from '../../../../domain/preparation'
-import { APP_TITLE, DETAILS_LABEL } from '../../../labels'
+import { ADVENTURE_NEEDS_NETWORK, APP_TITLE, DETAILS_LABEL, READ_ONLY_LABEL } from '../../../labels'
 import { StatusLine } from '../../../molecules/StatusLine'
 import { AdventureHome } from '../../../organisms/AdventureHome'
 import { SingleColumn } from '../../../templates/SingleColumn'
@@ -16,6 +16,8 @@ export interface HomeScreenProps {
   vault: VaultState
   /** Notes waiting in the outbox, as the leading tab shows them (none in any other tab). */
   notes: { count: number; overdue: boolean }
+  /** Role of this tab (AD-10): only the leading tab changes adventure (story 3.10). */
+  role: TabRole
   onLaunch: (number: number) => void
   renderBlocks: (blocks: readonly Block[]) => ReactNode
 }
@@ -25,9 +27,11 @@ export interface HomeScreenProps {
  * so that a new tab can sign in and refresh from Drive, « État du grimoire » shown or
  * hidden by « Détails » below it, then the home itself.
  */
-export function HomeScreen({ home, snapshot, vault, notes, onLaunch, renderBlocks }: HomeScreenProps) {
+export function HomeScreen({ home, snapshot, vault, notes, role, onLaunch, renderBlocks }: HomeScreenProps) {
   const [details, setDetails] = useState(false)
   const line = statusLine(vault, snapshot.diagnostics.length, notes)
+  // A tab still waiting for its role can choose nothing yet, without a note.
+  const adventureNote = role === 'follower' ? READ_ONLY_LABEL : !vault.online ? ADVENTURE_NEEDS_NETWORK : null
 
   return (
     <SingleColumn title={APP_TITLE}>
@@ -39,7 +43,15 @@ export function HomeScreen({ home, snapshot, vault, notes, onLaunch, renderBlock
         onDetails={() => setDetails((shown) => !shown)}
       />
       {details && <VaultStatus snapshot={snapshot} vault={vault} />}
-      <AdventureHome {...home} sessions={snapshot.sessions} onLaunch={onLaunch} renderBlocks={renderBlocks} />
+      <AdventureHome
+        {...home}
+        onChooseAdventure={(name) => void vault.chooseAdventure(name)}
+        adventureNote={adventureNote}
+        busy={vault.syncing || role === 'pending'}
+        sessions={snapshot.sessions}
+        onLaunch={onLaunch}
+        renderBlocks={renderBlocks}
+      />
     </SingleColumn>
   )
 }

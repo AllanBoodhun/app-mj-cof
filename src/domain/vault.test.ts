@@ -38,7 +38,7 @@ describe('buildVaultModel', () => {
     expect(buildVaultModel([file('Grimoire/R.md')])).toEqual({ adventure: null, sessions: [], sheets: [], ruleKeys: [], rules: [], diagnostics: [] })
   })
 
-  it('opens the first adventure by alphabetical order, with a diagnostic', () => {
+  it('opens the first adventure by alphabetical order, without diagnostic (story 3.10)', () => {
     const model = buildVaultModel([
       file('Aventures/Zèbre/Aventure.md'),
       file('Aventures/Zèbre/Séances/09 - z/Préparation.md', '# Z'),
@@ -47,7 +47,7 @@ describe('buildVaultModel', () => {
     ])
     expect(model.adventure).toBe('Abysses')
     expect(model.sessions.map((s) => s.number)).toEqual([1])
-    expect(model.diagnostics[0].message).toContain('Plusieurs aventures')
+    expect(model.diagnostics).toEqual([])
   })
 })
 
@@ -90,6 +90,8 @@ describe('chooseAdventure', () => {
   it('prefers folders that hold an Aventure.md', () => {
     expect(chooseAdventure([{ name: 'A', hasAdventureFile: false }, { name: 'B', hasAdventureFile: true }])).toEqual({
       adventure: 'B',
+      adventures: ['B'],
+      missing: null,
       diagnostics: [],
     })
   })
@@ -97,9 +99,36 @@ describe('chooseAdventure', () => {
   it('falls back to any folder, with a diagnostic', () => {
     expect(chooseAdventure([{ name: 'A', hasAdventureFile: false }])).toEqual({
       adventure: 'A',
+      adventures: ['A'],
+      missing: null,
       diagnostics: [{ message: 'Aventure.md manquant', path: 'Aventures/A' }],
     })
-    expect(chooseAdventure([])).toEqual({ adventure: null, diagnostics: [] })
+    expect(chooseAdventure([])).toEqual({ adventure: null, adventures: [], missing: null, diagnostics: [] })
+  })
+
+  const both = [
+    { name: 'Zèbre', hasAdventureFile: true },
+    { name: 'Abysses', hasAdventureFile: true },
+    { name: 'Brouillon', hasAdventureFile: false },
+  ]
+
+  it('lists the adventures by alphabetical order, without a folder lacking Aventure.md, and opens the first', () => {
+    expect(chooseAdventure(both)).toEqual({ adventure: 'Abysses', adventures: ['Abysses', 'Zèbre'], missing: null, diagnostics: [] })
+  })
+
+  it('opens the adventure wanted, compared by name', () => {
+    expect(chooseAdventure(both, 'zèbre')).toMatchObject({ adventure: 'Zèbre', missing: null, diagnostics: [] })
+  })
+
+  it('a wanted adventure gone from the vault: the first opens, and the wanted one is missing', () => {
+    expect(chooseAdventure(both, 'Disparue')).toEqual({
+      adventure: 'Abysses',
+      adventures: ['Abysses', 'Zèbre'],
+      missing: 'Disparue',
+      diagnostics: [],
+    })
+    // A folder without Aventure.md is not an adventure: wanting it gives the first.
+    expect(chooseAdventure(both, 'Brouillon')).toMatchObject({ adventure: 'Abysses', missing: 'Brouillon' })
   })
 })
 

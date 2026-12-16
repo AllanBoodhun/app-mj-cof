@@ -236,6 +236,31 @@ describe('SessionApp: what sends the outbox', () => {
   })
 })
 
+describe('SessionApp.chooseAdventure: no waiting note is lost nor moved (story 3.10)', () => {
+  it('Notes en attente: two notes of A, then B: each goes once to the journal of its session of A, none to B', async () => {
+    const outbox = createMemoryNoteOutbox()
+    let online = false
+    const { app } = await appWith({ outbox, online: () => online })
+    await app.sync(LOCAL_ROOT_ID)
+    const before02 = await read(JOURNAL_02)
+    const n02 = note('Dans la crypte')
+    const n01 = note('Au village', SESSION_01)
+    for (const n of [n02, n01]) await app.addNote(n)
+    expect(await ids(outbox)).toEqual([n02.id, n01.id])
+
+    online = true
+    const result = await app.chooseAdventure(LOCAL_ROOT_ID, 'Le Puits Oublié')
+    expect(result?.snapshot.home?.adventure).toBe('Le Puits Oublié')
+    await until(async () => (await ids(outbox)).length === 0)
+    await app.sendNotes()
+
+    expect(await read(JOURNAL_02)).toBe(before02 + lineOf(n02))
+    expect(await read(JOURNAL_01)).toContain(`· Au village ^${n01.id}`)
+    expect((await read(JOURNAL_01)).split(n01.id)).toHaveLength(2)
+    expect([...(await files()).keys()].filter((path) => path.startsWith('Aventures/Le Puits Oublié') && path.endsWith('Journal.md'))).toEqual([])
+  })
+})
+
 describe('SessionApp.notes: the outbox seen by the status line (story 3.15)', () => {
   it('counts the waiting notes and the age of the oldest, and tells each change', async () => {
     let online = false

@@ -119,5 +119,9 @@ export interface AdventureCandidate {
 
 export interface AdventureChoice {
   adventure: string | null
+  /** The eligible adventures, by alphabetical order (story 3.10). */
+  adventures: string[]
+  /** The adventure wanted but not found, replaced by the first one; null otherwise. */
+  missing: string | null
   diagnostics: VaultDiagnostic[]
 }

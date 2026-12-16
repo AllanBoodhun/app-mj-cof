@@ -1,0 +1,78 @@
+@use '../../styles/mixins' as *;
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+// DESIGN.md: button-secondary, discreet, the name kept at the size of the home's title.
+.button {
+  @include text-scene-title;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  max-width: 100%;
+  text-align: left;
+}
+
+.label {
+  min-width: 0;
+}
+
+.note {
+  @include text-meta;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+// In the flow of the page, flat (DESIGN.md: only the Ctrl+K search bar has a shadow).
+.list {
+  @include focus-ring;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.option {
+  @include text-body;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.active {
+  background: var(--color-reading-highlight);
+}
+
+.current .optionLabel {
+  font-weight: var(--font-weight-bold);
+}
+
+.inactive {
+  color: var(--color-ink-muted);
+  cursor: default;
+}
+
+.tag {
+  @include text-kind-badge;
+  padding: 0 var(--space-2);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-full);
+  color: var(--color-ink-muted);
+  text-transform: none;
+}

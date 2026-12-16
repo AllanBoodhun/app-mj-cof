@@ -30,6 +30,8 @@ export const LOCAL_STATE_PREFIX = 'cof-mj:'
  * the cache's root folder (`FileCache.getRootId`) after a failed sync towards a new folder.
  */
 export const CHOSEN_ROOT_FOLDER = 'vault-root'
+/** `LocalState` key of the adventure Allan chose (story 3.10), kept only once a sync towards it succeeded. */
+export const CHOSEN_ADVENTURE = 'adventure'
 /** `LocalState` key of the current session of an adventure (AD-10), holding its integer `NN`. */
 export const currentSessionKey = (adventure: string) => `current-session:${adventure}`
 /** `LocalState` key of the scene being played, per session (adventure, `NN`) (AD-10). */
@@ -52,6 +54,11 @@ export const SYNC_DIAGNOSTICS_KEY = 'sync-diagnostics'
  * JSON: a Drive change inside one of them may alter the scope.
  */
 export const SCOPE_FOLDERS_KEY = 'scope-folders'
+/**
+ * `FileCache` meta key holding, as JSON `{ names, missing }`, the adventures the last
+ * successful sync found (by alphabetical order) and the wanted one it did not find (story 3.10).
+ */
+export const ADVENTURES_KEY = 'adventures'
 /** `FileCache` meta key holding the Drive page token the next refresh lists changes from. */
 export const CHANGES_TOKEN_KEY = 'changes-token'
 

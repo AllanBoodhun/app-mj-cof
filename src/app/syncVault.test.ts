@@ -9,7 +9,7 @@ import { localVaultWriter } from '../adapters/local/localVaultWriter'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
 import type { JournalLine } from '../domain/journal'
 import { buildVaultModel, proposedSession } from '../domain/vault'
-import { SCOPE_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, VaultError, type FileCache, type VaultEntry, type VaultReader } from '../ports'
+import { ADVENTURES_KEY, SCOPE_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, VaultError, type FileCache, type VaultEntry, type VaultReader } from '../ports'
 import { syncVault } from './syncVault'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
@@ -100,7 +100,7 @@ describe('syncVault on the example vault', () => {
 
     const result = await syncVault({ reader, cache }, LOCAL_ROOT_ID)
 
-    expect(result).toEqual({ status: 'ok', read: 13, removed: 0, diagnostics: [] })
+    expect(result).toEqual({ status: 'ok', read: 13, removed: 0, diagnostics: [], adventure: "La Crypte d'Essai", missing: null })
     expect(reads).toHaveLength(13)
     expect(reads.every((id) => id.startsWith(`${ADV}/`) || id.startsWith('Grimoire/'))).toBe(true)
     expect(reads).not.toContain('CLAUDE.md')
@@ -363,18 +363,61 @@ describe('syncVault', () => {
     expect((await cache.get('port'))?.text).toBe('port')
   })
 
-  it('opens the first adventure by alphabetical order when there are several, with a diagnostic', async () => {
+  /** The vault with a second adventure, « Zénith », after « A ». */
+  const twoAdventures = () => {
     const tree = vaultTree()
-    const vault = memoryVault({
+    return memoryVault({
       ...tree,
       Aventures: { Zénith: { 'Aventure.md': f('z', 'z'), Séances: { '09 - z': { 'Préparation.md': f('pz', '# Z') } } }, ...tree.Aventures },
     })
-    const cache = createMemoryFileCache()
-    const result = await syncVault({ reader: vault.reader, cache }, ROOT)
+  }
+  const adventuresMeta = async (cache: FileCache) => JSON.parse((await cache.getMeta(ADVENTURES_KEY))!)
 
-    expect(result).toMatchObject({ status: 'ok', diagnostics: [{ message: expect.stringContaining('Plusieurs aventures') }] })
+  it('opens the first adventure by alphabetical order when there are several, without diagnostic, and keeps the list', async () => {
+    const cache = createMemoryFileCache()
+    const result = await syncVault({ reader: twoAdventures().reader, cache }, ROOT)
+
+    expect(result).toMatchObject({ status: 'ok', diagnostics: [] })
     expect((await cache.list()).map((file) => file.id).sort()).toEqual(['adv', 'p1', 'port', 'regle'])
     expect((await modelOf(cache)).adventure).toBe('A')
+    expect(await adventuresMeta(cache)).toEqual({ names: ['A', 'Zénith'], missing: null })
+  })
+
+  it('opens the adventure wanted, and only it: the files of the other one leave the cache', async () => {
+    const vault = twoAdventures()
+    const cache = createMemoryFileCache()
+    await syncVault({ reader: vault.reader, cache }, ROOT)
+    expect(await syncVault({ reader: vault.reader, cache }, ROOT, 'Zénith')).toMatchObject({ status: 'ok', diagnostics: [] })
+
+    expect((await cache.list()).map((file) => file.id).sort()).toEqual(['pz', 'regle', 'z'])
+    expect((await modelOf(cache)).adventure).toBe('Zénith')
+    expect(await adventuresMeta(cache)).toEqual({ names: ['A', 'Zénith'], missing: null })
+  })
+
+  it('a wanted adventure gone from the vault: the first opens, and the meta says which one is missing', async () => {
+    const cache = createMemoryFileCache()
+    expect(await syncVault({ reader: twoAdventures().reader, cache }, ROOT, 'Disparue')).toMatchObject({ status: 'ok', adventure: 'A', missing: 'Disparue' })
+
+    expect((await modelOf(cache)).adventure).toBe('A')
+    expect(await adventuresMeta(cache)).toEqual({ names: ['A', 'Zénith'], missing: 'Disparue' })
+  })
+
+  it('a failed sync towards another adventure leaves the cache and its list as they were', async () => {
+    const vault = twoAdventures()
+    const cache = createMemoryFileCache()
+    await syncVault({ reader: vault.reader, cache }, ROOT)
+    const before = await cache.list()
+    const meta = await cache.getMeta(ADVENTURES_KEY)
+    const failing: VaultReader = {
+      listChildren: vault.reader.listChildren,
+      readText: async () => {
+        throw new VaultError('rate-limited')
+      },
+    }
+
+    expect(await syncVault({ reader: failing, cache }, ROOT, 'Zénith')).toMatchObject({ status: 'error', kind: 'rate-limited' })
+    expect(await cache.list()).toEqual(before)
+    expect(await cache.getMeta(ADVENTURES_KEY)).toBe(meta)
   })
 
   it('keeps the cache untouched when Drive fails during the sync', async () => {

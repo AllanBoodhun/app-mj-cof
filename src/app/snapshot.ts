@@ -4,7 +4,7 @@ import { buildVaultModel, lastPlayedSession, proposedSession, type VaultDiagnost
 import type { FileCache } from '../ports'
 import type { CurrentSession } from './currentSession'
 import { openPreparation, type OpenedPreparation } from './openPreparation'
-import { storedDiagnostics, unique } from './storedDiagnostics'
+import { storedAdventures, storedDiagnostics, unique } from './storedDiagnostics'
 
 export type { OpenedPreparation } from './openPreparation'
 
@@ -21,6 +21,10 @@ export interface SessionChoice {
 /** What the adventure home shows (story 3.8): the adventure and the sections of its `Aventure.md`. */
 export interface AdventureHome {
   adventure: string
+  /** Every adventure of the vault, by alphabetical order (story 3.10); a menu offers them from two. */
+  adventures: string[]
+  /** The adventure kept on the device but gone from the vault, replaced by `adventure`; absent otherwise. */
+  missingAdventure?: string
   lastEvent: Block[]
   threads: Block[]
   /** The journal of the last session played (AD-10, story 3.9), when it has a line; absent otherwise. */
@@ -89,7 +93,9 @@ export async function snapshotFromCache(
       .reverse()
       .map((s) => ({ number: s.number, title: s.title, hasReport: s.hasReport, proposed: s.number === proposed }))
     const played = lastPlayedSession(model)
-    const home: AdventureHome = { adventure, lastEvent: model.recap?.lastEvent ?? [], threads: model.recap?.threads ?? [] }
+    const { names, missing } = await storedAdventures(cache, adventure)
+    const home: AdventureHome = { adventure, adventures: names, lastEvent: model.recap?.lastEvent ?? [], threads: model.recap?.threads ?? [] }
+    if (missing) home.missingAdventure = missing
     if (played && played.journal.length > 0) home.journal = { number: played.number, lines: played.journal }
     return {
       cached: true,

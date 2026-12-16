@@ -1,5 +1,5 @@
 import { parseFolderRef } from '../domain/folderRef'
-import { CHANGES_TOKEN_KEY, CHOSEN_ROOT_FOLDER, SYNC_DIAGNOSTICS_KEY, type FileCache, type LocalState, type VaultChanges, type VaultReader } from '../ports'
+import { CHANGES_TOKEN_KEY, CHOSEN_ADVENTURE, CHOSEN_ROOT_FOLDER, SYNC_DIAGNOSTICS_KEY, type FileCache, type LocalState, type VaultChanges, type VaultReader } from '../ports'
 import { pendingChanges } from './driveChanges'
 import { toErrorState, type ErrorState } from './errorState'
 import type { VaultSnapshot } from './snapshot'
@@ -68,8 +68,9 @@ export function createSessionSync({ vault, cache, state, snapshot, pollSnapshot 
       // Taken before the full sync, so that a change made during it is seen at the next refresh.
       const newToken = changes?.newToken ?? (await vault.startPageToken())
       const diagnosticsBefore = await cache.getMeta(SYNC_DIAGNOSTICS_KEY)
-      const result = await syncVault({ reader: vault, cache }, rootId)
+      const result = await syncVault({ reader: vault, cache }, rootId, state.get(CHOSEN_ADVENTURE))
       if (result.status === 'error') return result
+      keepOpened(result)
       await cache.setMeta(CHANGES_TOKEN_KEY, newToken)
       // A change of metadata only (a journal mark) reads no file, yet may change the diagnostics shown.
       const diagnosticsChanged = (await cache.getMeta(SYNC_DIAGNOSTICS_KEY)) !== diagnosticsBefore
@@ -81,6 +82,33 @@ export function createSessionSync({ vault, cache, state, snapshot, pollSnapshot 
     }
   }
 
+  /**
+   * After a successful sync towards `wanted` (story 3.10): the adventure opened becomes the kept one
+   * when the wanted one is missing (the meta keeps the message until the next full sync), else `chosen`, given
+   * by a change of adventure only: a plain sync never writes back a value another tab may have just changed.
+   */
+  function keepOpened(result: { adventure: string | null; missing: string | null }, chosen: string | null = null) {
+    const kept = result.missing ? result.adventure : chosen
+    if (kept !== null) state.set(CHOSEN_ADVENTURE, kept)
+  }
+
+  /** Syncs everything towards the adventure wanted, then rebuilds the snapshot and fixes the current session. */
+  async function fullSync(rootId: string, wanted: string | null, chosen = false): Promise<SyncState> {
+    // The page token the next refresh starts from. Without one (Drive unreachable for this
+    // call only), that refresh syncs everything: Allan only waits a little longer once.
+    const token = await vault.startPageToken().catch(() => null)
+    const result = await syncVault({ reader: vault, cache }, rootId, wanted)
+    // The snapshot built below shows what the cache holds: no refresh needs to look again.
+    recheck = false
+    if (result.status === 'ok') {
+      keepOpened(result, chosen ? wanted : null)
+      // A token not kept costs the same as no token at all (see above); the sync itself succeeded.
+      if (token) await cache.setMeta(CHANGES_TOKEN_KEY, token).catch(() => undefined)
+      return { status: 'ok', snapshot: await snapshot(true) }
+    }
+    return { ...result, snapshot: await snapshot(true) }
+  }
+
   return {
     savedRootFolder: (): string => state.get(CHOSEN_ROOT_FOLDER) ?? '',
 
@@ -89,20 +117,18 @@ export function createSessionSync({ vault, cache, state, snapshot, pollSnapshot 
       const rootId = parseFolderRef(rootRef)
       if (!rootId) return { status: 'error', kind: 'not-found', snapshot: await snapshot(false) }
       state.set(CHOSEN_ROOT_FOLDER, rootId)
-      return exclusive(async (): Promise<SyncState> => {
-        // The page token the next refresh starts from. Without one (Drive unreachable for this
-        // call only), that refresh syncs everything: Allan only waits a little longer once.
-        const token = await vault.startPageToken().catch(() => null)
-        const result = await syncVault({ reader: vault, cache }, rootId)
-        // The snapshot built below shows what the cache holds: no refresh needs to look again.
-        recheck = false
-        if (result.status === 'ok') {
-          // A token not kept costs the same as no token at all (see above); the sync itself succeeded.
-          if (token) await cache.setMeta(CHANGES_TOKEN_KEY, token).catch(() => undefined)
-          return { status: 'ok', snapshot: await snapshot(true) }
-        }
-        return { ...result, snapshot: await snapshot(true) }
-      })
+      return exclusive(() => fullSync(rootId, state.get(CHOSEN_ADVENTURE)))
+    },
+
+    /**
+     * Syncs towards the adventure `name` (story 3.10): Drive is read again, and the
+     * choice is kept on the device only once the sync succeeded. A failure leaves
+     * the cache, the adventure it holds and the kept choice as they were.
+     */
+    async switchAdventure(rootRef: string, name: string): Promise<SyncState> {
+      const rootId = parseFolderRef(rootRef)
+      if (!rootId) return { status: 'error', kind: 'not-found', snapshot: await snapshot(false) }
+      return exclusive(() => fullSync(rootId, name, true))
     },
 
     /**

@@ -63,6 +63,8 @@ exports[`characterization — labels > computed texts 1`] = `
 
 exports[`characterization — labels > constant texts 1`] = `
 {
+  "ADVENTURE_MENU_LABEL": "Aventures du grimoire",
+  "ADVENTURE_NEEDS_NETWORK": "Changer d'aventure demande le réseau.",
   "APPEARS_IN_LABEL": "Apparaît dans",
   "APP_TITLE": "Journal de quête",
   "AWAY_PLAYING_DEDUCED_LABEL": " · scène en cours (d'après la dernière note) : ",
@@ -135,6 +137,7 @@ exports[`characterization — labels > constant texts 1`] = `
   "NO_SHEET_LABEL": "Pas encore de fiche",
   "OFFLINE": "Hors ligne : tu lis la version du grimoire gardée sur cet appareil.",
   "OFFLINE_EMPTY": "Hors ligne, et rien n’est encore gardé sur cet appareil : reconnecte-toi au réseau pour ouvrir ton vault.",
+  "OPEN_ADVENTURE_TAG": "ouverte",
   "OPEN_FOLDER_LABEL": "Ouvrir",
   "OPEN_THREADS_LABEL": "Fils en suspens",
   "PATH_SEPARATOR": " › ",
@@ -225,6 +228,7 @@ exports[`characterization — labels > names of the functions 1`] = `
   "emptyRecapLabel",
   "journalSourceLabel",
   "launchLabel",
+  "missingAdventureLabel",
   "missingSessionLabel",
   "noteExcerpt",
   "noteFailedLabel",

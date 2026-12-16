@@ -53,8 +53,12 @@ async function walk(reader: VaultReader, entries: VaultEntry[], prefix: string, 
   return [...files, ...nested.flat()]
 }
 
-/** Lists the scope (AD-2): `.md` files of the single adventure and of `Grimoire/`, with checksums. */
-export async function listScope(reader: VaultReader, rootId: string) {
+/**
+ * Lists the scope (AD-2): `.md` files of one adventure, the one wanted when it is
+ * in the vault, else the first (story 3.10), and of `Grimoire/`, with checksums.
+ * Also gives every adventure of the vault, and the wanted one when it is missing.
+ */
+export async function listScope(reader: VaultReader, rootId: string, wanted: string | null = null) {
   const root = await reader.listChildren(rootId)
   const adventuresDir = findFolder(root, ADVENTURES_DIR)
   const grimoireDir = findFolder(root, GRIMOIRE_DIR)
@@ -66,11 +70,12 @@ export async function listScope(reader: VaultReader, rootId: string) {
   // Every adventure folder: an `Aventure.md` added to another one changes the adventure chosen.
   folderIds.push(...folders.map((folder) => folder.id))
   const listings = await Promise.all(folders.map((folder) => reader.listChildren(folder.id)))
-  const { adventure, diagnostics } = chooseAdventure(
+  const { adventure, adventures, missing, diagnostics } = chooseAdventure(
     folders.map((folder, index) => ({
       name: folder.name,
       hasAdventureFile: listings[index].some((e) => !e.isFolder && sameName(e.name, ADVENTURE_FILE)),
     })),
+    wanted,
   )
 
   const found: WalkFound = { folderIds, diagnostics: [] }
@@ -84,5 +89,5 @@ export async function listScope(reader: VaultReader, rootId: string) {
   const files = [...adventureFiles, ...grimoireFiles].filter((file) => isInScope(file.path, adventure))
   // Folders are walked in parallel: sorted by path, the diagnostics are the same from one sync to the next.
   const journals = found.diagnostics.sort((a, b) => (a.path ?? '').localeCompare(b.path ?? ''))
-  return { files, diagnostics: [...diagnostics, ...journals], folderIds }
+  return { files, diagnostics: [...diagnostics, ...journals], folderIds, adventure, adventures, missing }
 }

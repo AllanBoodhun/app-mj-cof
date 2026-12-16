@@ -12,8 +12,8 @@ import { createMemoryNoteOutbox } from '../../../adapters/memory/memoryNoteOutbo
 import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
 import { createSessionApp, type SessionApp } from '../../../app/session'
-import { currentSessionKey, TAB_SCREEN_KEY, type FileCache, type LocalState, type TabLock } from '../../../ports'
-import { BACK_HOME_LABEL, DETAILS_LABEL, HOUSE_RULE_LABEL, NO_SESSION_TO_LAUNCH, NOTE_FIELD_LABEL, SEARCH_LABEL, SIGN_IN, STATUS_LINE, VAULT_STATUS_TITLE } from '../../labels'
+import { CHOSEN_ADVENTURE, currentSessionKey, TAB_SCREEN_KEY, VaultError, type FileCache, type LocalState, type TabLock } from '../../../ports'
+import { ADVENTURE_NEEDS_NETWORK, BACK_HOME_LABEL, DETAILS_LABEL, missingAdventureLabel, READ_ONLY_LABEL, HOUSE_RULE_LABEL, NO_SESSION_TO_LAUNCH, NOTE_FIELD_LABEL, SEARCH_LABEL, SIGN_IN, STATUS_LINE, VAULT_STATUS_TITLE } from '../../labels'
 import { SessionPage } from './SessionPage'
 
 // The adventure home (story 3.8): which screen a tab opens on, and « Lancer la séance ».
@@ -107,7 +107,8 @@ async function openTab(device: Device, tab: LocalState, browser?: Browser) {
     container,
     text: () => container.textContent ?? '',
     button,
-    isHome: () => container.querySelector('h2')?.textContent === ADVENTURE && !container.querySelector('nav'),
+    // From two adventures (story 3.10), the name is a menu button « Nom ▾ ».
+    isHome: () => container.querySelector('h2')?.textContent?.replace('▾', '') === ADVENTURE && !container.querySelector('nav'),
     async click(text: string) {
       const target = button(text)
       if (!target) throw new Error(`no button « ${text} »`)
@@ -116,7 +117,8 @@ async function openTab(device: Device, tab: LocalState, browser?: Browser) {
     },
     /** Picks session `label` in the session picker of the home. */
     async pick(label: string) {
-      const toggle = container.querySelector<HTMLButtonElement>('[aria-haspopup="listbox"]')
+      // The session picker: the last menu of the home, after the menu of the adventures (story 3.10).
+      const toggle = [...container.querySelectorAll<HTMLButtonElement>('[aria-haspopup="listbox"]')].at(-1)
       await act(async () => toggle?.click())
       const option = [...container.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes(label))
       if (!option) throw new Error(`no option « ${label} »`)
@@ -308,5 +310,106 @@ describe('SessionPage: notes of the last session played on the home (story 3.9)'
     await page.click(SIGN_IN)
     expect(page.isHome()).toBe(true)
     expect(journalItems(page.container)?.at(-1)).toBe('22:30 · La salle du gardien · Le gardien se relève.')
+  })
+})
+
+describe('SessionPage: choosing the adventure on the home (story 3.10)', () => {
+  const PUITS = 'Le Puits Oublié'
+  /** The heading of the home, without the ▾ of the menu. */
+  const title = (container: HTMLElement) => container.querySelector('h2')?.textContent?.replace('▾', '') ?? null
+  /** The menu of the adventures: its button in the heading, its options. */
+  const adventureMenu = (container: HTMLElement) => ({
+    button: container.querySelector<HTMLButtonElement>('h2 button'),
+    options: () => [...(container.querySelector('ul[role="listbox"]')?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])],
+  })
+  async function choose(container: HTMLElement, name: string) {
+    const menu = adventureMenu(container)
+    await act(async () => menu.button?.click())
+    const option = menu.options().find((o) => o.textContent?.startsWith(name))
+    if (!option) throw new Error(`no adventure « ${name} »`)
+    await act(async () => option.click())
+    await settle()
+  }
+
+  it('Une aventure: the name is a plain heading, without menu', async () => {
+    const vault = await device(async (path) => {
+      await rm(join(path, 'Aventures', PUITS), { recursive: true })
+    })
+    const page = await openTab(vault, createMemoryLocalState())
+    expect(page.container.querySelector('h2')?.textContent).toBe(ADVENTURE)
+    expect(adventureMenu(page.container).button).toBeNull()
+  })
+
+  it('Onglet neuf: « La Crypte d’Essai » opens with a menu listing « Le Puits Oublié », without diagnostic of the adventures', async () => {
+    const page = await openTab(await device(), createMemoryLocalState())
+    expect(title(page.container)).toBe(ADVENTURE)
+    const menu = adventureMenu(page.container)
+    await act(async () => menu.button?.click())
+    expect(menu.options().map((o) => o.textContent)).toEqual([`${ADVENTURE}ouverte`, PUITS])
+    await page.click(DETAILS_LABEL)
+    expect(page.text()).toContain(VAULT_STATUS_TITLE)
+    expect(page.text()).not.toContain('aventures trouvées')
+  })
+
+  it('Choix réussi: choosing B shows the home of B, and the session launched is B’s', async () => {
+    const page = await openTab(await device(), createMemoryLocalState())
+    await choose(page.container, PUITS)
+    expect(title(page.container)).toBe(PUITS)
+    expect(page.text()).toContain("accepté la corde d'Ombeline")
+    expect(page.text()).not.toContain('Gardien de cendre')
+    await page.click('Lancer la séance 01 · La descente')
+    expect(page.text()).toContain("La corde d'Ombeline")
+  })
+
+  it('Choix en échec: Drive refuses during the sync, A stays shown, with the error of the sync', async () => {
+    const vault = await device()
+    const real = vault.reader
+    let fail = false
+    vault.reader = {
+      ...real,
+      readText: async (id) => {
+        if (fail) throw new VaultError('rate-limited')
+        return real.readText(id)
+      },
+    }
+    const page = await openTab(vault, createMemoryLocalState())
+    fail = true
+    await choose(page.container, PUITS)
+    expect(title(page.container)).toBe(ADVENTURE)
+    expect(page.text()).toContain('rencontré le Gardien de cendre.')
+    expect(page.text()).toContain(STATUS_LINE.readErrors['rate-limited'])
+    expect(vault.store.tab().get(CHOSEN_ADVENTURE)).toBeNull()
+  })
+
+  it('Onglet non meneur: the adventures are inactive, with « Une autre fenêtre mène la séance. »', async () => {
+    const vault = await device()
+    await openTab(vault, createMemoryLocalState())
+    const second = await openTab(vault, createMemoryLocalState())
+    await act(async () => adventureMenu(second.container).button?.click())
+    expect(second.text()).toContain(READ_ONLY_LABEL)
+    expect(adventureMenu(second.container).options().every((o) => o.getAttribute('aria-disabled') === 'true')).toBe(true)
+    await act(async () => adventureMenu(second.container).options()[1].click())
+    await settle()
+    expect(title(second.container)).toBe(ADVENTURE)
+  })
+
+  it('Hors ligne: the adventures are inactive, with « Changer d’aventure demande le réseau. »', async () => {
+    const page = await openTab(await device(), createMemoryLocalState(), { signedIn: true, online: false })
+    await act(async () => adventureMenu(page.container).button?.click())
+    expect(page.text()).toContain(ADVENTURE_NEEDS_NETWORK)
+  })
+
+  it('Gardée disparue: the first adventure opens, the home says which one left, until the next full sync', async () => {
+    const vault = await device()
+    vault.store.tab().set(CHOSEN_ADVENTURE, 'Disparue')
+    const page = await openTab(vault, createMemoryLocalState())
+    expect(title(page.container)).toBe(ADVENTURE)
+    expect(page.text()).toContain(missingAdventureLabel('Disparue', ADVENTURE))
+    expect(vault.store.tab().get(CHOSEN_ADVENTURE)).toBe(ADVENTURE)
+
+    await page.close()
+    const reopened = await openTab(vault, createMemoryLocalState())
+    expect(title(reopened.container)).toBe(ADVENTURE)
+    expect(reopened.text()).not.toContain('plus dans le grimoire')
   })
 })

@@ -6,25 +6,22 @@ import type { AdventureCandidate, AdventureChoice, VaultDiagnostic, VaultFile } 
 const byName = (a: string, b: string) => a.localeCompare(b, 'fr')
 
 /**
- * Picks the adventure to open (decision of epic 1: a single adventure). An
- * adventure is a folder of `Aventures/` holding an `Aventure.md`; with none,
- * any folder will do. With several, the first by alphabetical order wins.
+ * Picks the adventure to open (story 3.10): the one wanted, kept on the device,
+ * else the first by alphabetical order. An adventure is a folder of `Aventures/`
+ * holding an `Aventure.md`; with none, any folder will do. `adventures` lists the
+ * eligible names, sorted; `missing` is the wanted name when it is not among them.
  */
-export function chooseAdventure(candidates: readonly AdventureCandidate[]): AdventureChoice {
+export function chooseAdventure(candidates: readonly AdventureCandidate[], wanted: string | null = null): AdventureChoice {
   const withFile = candidates.filter((c) => c.hasAdventureFile)
-  const eligible = (withFile.length > 0 ? withFile : candidates).map((c) => c.name.normalize('NFC')).sort(byName)
-  const adventure = eligible[0] ?? null
+  const adventures = (withFile.length > 0 ? withFile : candidates).map((c) => c.name.normalize('NFC')).sort(byName)
+  const found = wanted === null ? undefined : adventures.find((name) => sameName(name, wanted))
+  const adventure = found ?? adventures[0] ?? null
+  const missing = wanted !== null && found === undefined ? wanted : null
   const diagnostics: VaultDiagnostic[] = []
-  if (eligible.length > 1) {
-    diagnostics.push({
-      message: `Plusieurs aventures trouvées (${eligible.join(', ')}) : seule « ${adventure} » est ouverte.`,
-      path: ADVENTURES_DIR,
-    })
-  }
   if (adventure && withFile.length === 0) {
     diagnostics.push({ message: `${ADVENTURE_FILE} manquant`, path: `${ADVENTURES_DIR}/${adventure}` })
   }
-  return { adventure, diagnostics }
+  return { adventure, adventures, missing, diagnostics }
 }
 
 /** True for a Markdown file under `Aventures/<adventure>/` or `Grimoire/` (AD-2). */

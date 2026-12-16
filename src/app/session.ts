@@ -4,7 +4,7 @@ import { createNoteSender } from './noteSender'
 import { createNoteWatch } from './noteWatch'
 import type { FrozenNote, NoteResult, SentNote } from './notes'
 import { createSceneTracker, type TabRole } from './sceneTracker'
-import { createSessionSync } from './sessionSync'
+import { createSessionSync, type SyncState } from './sessionSync'
 import type { SessionAppDeps } from './sessionDeps'
 import { snapshotFromCache } from './snapshot'
 import { createTabScreen } from './tabScreen'
@@ -31,7 +31,6 @@ export type NoteAdded = { status: 'queued'; result: Promise<SentNote> } | Extrac
 
 export type SignInResult = { status: 'ok' } | ({ status: 'error' } & ErrorState)
 
-
 /**
  * Use cases of the session screen: sign in, show the cached vault, then sync
  * it with Drive (AD-8), and keep the current session and the scene being
@@ -42,7 +41,7 @@ export function createSessionApp({ auth, vault, writer, outbox, cache, state, lo
   const current = createCurrentSession({ state, leads: () => sceneTracker.role() === 'leader' })
   const snapshot = (fix: boolean) => snapshotFromCache(cache, current, fix)
   const pollSnapshot = () => snapshotFromCache(cache, current, true, true)
-  const { savedRootFolder, sync, poll } = createSessionSync({ vault, cache, state, snapshot, pollSnapshot })
+  const { savedRootFolder, sync, poll, switchAdventure } = createSessionSync({ vault, cache, state, snapshot, pollSnapshot })
   const leads = () => Boolean(writer) && sceneTracker.role() === 'leader'
   const canSend = () => (!leads() ? 'forbidden' : isOnline() ? true : 'offline') as true | 'offline' | 'forbidden'
   const watch = createNoteWatch(outbox)
@@ -98,6 +97,17 @@ export function createSessionApp({ auth, vault, writer, outbox, cache, state, lo
     /** `sync`, then a send of the outbox (AD-9: at each refresh). */
     async sync(rootRef: string) {
       const result = await sync(rootRef)
+      void sender.send()
+      return result
+    },
+
+    /**
+     * Opens the adventure `name` (story 3.10) by a sync towards it, then sends the outbox.
+     * Only the leading tab changes adventure: any other gets null, and nothing changes.
+     */
+    async chooseAdventure(rootRef: string, name: string): Promise<SyncState | null> {
+      if (sceneTracker.role() !== 'leader') return null
+      const result = await switchAdventure(rootRef, name)
       void sender.send()
       return result
     },

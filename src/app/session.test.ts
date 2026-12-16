@@ -12,6 +12,7 @@ import { createMemoryTabLock } from '../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges, noVaultChanges } from '../adapters/memory/memoryVaultChanges'
 import {
   CHANGES_TOKEN_KEY,
+  CHOSEN_ADVENTURE,
   currentSessionKey,
   playingSceneKey,
   VaultError,
@@ -1020,5 +1021,120 @@ describe('createSessionApp: « séance N » lists the PNJ and places of a sessio
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('createSessionApp: choosing the adventure (story 3.10)', () => {
+  const CRYPTE = "La Crypte d'Essai"
+  const PUITS = 'Le Puits Oublié'
+  /** A tab on the example vault, over a storage and a lock shared with the other tabs; it asks to lead. */
+  const adventureTab = (state: LocalState, cache: FileCache, lock: TabLock, reader: VaultReader = localVaultReader(FIXTURE)) => {
+    const app = createSessionApp({ outbox: createMemoryNoteOutbox(), auth: fakeAuth(async () => {}), vault: { ...noVaultChanges(), ...reader }, cache, state, lock })
+    app.lead(() => undefined)
+    return app
+  }
+  const names = (hits: object[]) => hits.map((hit) => ('name' in hit ? hit.name : null))
+
+  it('two adventures, none kept: the first opens, the home lists both, without diagnostic', async () => {
+    const { snapshot } = await adventureTab(createMemoryLocalState(), createMemoryFileCache(), createMemoryTabLock()).sync(LOCAL_ROOT_ID)
+    expect(snapshot.home).toMatchObject({ adventure: CRYPTE, adventures: [CRYPTE, PUITS] })
+    expect(snapshot.home).not.toHaveProperty('missingAdventure')
+    expect(snapshot.diagnostics).toEqual([])
+    expect(snapshot.preparation?.search('ombeline')).toEqual([])
+  })
+
+  it('Choix réussi: B opens (home, sessions, Ctrl+K), is kept, and a reload opens it again', async () => {
+    const store = createMemoryLocalStore()
+    const cache = createMemoryFileCache()
+    const lock = createMemoryTabLock()
+    const app = adventureTab(store.tab(), cache, lock)
+    await app.sync(LOCAL_ROOT_ID)
+    // The rule of the grimoire is found in both adventures.
+    expect(names((await app.loadFromCache()).preparation!.search('attaque surprise'))).toContain('Attaque surprise')
+
+    const result = await app.chooseAdventure(LOCAL_ROOT_ID, PUITS)
+    expect(result).toMatchObject({ status: 'ok' })
+    const snapshot = result!.snapshot
+    expect(snapshot.home).toMatchObject({ adventure: PUITS, adventures: [CRYPTE, PUITS], lastEvent: [expect.anything()] })
+    expect(snapshot.sessions.map((s) => [s.number, s.title])).toEqual([[1, 'La descente']])
+    expect(snapshot.preparation).toMatchObject({ adventure: PUITS, sessionNumber: 1 })
+    expect(names(snapshot.preparation!.search('ombeline'))).toEqual(['Ombeline'])
+    expect(names(snapshot.preparation!.search('attaque surprise'))).toContain('Attaque surprise')
+    // Nothing of the other adventure is found nor resolved.
+    expect(snapshot.preparation!.search('lysandre')).toEqual([])
+    expect(snapshot.preparation!.resolveLink('Grimm Forgeval')).toBeNull()
+    expect(store.tab().get(CHOSEN_ADVENTURE)).toBe(PUITS)
+
+    const reloaded = adventureTab(store.tab(), cache, createMemoryTabLock())
+    expect((await reloaded.loadFromCache()).home?.adventure).toBe(PUITS)
+    expect((await reloaded.sync(LOCAL_ROOT_ID)).snapshot.home?.adventure).toBe(PUITS)
+  })
+
+  it('Choix en échec: A stays shown and kept, the cache is unchanged, with the sync error', async () => {
+    const state = createMemoryLocalState()
+    const cache = createMemoryFileCache()
+    const reader = localVaultReader(FIXTURE)
+    let fail = false
+    const flaky: VaultReader = {
+      listChildren: (id) => reader.listChildren(id),
+      readText: async (id) => {
+        if (fail) throw new VaultError('rate-limited', 'trop de requêtes')
+        return reader.readText(id)
+      },
+    }
+    const app = adventureTab(state, cache, createMemoryTabLock(), flaky)
+    await app.sync(LOCAL_ROOT_ID)
+    const before = await cache.list()
+    fail = true
+
+    const result = await app.chooseAdventure(LOCAL_ROOT_ID, PUITS)
+    expect(result).toMatchObject({ status: 'error', kind: 'rate-limited', snapshot: { home: { adventure: CRYPTE } } })
+    expect(state.get(CHOSEN_ADVENTURE)).toBeNull()
+    expect(await cache.list()).toEqual(before)
+  })
+
+  it('Gardée disparue: the first adventure opens and becomes the kept one; the message lasts until the next full sync', async () => {
+    const state = createMemoryLocalState()
+    state.set(CHOSEN_ADVENTURE, 'Disparue')
+    const app = adventureTab(state, createMemoryFileCache(), createMemoryTabLock())
+    const { snapshot } = await app.sync(LOCAL_ROOT_ID)
+    expect(snapshot.home).toMatchObject({ adventure: CRYPTE, missingAdventure: 'Disparue' })
+    expect(state.get(CHOSEN_ADVENTURE)).toBe(CRYPTE)
+    expect((await app.loadFromCache()).home).toMatchObject({ missingAdventure: 'Disparue' })
+
+    const next = (await app.sync(LOCAL_ROOT_ID)).snapshot
+    expect(next.home?.adventure).toBe(CRYPTE)
+    expect(next.home).not.toHaveProperty('missingAdventure')
+  })
+
+  it('Retour: A, session 01 fixed and a scene played → B → A: A reopens on 01, with the same scene', async () => {
+    const state = createMemoryLocalState()
+    const app = adventureTab(state, createMemoryFileCache(), createMemoryTabLock())
+    await app.sync(LOCAL_ROOT_ID)
+    const first = (await app.chooseSession(1)).preparation!
+    const session = { adventure: first.adventure, sessionNumber: 1, parts: first.content.parts, journal: first.journal }
+    const played = playing(app.playScene(session, 2)!)
+    expect(played).not.toBeNull()
+
+    const inB = await app.chooseAdventure(LOCAL_ROOT_ID, PUITS)
+    expect(inB?.snapshot.preparation?.adventure).toBe(PUITS)
+    const back = (await app.chooseAdventure(LOCAL_ROOT_ID, CRYPTE))!.snapshot.preparation!
+    expect(back).toMatchObject({ adventure: CRYPTE, sessionNumber: 1 })
+    expect(playing(app.playingScene({ ...session, journal: back.journal }))).toEqual(played)
+    expect(state.get(currentSessionKey(CRYPTE))).toBe('1')
+  })
+
+  it('a tab that does not lead changes nothing', async () => {
+    const store = createMemoryLocalStore()
+    const cache = createMemoryFileCache()
+    const lock = createMemoryTabLock()
+    await adventureTab(store.tab(), cache, lock).sync(LOCAL_ROOT_ID)
+    const before = await cache.list()
+    const second = adventureTab(store.tab(), cache, lock)
+    expect(second.role()).not.toBe('leader')
+
+    expect(await second.chooseAdventure(LOCAL_ROOT_ID, PUITS)).toBeNull()
+    expect(store.tab().get(CHOSEN_ADVENTURE)).toBeNull()
+    expect(await cache.list()).toEqual(before)
   })
 })

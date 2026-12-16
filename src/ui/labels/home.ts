@@ -22,3 +22,12 @@ export const NO_SESSION_TO_LAUNCH = 'Aucune séance préparée dans cette aventu
 export const BACK_HOME_LABEL = '← Accueil'
 /** Source of the block of the notes of the last session played (story 3.9), e.g. « Séance 05 · Journal ». */
 export const journalSourceLabel = (number: number) => `Séance ${sessionNumberLabel(number)}${STATUS_SEPARATOR}Journal`
+/** Accessible name of the list of the adventures, on the home (story 3.10). */
+export const ADVENTURE_MENU_LABEL = 'Aventures du grimoire'
+/** Mark of the adventure open, in the list of the adventures. */
+export const OPEN_ADVENTURE_TAG = 'ouverte'
+/** Note of the list of the adventures, offline: the change reads Drive again (C5, AD-8). */
+export const ADVENTURE_NEEDS_NETWORK = "Changer d'aventure demande le réseau."
+/** Under the name of the adventure, when the one kept on the device left the vault. */
+export const missingAdventureLabel = (kept: string, opened: string) =>
+  `L'aventure « ${kept} » n'est plus dans le grimoire : « ${opened} » est ouverte.`

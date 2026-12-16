@@ -1,5 +1,6 @@
 import type { VaultDiagnostic } from '../domain/vault'
 import {
+  ADVENTURES_KEY,
   isVaultError,
   SCOPE_FOLDERS_KEY,
   SYNC_DIAGNOSTICS_KEY,
@@ -9,6 +10,7 @@ import {
   type VaultReader,
 } from '../ports'
 import { toErrorState, type ErrorState } from './errorState'
+import { limitReader } from './limitReader'
 import { listScope, type ScopeFile } from './listScope'
 
 export interface SyncDeps {
@@ -17,33 +19,21 @@ export interface SyncDeps {
 }
 
 export type SyncResult =
-  | { status: 'ok'; read: number; removed: number; diagnostics: VaultDiagnostic[] }
+  | {
+      status: 'ok'
+      read: number
+      removed: number
+      diagnostics: VaultDiagnostic[]
+      /** The adventure opened, and the wanted one it replaced when it is missing (story 3.10). */
+      adventure: string | null
+      missing: string | null
+    }
   | ({ status: 'error' } & ErrorState)
 
 /** Drive calls (listings and reads) in flight at the same time, to stay well under Drive's rate limits. */
 const CONCURRENCY = 4
 /** Per-file failures after which the last valid version is kept (AD-6). */
 const UNREADABLE: ReadonlySet<VaultErrorKind> = new Set(['not-found', 'forbidden'])
-
-/** Wraps a reader so that at most `limit` of its calls run at once. */
-function limitReader(reader: VaultReader, limit: number): VaultReader {
-  let active = 0
-  const waiting: Array<() => void> = []
-  const run = async <T>(call: () => Promise<T>): Promise<T> => {
-    if (active >= limit) await new Promise<void>((resolve) => waiting.push(resolve))
-    active += 1
-    try {
-      return await call()
-    } finally {
-      active -= 1
-      waiting.shift()?.()
-    }
-  }
-  return {
-    listChildren: (id) => run(() => reader.listChildren(id)),
-    readText: (id) => run(() => reader.readText(id)),
-  }
-}
 
 /** What the listing says of a file besides its text: path, creation time and journal mark. */
 function withListing(entry: CachedFile, file: ScopeFile): CachedFile {
@@ -99,16 +89,17 @@ async function refresh(
 }
 
 /**
- * Brings the cache in line with the vault (AD-8): lists the scope, reads only
+ * Brings the cache in line with the vault (AD-8): lists the scope of the adventure
+ * `wanted` (else the first, story 3.10), reads only
  * files whose checksum or path changed, updates without reading those whose
  * creation time or journal mark alone changed, and removes files no longer listed.
  * Every listing and read happens first; the cache is only written once all of
  * them succeeded, so a failed sync leaves it (and its root) exactly as it was.
  */
-export async function syncVault({ reader, cache }: SyncDeps, rootId: string): Promise<SyncResult> {
+export async function syncVault({ reader, cache }: SyncDeps, rootId: string, wanted: string | null = null): Promise<SyncResult> {
   try {
     const limited = limitReader(reader, CONCURRENCY)
-    const { files, diagnostics, folderIds } = await listScope(limited, rootId)
+    const { files, diagnostics, folderIds, adventure, adventures, missing } = await listScope(limited, rootId, wanted)
 
     const rootChanged = (await cache.getRootId()) !== rootId
     const cached = new Map(rootChanged ? [] : (await cache.list()).map((file) => [file.id, file]))
@@ -130,8 +121,9 @@ export async function syncVault({ reader, cache }: SyncDeps, rootId: string): Pr
     for (const id of gone) await cache.delete(id)
     await cache.setMeta(SYNC_DIAGNOSTICS_KEY, JSON.stringify(diagnostics))
     await cache.setMeta(SCOPE_FOLDERS_KEY, JSON.stringify(folderIds))
+    await cache.setMeta(ADVENTURES_KEY, JSON.stringify({ names: adventures, missing }))
 
-    return { status: 'ok', read: changed.length, removed: gone.length, diagnostics }
+    return { status: 'ok', read: changed.length, removed: gone.length, diagnostics, adventure, missing }
   } catch (error) {
     return { status: 'error', ...toErrorState(error, 'offline') }
   }
