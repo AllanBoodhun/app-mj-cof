@@ -119,8 +119,10 @@ async function mountedPage() {
     if (!found) throw new Error(`no button « ${text} »`)
     return found
   }
-  /** Ctrl+K, `query`, then Enter on the first result. */
+  /** The focus on the link « Attaque surprise » of the reading, Ctrl+K, `query`, then Enter on the first result; gives the link. */
   const searchAndChoose = (query: string) => {
+    const link = button(column, 'Attaque surprise')
+    act(() => link.focus())
     act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })))
     act(() => {
       const input = field()
@@ -128,7 +130,7 @@ async function mountedPage() {
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
     act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
-    return null
+    return link
   }
   return {
     column,
@@ -231,8 +233,8 @@ describe('SessionPage: the open card across a refresh', () => {
 
       expect(page.title()).toBeNull()
       expect(page.back()).toBeNull()
-      // The focus was in the card: it goes back to the opener, when it is still in the page.
-      if (opener) expect(document.activeElement).toBe(opener)
+      // The focus was in the card: it goes back to the opener, still in the page here.
+      expect(document.activeElement).toBe(opener)
       expect(page.column.scrollTop).toBe(400)
       expect(page.writes).toEqual([])
     })

@@ -12,6 +12,14 @@ function keptPreparation(shown: VaultSnapshot | null, next: VaultSnapshot): Vaul
   return sameContent(before.content, after.content) ? { ...after, content: before.content } : after
 }
 
+/** State of the background refresh, shown at the bottom of the outline. */
+export interface RefreshStatus {
+  /** Time of the last successful refresh, or null before the first one. */
+  refreshedAt: Date | null
+  /** True once the Google token expired during a refresh: refreshing stops until Allan signs in again. */
+  paused: boolean
+}
+
 /** Time between two background refreshes while the page is visible (AD-8). */
 const POLL_INTERVAL_MS = 30_000
 

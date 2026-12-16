@@ -1,9 +1,10 @@
-import type { Block, CellAlign, List, Table } from '../../../domain/preparation'
+import type { Block, List } from '../../../domain/preparation'
 import { TASK_DONE_LABEL, TASK_TODO_LABEL } from '../../labels'
 import { CalloutBlock } from '../../molecules/CalloutBlock'
 import { InlineContent } from '../../molecules/InlineContent'
 import { stableKeys } from '../../stableKeys'
 import styles from './BlockList.module.scss'
+import { TableView } from './TableView'
 
 export interface BlockListProps {
   blocks: readonly Block[]
@@ -102,46 +103,4 @@ function ListView({ list }: { list: List }) {
     )
   }
   return <ul className={styles.list}>{items}</ul>
-}
-
-const ALIGN_CLASS: Record<Exclude<CellAlign, null>, string | undefined> = {
-  left: styles.alignLeft,
-  center: styles.alignCenter,
-  right: styles.alignRight,
-}
-
-function TableView({ table }: { table: Table }) {
-  const [header, ...body] = table.rows
-  const alignOf = (column: number) => {
-    const align = table.align[column]
-    return align ? ALIGN_CLASS[align] : undefined
-  }
-  return (
-    <div className={styles.tableScroll}>
-      <table className={styles.table}>
-        {header && (
-          <thead>
-            <tr>
-              {header.map((cell, column) => (
-                <th key={column} className={alignOf(column)}>
-                  <InlineContent inlines={cell} />
-                </th>
-              ))}
-            </tr>
-          </thead>
-        )}
-        <tbody>
-          {body.map((row, rowIndex) => (
-            <tr key={rowIndex}>
-              {row.map((cell, column) => (
-                <td key={column} className={alignOf(column)}>
-                  <InlineContent inlines={cell} />
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
 }

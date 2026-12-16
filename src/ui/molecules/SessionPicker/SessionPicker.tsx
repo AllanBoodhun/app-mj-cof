@@ -1,7 +1,6 @@
-import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { Button } from '../../atoms/Button'
 import { PLAYED_SESSION_TAG, PROPOSED_SESSION_TAG, SESSION_PICKER_LABEL, sessionLabel } from '../../labels'
-import { pickerKeyAction } from './pickerKeys'
+import { useListboxPicker } from './useListboxPicker'
 import styles from './SessionPicker.module.scss'
 
 /** A session the picker offers. */
@@ -31,98 +30,60 @@ export interface SessionPickerProps {
  * it, the arrows move, Enter chooses, Escape closes without changing anything.
  */
 export function SessionPicker({ number, title, sessions, onChoose }: SessionPickerProps) {
-  const id = useId()
-  const [open, setOpen] = useState(false)
   const currentIndex = Math.max(
     sessions.findIndex((session) => session.number === number),
     0,
   )
   // The active option is kept by its `NN`, not its rank: a session added or removed while the
   // list is open never shifts it. When it leaves the list, no option is active (-1).
-  const [activeNumber, setActiveNumber] = useState<number | null>(sessions[currentIndex]?.number ?? null)
-  const active = activeNumber === null ? -1 : sessions.findIndex((session) => session.number === activeNumber)
-  const setActive = (index: number) => setActiveNumber(sessions[index]?.number ?? null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const listRef = useRef<HTMLUListElement>(null)
+  const picker = useListboxPicker<number | null>({
+    count: sessions.length,
+    currentIndex,
+    keyAt: (index) => sessions[index]?.number ?? null,
+    indexOf: (key) => (key === null ? -1 : sessions.findIndex((session) => session.number === key)),
+    onPick: (index) => {
+      const session = sessions[index]
+      if (session && session.number !== number) onChoose(session.number)
+    },
+  })
 
-  useEffect(() => {
-    if (open) listRef.current?.focus({ preventScroll: true })
-  }, [open])
-
-  const show = (index = currentIndex) => {
-    setActive(index)
-    setOpen(true)
-  }
-  const close = (focusButton: boolean) => {
-    setOpen(false)
-    if (focusButton) buttonRef.current?.focus({ preventScroll: true })
-  }
-  const choose = (index: number) => {
-    const session = sessions[index]
-    close(true)
-    if (session && session.number !== number) onChoose(session.number)
-  }
-
-  const onButtonKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-    event.preventDefault()
-    show()
-  }
-
-  const onListKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
-    const action = pickerKeyAction(event.key, active, sessions.length)
-    if (action.type === 'none') return
-    if (action.type !== 'close' || event.key !== 'Tab') event.preventDefault()
-    // Escape belongs to the picker: it must not also close the card open in the panel.
-    if (event.key === 'Escape') event.stopPropagation()
-    if (action.type === 'move') setActive(action.index)
-    if (action.type === 'choose') choose(action.index)
-    if (action.type === 'close') close(event.key === 'Escape')
-  }
-
-  // A click or Tab outside the picker closes the list without changing anything.
-  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false)
-  }
-
-  const optionId = (index: number) => `${id}-option-${index}`
   return (
-    <div className={styles.picker} onBlur={onBlur}>
+    <div className={styles.picker} onBlur={picker.onBlur}>
       <Button
-        ref={buttonRef}
+        ref={picker.buttonRef}
         variant="secondary"
         className={styles.button}
         aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={`${id}-list`}
-        onClick={() => (open ? close(false) : show())}
-        onKeyDown={onButtonKeyDown}
+        aria-expanded={picker.open}
+        aria-controls={picker.listId}
+        onClick={picker.toggle}
+        onKeyDown={picker.onButtonKeyDown}
       >
         <span className={styles.label}>{sessionLabel(number, title)}</span>
         <span aria-hidden="true">▾</span>
       </Button>
       <ul
-        ref={listRef}
-        id={`${id}-list`}
+        ref={picker.listRef}
+        id={picker.listId}
         role="listbox"
         aria-label={SESSION_PICKER_LABEL}
-        aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
+        aria-activedescendant={picker.activeDescendant}
         tabIndex={-1}
-        hidden={!open}
+        hidden={!picker.open}
         className={styles.list}
-        onKeyDown={onListKeyDown}
+        onKeyDown={picker.onListKeyDown}
       >
         {sessions.map((session, index) => (
           <li
             key={session.number}
-            id={optionId(index)}
+            id={picker.optionId(index)}
             role="option"
             aria-selected={session.number === number}
-            className={[styles.option, index === active && styles.active, session.number === number && styles.current]
+            className={[styles.option, index === picker.active && styles.active, session.number === number && styles.current]
               .filter(Boolean)
               .join(' ')}
-            onClick={() => choose(index)}
-            onMouseMove={() => setActive(index)}
+            onClick={() => picker.choose(index)}
+            onMouseMove={() => picker.setActive(index)}
           >
             <span className={styles.optionLabel}>{sessionLabel(session.number, session.title)}</span>
             {session.proposed && <span className={styles.tag}>{PROPOSED_SESSION_TAG}</span>}

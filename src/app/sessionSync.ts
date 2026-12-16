@@ -1,25 +1,13 @@
 import { parseFolderRef } from '../domain/folderRef'
 import { CHANGES_TOKEN_KEY, CHOSEN_ADVENTURE, CHOSEN_ROOT_FOLDER, SYNC_DIAGNOSTICS_KEY, type FileCache, type LocalState, type VaultChanges, type VaultReader } from '../ports'
 import { pendingChanges } from './driveChanges'
-import { toErrorState, type ErrorState } from './errorState'
+import { createExclusiveQueue } from './exclusiveQueue'
+import { toErrorState } from './errorState'
 import type { VaultSnapshot } from './snapshot'
+import type { PollState, SyncState } from './syncResults'
 import { syncVault } from './syncVault'
 
-/** Result of a sync: the snapshot is always there, rebuilt from the cache even after a failure. */
-export type SyncState = { status: 'ok'; snapshot: VaultSnapshot } | ({ status: 'error'; snapshot: VaultSnapshot } & ErrorState)
-
-/**
- * Result of a background refresh. `unchanged`: nothing on screen to rebuild,
- * or the fixed session is missing for the first time in a row (the screen keeps it);
- * `ok`: files were read again or removed, or the sync diagnostics changed;
- * `busy`: a sync or another refresh was already running, nothing was asked of
- * Drive. No snapshot on an error: the screen keeps what it shows.
- */
-export type PollState =
-  | { status: 'unchanged' }
-  | { status: 'busy' }
-  | { status: 'ok'; snapshot: VaultSnapshot }
-  | ({ status: 'error' } & ErrorState)
+export type { PollState, SyncState } from './syncResults'
 
 export interface SessionSyncDeps {
   vault: VaultReader & VaultChanges
@@ -39,17 +27,7 @@ export function createSessionSync({ vault, cache, state, snapshot, pollSnapshot 
   /** Set when a refresh missed the fixed session: the next one rebuilds the snapshot even without a change. */
   let recheck = false
   // Syncs and refreshes never overlap: each waits for the one running (a refresh skips instead).
-  let running: Promise<unknown> = Promise.resolve()
-  let pending = 0
-  function exclusive<T>(task: () => Promise<T>): Promise<T> {
-    pending += 1
-    const next = running.then(task).finally(() => {
-      pending -= 1
-    })
-    // Only the queue forgets the failure, so that the next task still runs; its caller gets it from `next`.
-    running = next.catch(() => undefined)
-    return next
-  }
+  const { exclusive, busy } = createExclusiveQueue()
 
   /** The refreshed snapshot; `unchanged` (and a recheck at the next refresh) when it misses the fixed session. */
   async function rebuild(): Promise<PollState> {
@@ -139,7 +117,7 @@ export function createSessionSync({ vault, cache, state, snapshot, pollSnapshot 
     async poll(rootRef: string): Promise<PollState> {
       const rootId = parseFolderRef(rootRef)
       if (!rootId) return { status: 'error', kind: 'not-found' }
-      if (pending > 0) return { status: 'busy' }
+      if (busy()) return { status: 'busy' }
       return exclusive(() => refresh(rootId))
     },
   }

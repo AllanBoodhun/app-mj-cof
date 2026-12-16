@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SessionApp, SignInResult, SyncState, VaultSnapshot } from '../../../app/session'
-import { useBackgroundRefresh } from './useBackgroundRefresh'
+import { useBackgroundRefresh, type RefreshStatus } from './useBackgroundRefresh'
+import { useBrowserOnline } from './useBrowserOnline'
 
 export type SignInError = Extract<SignInResult, { status: 'error' }>
 export type SyncError = Extract<SyncState, { status: 'error' }>
 
-/** State of the background refresh, shown at the bottom of the outline. */
-export interface RefreshStatus {
-  /** Time of the last successful refresh, or null before the first one. */
-  refreshedAt: Date | null
-  /** True once the Google token expired during a refresh: refreshing stops until Allan signs in again. */
-  paused: boolean
-}
+export type { RefreshStatus } from './useBackgroundRefresh'
 
 /** Page state: the cache is shown first, then Drive is synced once signed in, then refreshed in the background (AD-8). */
 export function useVault(app: SessionApp) {
@@ -23,7 +18,6 @@ export function useVault(app: SessionApp) {
   const [syncing, setSyncing] = useState(false)
   const [synced, setSynced] = useState(false)
   const [syncError, setSyncError] = useState<SyncError | null>(null)
-  const [browserOnline, setBrowserOnline] = useState(app.isOnline)
   const [refreshedAt, setRefreshedAt] = useState<Date | null>(null)
   const [paused, setPaused] = useState(false)
   /** Bumped at each choice of session: a sync or refresh started before it shows the chosen session. */
@@ -36,25 +30,8 @@ export function useVault(app: SessionApp) {
     [app],
   )
 
-  // Re-render when the network drops or returns, and send the waiting notes when it returns;
-  // the background refresh below also listens to `online`.
-  useEffect(() => {
-    const update = () => {
-      const online = app.isOnline()
-      setBrowserOnline(online)
-      if (!online) return
-      // A past offline failure no longer describes the network once it is back.
-      setSyncError((error) => (error?.kind === 'offline' ? null : error))
-      // The notes kept while offline go now (AD-9), signed in or not: a failure keeps them.
-      void app.sendNotes()
-    }
-    window.addEventListener('online', update)
-    window.addEventListener('offline', update)
-    return () => {
-      window.removeEventListener('online', update)
-      window.removeEventListener('offline', update)
-    }
-  }, [app])
+  // Re-render when the network drops or returns, and send the waiting notes when it returns.
+  const browserOnline = useBrowserOnline(app, setSyncError)
 
   /** What a sync says besides its snapshot: its error, the sign-in it lost, the time it succeeded. */
   const showResult = (result: SyncState) => {

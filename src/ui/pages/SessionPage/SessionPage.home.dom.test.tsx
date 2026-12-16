@@ -13,10 +13,17 @@ import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
 import { createSessionApp, type SessionApp } from '../../../app/session'
 import { CHOSEN_ADVENTURE, currentSessionKey, TAB_SCREEN_KEY, VaultError, type FileCache, type LocalState, type TabLock } from '../../../ports'
-import { ADVENTURE_NEEDS_NETWORK, BACK_HOME_LABEL, DETAILS_LABEL, missingAdventureLabel, READ_ONLY_LABEL, HOUSE_RULE_LABEL, NO_SESSION_TO_LAUNCH, NOTE_FIELD_LABEL, SEARCH_LABEL, SIGN_IN, STATUS_LINE, VAULT_STATUS_TITLE } from '../../labels'
+import { ADVENTURE_NEEDS_NETWORK, BACK_HOME_LABEL, DETAILS_LABEL, missingAdventureLabel, READ_ONLY_LABEL, HOUSE_RULE_LABEL, NO_SESSION_TO_LAUNCH, NOTE_FIELD_LABEL, SEARCH_LABEL, SESSION_PICKER_LABEL, SIGN_IN, STATUS_LINE, VAULT_STATUS_TITLE } from '../../labels'
 import { SessionPage } from './SessionPage'
 
 // The adventure home (story 3.8): which screen a tab opens on, and « Lancer la séance ».
+
+/** Text of `element` without its `aria-hidden` parts. */
+function shownText(element: Element | null): string | undefined {
+  const copy = element?.cloneNode(true) as Element | undefined
+  copy?.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove())
+  return copy?.textContent ?? undefined
+}
 
 const FIXTURE = join(import.meta.dirname, '../../../../fixtures/vault-exemple')
 const ADVENTURE = "La Crypte d'Essai"
@@ -107,8 +114,8 @@ async function openTab(device: Device, tab: LocalState, browser?: Browser) {
     container,
     text: () => container.textContent ?? '',
     button,
-    // From two adventures (story 3.10), the name is a menu button « Nom ▾ ».
-    isHome: () => container.querySelector('h2')?.textContent?.replace('▾', '') === ADVENTURE && !container.querySelector('nav'),
+    // From two adventures (story 3.10), the name is a menu button « Nom ▾ »: its title is read without the hidden mark.
+    isHome: () => shownText(container.querySelector('h2')) === ADVENTURE && !container.querySelector('nav'),
     async click(text: string) {
       const target = button(text)
       if (!target) throw new Error(`no button « ${text} »`)
@@ -117,10 +124,11 @@ async function openTab(device: Device, tab: LocalState, browser?: Browser) {
     },
     /** Picks session `label` in the session picker of the home. */
     async pick(label: string) {
-      // The session picker: the last menu of the home, after the menu of the adventures (story 3.10).
-      const toggle = [...container.querySelectorAll<HTMLButtonElement>('[aria-haspopup="listbox"]')].at(-1)
+      // The session picker, by its label, and its button, by the list it controls (story 3.10: the home has two menus).
+      const list = [...container.querySelectorAll<HTMLElement>('[role="listbox"]')].find((l) => l.getAttribute('aria-label') === SESSION_PICKER_LABEL)
+      const toggle = [...container.querySelectorAll<HTMLButtonElement>('button')].find((b) => list && b.getAttribute('aria-controls') === list.id)
       await act(async () => toggle?.click())
-      const option = [...container.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes(label))
+      const option = [...(list?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])].find((o) => o.textContent?.includes(label))
       if (!option) throw new Error(`no option « ${label} »`)
       await act(async () => option.click())
     },
