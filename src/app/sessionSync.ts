@@ -1,5 +1,5 @@
 import { parseFolderRef } from '../domain/folderRef'
-import { CHANGES_TOKEN_KEY, CHOSEN_ADVENTURE, CHOSEN_ROOT_FOLDER, SYNC_DIAGNOSTICS_KEY, type FileCache, type LocalState, type VaultChanges, type VaultReader } from '../ports'
+import { CHANGES_TOKEN_KEY, CHOSEN_ADVENTURE, CHOSEN_ROOT_FOLDER, SESSION_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, type FileCache, type LocalState, type VaultChanges, type VaultReader } from '../ports'
 import { pendingChanges } from './driveChanges'
 import { createExclusiveQueue } from './exclusiveQueue'
 import { toErrorState } from './errorState'
@@ -46,13 +46,16 @@ export function createSessionSync({ vault, cache, state, snapshot, pollSnapshot 
       // Taken before the full sync, so that a change made during it is seen at the next refresh.
       const newToken = changes?.newToken ?? (await vault.startPageToken())
       const diagnosticsBefore = await cache.getMeta(SYNC_DIAGNOSTICS_KEY)
+      const foldersBefore = await cache.getMeta(SESSION_FOLDERS_KEY)
       const result = await syncVault({ reader: vault, cache }, rootId, state.get(CHOSEN_ADVENTURE))
       if (result.status === 'error') return result
       keepOpened(result)
       await cache.setMeta(CHANGES_TOKEN_KEY, newToken)
       // A change of metadata only (a journal mark) reads no file, yet may change the diagnostics shown.
       const diagnosticsChanged = (await cache.getMeta(SYNC_DIAGNOSTICS_KEY)) !== diagnosticsBefore
-      if (result.read + result.removed === 0 && !recheck && !diagnosticsChanged) return { status: 'unchanged' }
+      // Nor do the session folder IDs, first written after an update (AD-9): the session shown takes them.
+      const foldersChanged = (await cache.getMeta(SESSION_FOLDERS_KEY)) !== foldersBefore
+      if (result.read + result.removed === 0 && !recheck && !diagnosticsChanged && !foldersChanged) return { status: 'unchanged' }
       return await rebuild()
     } catch (error) {
       // An expired Google token was already forgotten by the Drive adapter, which saw the 401.

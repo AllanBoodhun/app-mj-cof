@@ -1,5 +1,5 @@
 import type { VaultDiagnostic } from '../domain/vault'
-import { ADVENTURES_KEY, SYNC_DIAGNOSTICS_KEY, type FileCache } from '../ports'
+import { ADVENTURES_KEY, SESSION_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, type FileCache } from '../ports'
 
 /** Diagnostics of the last successful sync, kept in the cache (empty when absent or unreadable). */
 export async function storedDiagnostics(cache: FileCache): Promise<VaultDiagnostic[]> {
@@ -35,5 +35,19 @@ export async function storedAdventures(cache: FileCache, open: string): Promise<
     return { names: names.length > 0 ? names : [open], missing }
   } catch {
     return { names: [open], missing: null }
+  }
+}
+
+/**
+ * The Drive ID of each session folder the last successful sync walked, by path (AD-9).
+ * Empty without a readable meta (a cache older than the story): the notes then have no folder ID.
+ */
+export async function storedSessionFolders(cache: FileCache): Promise<Record<string, string>> {
+  try {
+    const parsed: unknown = JSON.parse((await cache.getMeta(SESSION_FOLDERS_KEY)) ?? '{}')
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+  } catch {
+    return {}
   }
 }

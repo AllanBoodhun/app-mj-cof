@@ -22,6 +22,8 @@ const findFolder = (entries: VaultEntry[], name: string) => entries.find((e) => 
 interface WalkFound {
   folderIds: string[]
   diagnostics: VaultDiagnostic[]
+  /** Drive ID of each session folder, by path (NFC). */
+  sessionFolders: Record<string, string>
 }
 
 /** True for `Aventures/<aventure>/Séances/<séance>`. */
@@ -46,9 +48,11 @@ async function walk(reader: VaultReader, entries: VaultEntry[], prefix: string, 
   const folders = entries.filter((entry) => entry.isFolder)
   found.folderIds.push(...folders.map((folder) => folder.id))
   const nested = await Promise.all(
-    folders.map(async (folder) =>
-      walk(reader, await reader.listChildren(folder.id), `${prefix}/${folder.name.normalize('NFC')}`, found),
-    ),
+    folders.map(async (folder) => {
+      const path = `${prefix}/${folder.name.normalize('NFC')}`
+      if (isSessionFolder(path)) found.sessionFolders[path] = folder.id
+      return walk(reader, await reader.listChildren(folder.id), path, found)
+    }),
   )
   return [...files, ...nested.flat()]
 }
@@ -56,7 +60,8 @@ async function walk(reader: VaultReader, entries: VaultEntry[], prefix: string, 
 /**
  * Lists the scope (AD-2): `.md` files of one adventure, the one wanted when it is
  * in the vault, else the first (story 3.10), and of `Grimoire/`, with checksums.
- * Also gives every adventure of the vault, and the wanted one when it is missing.
+ * Also gives every adventure of the vault, the wanted one when it is missing, and
+ * the Drive ID of each session folder walked, by path.
  */
 export async function listScope(reader: VaultReader, rootId: string, wanted: string | null = null) {
   const root = await reader.listChildren(rootId)
@@ -78,7 +83,7 @@ export async function listScope(reader: VaultReader, rootId: string, wanted: str
     wanted,
   )
 
-  const found: WalkFound = { folderIds, diagnostics: [] }
+  const found: WalkFound = { folderIds, diagnostics: [], sessionFolders: {} }
   const chosen = folders.findIndex((folder) => adventure !== null && sameName(folder.name, adventure))
   const [adventureFiles, grimoireFiles] = await Promise.all([
     chosen >= 0
@@ -89,5 +94,6 @@ export async function listScope(reader: VaultReader, rootId: string, wanted: str
   const files = [...adventureFiles, ...grimoireFiles].filter((file) => isInScope(file.path, adventure))
   // Folders are walked in parallel: sorted by path, the diagnostics are the same from one sync to the next.
   const journals = found.diagnostics.sort((a, b) => (a.path ?? '').localeCompare(b.path ?? ''))
-  return { files, diagnostics: [...diagnostics, ...journals], folderIds, adventure, adventures, missing }
+  const { sessionFolders } = found
+  return { files, diagnostics: [...diagnostics, ...journals], folderIds, sessionFolders, adventure, adventures, missing }
 }

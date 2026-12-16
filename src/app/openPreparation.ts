@@ -1,5 +1,7 @@
 import { adventureAppearances, entityCards, placeLinks, sessionEntities, type EntityCard, type SessionEntities } from '../domain/entities'
+import { ADVENTURES_DIR, SESSIONS_DIR } from '../domain/glossary'
 import type { JournalLine } from '../domain/journal'
+import { sameName } from '../domain/names'
 import type { Outline, Preparation } from '../domain/preparation'
 import type { VaultModel, VaultSession } from '../domain/vault'
 import { adventureSearch, type AdventureSearch } from './search'
@@ -11,6 +13,8 @@ export interface OpenedPreparation extends AdventureSearch {
   sessionTitle: string
   /** Name of the session folder, e.g. `02 - Le pont`. */
   sessionFolder: string
+  /** Drive ID of the session folder, as the last sync kept it (AD-9); absent when unknown. */
+  sessionFolderId?: string
   outline: Outline
   /** The whole analysed preparation, as built by the vault model (no new analysis). */
   content: Preparation
@@ -25,14 +29,29 @@ export interface OpenedPreparation extends AdventureSearch {
   cards: ReadonlyMap<string, EntityCard>
 }
 
-/** The session opened on screen, or null when it has no preparation. */
-export function openPreparation(model: VaultModel, adventure: string, session: VaultSession): OpenedPreparation | null {
+/** The ID of folder `Aventures/<adventure>/Séances/<folder>` among the kept session folders, by name. */
+function folderId(folders: Readonly<Record<string, string>>, adventure: string, folder: string): string | undefined {
+  const wanted = [ADVENTURES_DIR, adventure, SESSIONS_DIR, folder]
+  const found = Object.entries(folders).find(([path]) => {
+    const segments = path.split('/')
+    return segments.length === wanted.length && segments.every((segment, i) => sameName(segment, wanted[i]))
+  })
+  return found?.[1]
+}
+
+/** The session opened on screen, or null when it has no preparation; `folders` are the kept session folder IDs. */
+export function openPreparation(
+  model: VaultModel,
+  adventure: string,
+  session: VaultSession,
+  folders: Readonly<Record<string, string>> = {},
+): OpenedPreparation | null {
   if (!session.outline || !session.preparation) return null
   const entities = sessionEntities(model, session)
   // Built at each snapshot over the whole adventure, never kept on the device (AD-8).
   const appearances = adventureAppearances(model)
   const { cards, resolve } = entityCards(model, session, entities, appearances, placeLinks(model, appearances))
-  return {
+  const opened: OpenedPreparation = {
     adventure,
     sessionNumber: session.number,
     sessionTitle: session.title,
@@ -44,4 +63,7 @@ export function openPreparation(model: VaultModel, adventure: string, session: V
     cards,
     ...adventureSearch(model, cards, resolve),
   }
+  const id = folderId(folders, adventure, session.folder)
+  if (id) opened.sessionFolderId = id
+  return opened
 }

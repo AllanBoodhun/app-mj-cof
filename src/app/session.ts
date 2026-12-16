@@ -16,7 +16,7 @@ export { syntheticKey } from '../domain/cardKeys'
 export type { StoragePersistence, VaultErrorKind } from '../ports'
 export { cleanSceneTitle } from '../domain/journal'
 export { freezeNote, type FrozenNote, type NoteFailureKind, type NoteResult, type NoteSession, type SentNote } from './notes'
-export { NOTE_SEND_TIMEOUT_MS } from './noteSender'
+export { NOTE_SEND_GUARD_MS, NOTE_SEND_TIMEOUT_MS } from './noteSender'
 export type { PendingNotes } from './noteWatch'
 export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
 export type { PollState, SyncState } from './sessionSync'
@@ -40,7 +40,7 @@ export function createSessionApp({ auth, vault, writer, outbox, cache, state, lo
   const { savedRootFolder, sync, poll, switchAdventure } = createSessionSync({ vault, cache, state, snapshot, pollSnapshot })
   const leads = () => Boolean(writer) && sceneTracker.role() === 'leader'
   // The outbox of the notes (AD-9): `send` follows every refresh, and the new leader.
-  const { send, ...noteCases } = createSessionNotes({ outbox, vault, writer, cache, leads, isOnline })
+  const { send, ...noteCases } = createSessionNotes({ outbox, vault, writer, cache, state, leads, isOnline })
 
   return {
     /** Scene being played and leading tab (AD-10). */

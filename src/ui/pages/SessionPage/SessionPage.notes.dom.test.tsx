@@ -13,7 +13,7 @@ import { createMemoryLocalStore } from '../../../adapters/memory/memoryLocalStat
 import { createMemoryNoteOutbox } from '../../../adapters/memory/memoryNoteOutbox'
 import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
-import { createSessionApp, freezeNote, NOTE_SEND_TIMEOUT_MS, type FrozenNote, type NoteAdded, type PollState, type VaultErrorKind } from '../../../app/session'
+import { createSessionApp, freezeNote, NOTE_SEND_GUARD_MS, NOTE_SEND_TIMEOUT_MS, type FrozenNote, type NoteAdded, type PollState, type VaultErrorKind } from '../../../app/session'
 import { LEAD_LOCK, playingSceneKey, VaultError, type LocalState, type NoteOutbox, type QueuedNote, type TabLock, type VaultWriter } from '../../../ports'
 import {
   AWAY_PLAYING_DEDUCED_LABEL,
@@ -520,11 +520,12 @@ describe('SessionPage: the notes bar notes in session without moving the reading
     await settle()
     expect(page.status()).toBe(NOTE_SENDING)
     expect(page.field().value).toBe('')
+    // Drive answers again: the write held stays held until aborted, the next ones go.
+    page.control.gate = null
     await act(() => vi.advanceTimersByTimeAsync(NOTE_SEND_TIMEOUT_MS))
     await page.sends()
     expect(page.status()).toBe(NOTE_WAITING_NETWORK)
 
-    page.control.gate = null
     page.type('Suivante')
     page.press()
     await page.sends()
@@ -534,7 +535,16 @@ describe('SessionPage: the notes bar notes in session without moving the reading
     await settle()
     expect(await linesOf(page, 'Bloquée')).toHaveLength(1)
     expect(await linesOf(page, 'Suivante')).toHaveLength(1)
-    expect(await page.outbox.list()).toEqual([])
+    // Read back, but kept on the device for 2 min after the aborted write (C5), then forgotten.
+    expect(await page.outbox.list()).toHaveLength(2)
+    const real = Date.now.bind(Date)
+    const start = real()
+    vi.spyOn(Date, 'now').mockImplementation(() => start + NOTE_SEND_GUARD_MS + (real() - start))
+    page.setOnline(true)
+    await until(async () => (await page.outbox.list()).length === 0)
+    expect(await linesOf(page, 'Bloquée')).toHaveLength(1)
+    expect(await linesOf(page, 'Suivante')).toHaveLength(1)
+    vi.restoreAllMocks()
     page.still()
   })
 

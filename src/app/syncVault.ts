@@ -3,6 +3,7 @@ import {
   ADVENTURES_KEY,
   isVaultError,
   SCOPE_FOLDERS_KEY,
+  SESSION_FOLDERS_KEY,
   SYNC_DIAGNOSTICS_KEY,
   type CachedFile,
   type FileCache,
@@ -99,7 +100,7 @@ async function refresh(
 export async function syncVault({ reader, cache }: SyncDeps, rootId: string, wanted: string | null = null): Promise<SyncResult> {
   try {
     const limited = limitReader(reader, CONCURRENCY)
-    const { files, diagnostics, folderIds, adventure, adventures, missing } = await listScope(limited, rootId, wanted)
+    const { files, diagnostics, folderIds, sessionFolders, adventure, adventures, missing } = await listScope(limited, rootId, wanted)
 
     const rootChanged = (await cache.getRootId()) !== rootId
     const cached = new Map(rootChanged ? [] : (await cache.list()).map((file) => [file.id, file]))
@@ -121,6 +122,7 @@ export async function syncVault({ reader, cache }: SyncDeps, rootId: string, wan
     for (const id of gone) await cache.delete(id)
     await cache.setMeta(SYNC_DIAGNOSTICS_KEY, JSON.stringify(diagnostics))
     await cache.setMeta(SCOPE_FOLDERS_KEY, JSON.stringify(folderIds))
+    await cache.setMeta(SESSION_FOLDERS_KEY, JSON.stringify(sessionFolders))
     await cache.setMeta(ADVENTURES_KEY, JSON.stringify({ names: adventures, missing }))
 
     return { status: 'ok', read: changed.length, removed: gone.length, diagnostics, adventure, missing }

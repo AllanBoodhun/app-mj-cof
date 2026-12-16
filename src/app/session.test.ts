@@ -15,6 +15,7 @@ import {
   CHOSEN_ADVENTURE,
   currentSessionKey,
   playingSceneKey,
+  SESSION_FOLDERS_KEY,
   VaultError,
   type AuthSession,
   type FileCache,
@@ -59,6 +60,8 @@ const EXPECTED_SESSION = {
   sessionNumber: 2,
   sessionTitle: 'La crypte',
   sessionFolder: '02 - La crypte',
+  // The local vault's IDs are paths (`localPaths.ts`): the session folder's ID is its path.
+  sessionFolderId: "Aventures/La Crypte d'Essai/Séances/02 - La crypte",
   outline: {
     parts: [
       { title: "L'approche", implicit: false, scenes: ['Le cimetière sous la lune', 'La porte scellée'] },
@@ -407,6 +410,29 @@ describe('createSessionApp: background refresh', () => {
     reset()
     return { app, changes, calls, cache, auth, reset, at: (path: string) => join(dir, path) }
   }
+
+  it('Cache d’avant: without session folder IDs, the refresh syncs everything, writes them and shows them (AD-9)', async () => {
+    const tab = await syncedTab()
+    // A cache written by the version before: no `session-folders` meta, until a sync writes it.
+    let written = false
+    const getMeta = tab.cache.getMeta.bind(tab.cache)
+    const setMeta = tab.cache.setMeta.bind(tab.cache)
+    vi.spyOn(tab.cache, 'getMeta').mockImplementation(async (key) => (key === SESSION_FOLDERS_KEY && !written ? null : getMeta(key)))
+    vi.spyOn(tab.cache, 'setMeta').mockImplementation(async (key, value) => {
+      if (key === SESSION_FOLDERS_KEY) written = true
+      await setMeta(key, value)
+    })
+
+    const result = await tab.app.poll(LOCAL_ROOT_ID)
+
+    expect(tab.calls.listChildren).toBeGreaterThan(0)
+    expect(written).toBe(true)
+    expect(result).toMatchObject({ status: 'ok', snapshot: { preparation: { sessionFolderId: `${ADV}/Séances/02 - La crypte` } } })
+    tab.reset()
+    expect(await tab.app.poll(LOCAL_ROOT_ID)).toEqual({ status: 'unchanged' })
+    expect(tab.calls.listChildren).toBe(0)
+    vi.restoreAllMocks()
+  })
 
   it('Ligne ajoutée: reads again only the edited preparation and rebuilds the snapshot', async () => {
     const tab = await syncedTab()

@@ -6,6 +6,8 @@ export interface OutboxSession {
   sessionNumber: number
   /** Name of the session folder, e.g. `02 - La crypte`. */
   sessionFolder: string
+  /** Drive ID of the session folder, fixed when taken (AD-9); absent for notes of older versions. */
+  sessionFolderId?: string
 }
 
 /**

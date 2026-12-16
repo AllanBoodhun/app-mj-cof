@@ -9,7 +9,7 @@ import { localVaultWriter } from '../adapters/local/localVaultWriter'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
 import type { JournalLine } from '../domain/journal'
 import { buildVaultModel, proposedSession } from '../domain/vault'
-import { ADVENTURES_KEY, SCOPE_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, VaultError, type FileCache, type VaultEntry, type VaultReader } from '../ports'
+import { ADVENTURES_KEY, SCOPE_FOLDERS_KEY, SESSION_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, VaultError, type FileCache, type VaultEntry, type VaultReader } from '../ports'
 import { syncVault } from './syncVault'
 
 const FIXTURE = fileURLToPath(new URL('../../fixtures/vault-exemple', import.meta.url))
@@ -471,5 +471,16 @@ describe('syncVault', () => {
         'root/Grimoire',
       ].sort(),
     )
+  })
+
+  it('keeps the ID of each session folder by its path, rewritten at each sync (AD-9)', async () => {
+    const cache = createMemoryFileCache()
+    const vault = memoryVault(vaultTree())
+    await syncVault({ reader: vault.reader, cache }, ROOT)
+    const folders = async () => JSON.parse((await cache.getMeta(SESSION_FOLDERS_KEY))!) as Record<string, string>
+    expect(await folders()).toEqual({ 'Aventures/A/Séances/01 - Un': 'root/Aventures/A/Séances/01 - Un' })
+    await cache.setMeta(SESSION_FOLDERS_KEY, '{}')
+    await syncVault({ reader: vault.reader, cache }, ROOT)
+    expect(await folders()).toEqual({ 'Aventures/A/Séances/01 - Un': 'root/Aventures/A/Séances/01 - Un' })
   })
 })

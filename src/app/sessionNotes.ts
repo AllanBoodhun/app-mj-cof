@@ -6,7 +6,7 @@ import type { SessionAppDeps } from './sessionDeps'
 /** What `addNote` gives: the note is kept on the device and `result` says how its first send went, or it is not kept. */
 export type NoteAdded = { status: 'queued'; result: Promise<SentNote> } | Extract<NoteResult, { status: 'failed' }>
 
-export interface SessionNotesDeps extends Pick<SessionAppDeps, 'outbox' | 'vault' | 'writer' | 'cache'> {
+export interface SessionNotesDeps extends Pick<SessionAppDeps, 'outbox' | 'vault' | 'writer' | 'cache' | 'state'> {
   /** True when this tab leads the session and has a writer (AD-10). */
   leads: () => boolean
   isOnline: () => boolean
@@ -16,10 +16,10 @@ export interface SessionNotesDeps extends Pick<SessionAppDeps, 'outbox' | 'vault
  * Use cases of the outbox of the notes (AD-9): its watch, its one sender and the note added.
  * `send` sends the outbox now, for the other use cases of the session (AD-9: at each refresh).
  */
-export function createSessionNotes({ outbox, vault, writer, cache, leads, isOnline }: SessionNotesDeps) {
+export function createSessionNotes({ outbox, vault, writer, cache, state, leads, isOnline }: SessionNotesDeps) {
   const canSend = () => (!leads() ? 'forbidden' : isOnline() ? true : 'offline') as true | 'offline' | 'forbidden'
   const watch = createNoteWatch(outbox)
-  const sender = createNoteSender({ outbox, vault, writer, cache, canSend, onPass: watch.notify })
+  const sender = createNoteSender({ outbox, vault, writer, cache, state, canSend, onPass: watch.notify })
   const send = () => sender.send()
 
   return {

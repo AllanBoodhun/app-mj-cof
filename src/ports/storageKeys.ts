@@ -43,6 +43,12 @@ export const playingSceneKey = (adventure: string, sessionNumber: number) => `pl
  */
 export const TAB_SCREEN_KEY = 'tab-screen'
 
+/**
+ * `LocalState` key of the last write of the outbox aborted by its deadline (ms), whatever its
+ * session: that write may still reach Drive late, so every note read back waits (C5).
+ */
+export const NOTE_SEND_ABANDONED = 'note-send-abandoned'
+
 /** Name of the lock shared by the tabs of the browser: its holder leads the session (AD-10). */
 export const LEAD_LOCK = 'cof-mj:lead'
 
@@ -59,6 +65,12 @@ export const SCOPE_FOLDERS_KEY = 'scope-folders'
  * successful sync found (by alphabetical order) and the wanted one it did not find (story 3.10).
  */
 export const ADVENTURES_KEY = 'adventures'
+/**
+ * `FileCache` meta key holding, as JSON `{ path: id }`, the Drive ID of every session folder
+ * (`Aventures/<aventure>/Séances/<séance>`, NFC) the last successful sync walked: a note
+ * fixes its session folder's ID when taken, without a Drive call (AD-9, R13).
+ */
+export const SESSION_FOLDERS_KEY = 'session-folders'
 /** `FileCache` meta key holding the Drive page token the next refresh lists changes from. */
 export const CHANGES_TOKEN_KEY = 'changes-token'
 

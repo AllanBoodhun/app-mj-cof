@@ -11,7 +11,7 @@ import { createMemoryNoteOutbox } from '../adapters/memory/memoryNoteOutbox'
 import { createMemoryTabLock } from '../adapters/memory/memoryTabLock'
 import { noVaultChanges } from '../adapters/memory/memoryVaultChanges'
 import type { SceneRef } from '../domain/scenes'
-import { LEAD_LOCK, type AuthSession, type NoteOutbox, type TabLock, type VaultWriter } from '../ports'
+import { LEAD_LOCK, SESSION_FOLDERS_KEY, type AuthSession, type NoteOutbox, type TabLock, type VaultWriter } from '../ports'
 import { createSessionApp, freezeNote, type FrozenNote, type NoteSession, type TabRole } from './session'
 
 // The outbox seen from the session app (story 3.4): what Enter keeps, and what sends it.
@@ -78,7 +78,7 @@ async function appWith({ outbox = createMemoryNoteOutbox(), writer = spyWriter()
   const app = createSessionApp({ auth, vault, writer: writer ?? undefined, outbox, cache, state: createMemoryLocalState(), lock, isOnline: online })
   const roles: TabRole[] = []
   const release = lead ? app.lead((role) => roles.push(role)) : () => {}
-  return { app, outbox, roles, release }
+  return { app, outbox, roles, release, cache }
 }
 
 describe('SessionApp.addNote: the note is kept before any send', () => {
@@ -321,5 +321,42 @@ describe('SessionApp.notes: the outbox seen by the status line (story 3.15)', ()
     await app.sync(LOCAL_ROOT_ID)
     expect(persist).not.toHaveBeenCalled()
     expect(app.notes.storage()).toBeNull()
+  })
+})
+
+describe('SessionApp: the note fixes the ID of its session folder (AD-9, R14, C5)', () => {
+  it('the session opened gives the ID of its folder; the note taken there keeps it and reaches its journal', async () => {
+    const before = await read(JOURNAL_02)
+    let online = false
+    const { app, outbox } = await appWith({ online: () => online })
+    const synced = await app.sync(LOCAL_ROOT_ID)
+    if (synced.status !== 'ok') throw new Error('sync failed')
+    const preparation = synced.snapshot.preparation!
+    // The local vault's IDs are paths.
+    expect(preparation.sessionFolderId).toBe(`${ADV}/02 - La crypte`)
+    const n = freezeNote({ session: preparation, scene: SCENE, text: 'Par son dossier', now: NOW })
+    await app.addNote(n)
+    expect((await outbox.list())[0].session).toEqual({ ...SESSION_02, sessionFolderId: `${ADV}/02 - La crypte` })
+    online = true
+    await app.sendNotes()
+    expect(await read(JOURNAL_02)).toBe(before + lineOf(n))
+    expect(await ids(outbox)).toEqual([])
+  })
+
+  it('Note ancienne: a cache of an older version has no folder ID; the note goes by its names, once', async () => {
+    const before = await read(JOURNAL_02)
+    let online = false
+    const { app, outbox, cache } = await appWith({ online: () => online })
+    await app.sync(LOCAL_ROOT_ID)
+    await cache.setMeta(SESSION_FOLDERS_KEY, 'pas du JSON')
+    const shown = await app.loadFromCache()
+    expect(shown.preparation).not.toHaveProperty('sessionFolderId')
+    const n = freezeNote({ session: shown.preparation!, scene: SCENE, text: 'Par son nom', now: NOW })
+    expect(n.session).toEqual(SESSION_02)
+    await app.addNote(n)
+    online = true
+    await app.sendNotes()
+    expect(await read(JOURNAL_02)).toBe(before + lineOf(n))
+    expect(await ids(outbox)).toEqual([])
   })
 })

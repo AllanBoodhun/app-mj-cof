@@ -4,7 +4,7 @@ import { buildVaultModel, lastPlayedSession, proposedSession, type VaultDiagnost
 import type { FileCache } from '../ports'
 import type { CurrentSession } from './currentSession'
 import { openPreparation, type OpenedPreparation } from './openPreparation'
-import { storedAdventures, storedDiagnostics, unique } from './storedDiagnostics'
+import { storedAdventures, storedDiagnostics, storedSessionFolders, unique } from './storedDiagnostics'
 
 export type { OpenedPreparation } from './openPreparation'
 
@@ -79,7 +79,7 @@ export async function snapshotFromCache(
     if (!adventure) return { ...EMPTY, cached: true, diagnostics }
     const picked = current.pick(model, adventure)
     const session = picked.session
-    const preparation = session ? openPreparation(model, adventure, session) : null
+    const preparation = session ? openPreparation(model, adventure, session, await storedSessionFolders(cache)) : null
     if (poll) {
       const fixed = current.fixedNumber(adventure)
       const found = fixed !== null && session?.number === fixed && preparation !== null && preparation.content.parts.length > 0

@@ -1,10 +1,10 @@
-import { ADVENTURES_DIR, JOURNAL_FILE, SESSIONS_DIR } from '../domain/glossary'
+import { JOURNAL_FILE } from '../domain/glossary'
 import { appendLines, cleanNoteText, cleanSceneTitle, hasNote, type JournalNote } from '../domain/journal'
 import { pickJournal } from '../domain/journalFile'
-import { sameName } from '../domain/names'
 import type { SceneRef } from '../domain/scenes'
-import { VaultError, type RequestOptions, type VaultErrorKind, type VaultReader, type VaultWriter } from '../ports'
+import type { VaultErrorKind, VaultReader, VaultWriter } from '../ports'
 import { toErrorState, type ErrorState } from './errorState'
+import { noteFolder } from './noteFolder'
 
 /** The session a note goes to, as `VaultSnapshot.preparation` gives it. */
 export interface NoteSession {
@@ -12,6 +12,8 @@ export interface NoteSession {
   sessionNumber: number
   /** Name of the session folder, e.g. `02 - La crypte`. */
   sessionFolder: string
+  /** Drive ID of the session folder, when the last sync gave it (AD-9). */
+  sessionFolderId?: string
 }
 
 /** A note fixed when taken, with the session it goes to (AD-9); its line is that of `JournalNote`. */
@@ -62,15 +64,18 @@ interface FreezeInput {
 }
 
 /**
- * A note as Allan validates it (AD-9): ID, session open on screen, local time
+ * A note as Allan validates it (AD-9): ID, session open on screen (with its
+ * folder ID when known), local time
  * `HH:MM`, plain title of the scene being played (or `(hors scène)`),
  * one-line text and the `#regle-maison` mark when asked, all fixed now and
  * never computed again when the note is sent or sent again.
  */
 export function freezeNote({ session, scene, text, now, houseRule }: FreezeInput): FrozenNote {
+  const fixed: NoteSession = { adventure: session.adventure, sessionNumber: session.sessionNumber, sessionFolder: session.sessionFolder }
+  if (session.sessionFolderId) fixed.sessionFolderId = session.sessionFolderId
   const note: FrozenNote = {
     id: newNoteId(),
-    session: { adventure: session.adventure, sessionNumber: session.sessionNumber, sessionFolder: session.sessionFolder },
+    session: fixed,
     time: `${twoDigits(now.getHours())}:${twoDigits(now.getMinutes())}`,
     scene: cleanSceneTitle(scene?.key.title),
     text: cleanNoteText(text),
@@ -79,17 +84,11 @@ export function freezeNote({ session, scene, text, now, houseRule }: FreezeInput
   return note
 }
 
-/** ID of the folder named `name` inside `folderId`; `not-found` when there is none. */
-async function childFolder(vault: VaultReader, folderId: string, name: string, options: RequestOptions): Promise<string> {
-  const entry = (await vault.listChildren(folderId, options)).find((e) => e.isFolder && sameName(e.name, name))
-  if (!entry) throw new VaultError('not-found', name)
-  return entry.id
-}
-
 /**
  * Adds frozen notes, all of the same session, at the end of the journal of
  * that session, never the one open when they are sent (AD-9), in one write
- * and in their order. The journal is the one `pickJournal` chooses (the
+ * and in their order: in the folder of the ID fixed with them, else of their
+ * names (`noteFolder`). The journal is the one `pickJournal` chooses (the
  * marked file, whatever its name); the session folder without one gets a
  * `Journal.md` carrying the mark. The journal is read just before the write,
  * so that a note sent again is never added twice, then read again: a note is
@@ -108,11 +107,8 @@ export async function addNotes(
   const { session } = notes[0]
   const options = { signal }
   try {
-    let folderId = rootId
-    for (const name of [ADVENTURES_DIR, session.adventure, SESSIONS_DIR, session.sessionFolder]) {
-      folderId = await childFolder(vault, folderId, name, options)
-    }
-    const { journal } = pickJournal(await vault.listChildren(folderId, options))
+    const { folderId, entries } = await noteFolder(vault, rootId, session, options)
+    const { journal } = pickJournal(entries)
     let fileId: string
     if (journal) {
       fileId = journal.id

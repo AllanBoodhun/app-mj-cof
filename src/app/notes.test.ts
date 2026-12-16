@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
 import { localVaultWriter } from '../adapters/local/localVaultWriter'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
+import { createMemoryLocalState } from '../adapters/memory/memoryLocalState'
 import { createMemoryNoteOutbox } from '../adapters/memory/memoryNoteOutbox'
 import type { SceneRef } from '../domain/scenes'
 import { VaultError, type VaultEntry, type VaultErrorKind, type VaultReader, type VaultWriter } from '../ports'
@@ -99,7 +100,7 @@ describe('freezeNote: the house-rule mark (story 3.5)', () => {
     const outbox = createMemoryNoteOutbox()
     for (const note of [marked, plain]) await outbox.add({ ...note, queuedAt: 0 })
     expect((await outbox.list()).map((n) => n.houseRule)).toEqual([true, undefined])
-    const sender = createNoteSender({ outbox, ...deps(), cache: createMemoryFileCache([], LOCAL_ROOT_ID), canSend: () => true })
+    const sender = createNoteSender({ outbox, ...deps(), cache: createMemoryFileCache([], LOCAL_ROOT_ID), state: createMemoryLocalState(), canSend: () => true })
     await sender.send()
     expect(await read(JOURNAL_02)).toBe(
       `${before}- 21:04 · La porte scellée · Critique sur 19 #regle-maison ^${marked.id}\n- 21:04 · La porte scellée · Sans marque ^${plain.id}\n`,
@@ -388,5 +389,112 @@ describe('addNotes: the notes of one session in one write', () => {
     const vault = { listChildren: vi.fn(), readText: vi.fn() }
     expect(await addNotes(deps(vault), [])).toEqual({ saved: [], missing: [] })
     expect(vault.listChildren).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * Two vaults in memory, as Drive holds them, by ID: the root `r1` and another copy `r2` with the
+ * same adventure. Folders can be renamed or put in the trash (a trashed folder lists empty).
+ */
+function memoryDrive() {
+  type Node = VaultEntry & { parent: string; text?: string }
+  const nodes: Node[] = []
+  const folder = (id: string, parent: string, name: string) => nodes.push({ id, parent, name, isFolder: true })
+  const file = (id: string, parent: string, name: string, text: string) => nodes.push({ id, parent, name, isFolder: false, text })
+  for (const root of ['r1', 'r2']) {
+    folder(`${root}-adv`, root, 'Aventures')
+    folder(`${root}-a`, `${root}-adv`, SESSION_02.adventure)
+    folder(`${root}-s`, `${root}-a`, 'Séances')
+    folder(`${root}-f`, `${root}-s`, SESSION_02.sessionFolder)
+    file(`${root}-prep`, `${root}-f`, 'Préparation.md', '# Préparation\n')
+    file(`${root}-journal`, `${root}-f`, 'Journal.md', 'avant\n')
+  }
+  const trashed = new Set<string>()
+  const byId = (id: string) => nodes.find((node) => node.id === id)!
+  const vault: VaultReader = {
+    listChildren: async (id) =>
+      // Drive lists nothing in a folder deleted or in the trash.
+      trashed.has(id) || (!['r1', 'r2'].includes(id) && !nodes.some((node) => node.id === id))
+        ? []
+        : nodes.filter((node) => node.parent === id).map(({ id, name, isFolder }) => ({ id, name, isFolder })),
+    readText: async (id) => byId(id).text ?? '',
+  }
+  const created: string[] = []
+  const writer: VaultWriter = {
+    async createText(folderId, name, text) {
+      created.push(`${folderId}/${name}`)
+      nodes.push({ id: `new-${folderId}`, parent: folderId, name, isFolder: false, text })
+      return { id: `new-${folderId}`, name, isFolder: false }
+    },
+    writeText: async (id, text) => void (byId(id).text = text),
+    markJournal: async () => undefined,
+  }
+  return {
+    vault,
+    writer,
+    created,
+    text: (id: string) => byId(id).text,
+    rename: (id: string, name: string) => void (byId(id).name = name),
+    trash: (id: string) => void trashed.add(id),
+    remove: (id: string) => void nodes.splice(nodes.indexOf(byId(id)), 1),
+  }
+}
+
+describe('addNotes: by the ID of the session folder, fixed when taken (AD-9, R14, C5)', () => {
+  const withId = (text: string) =>
+    freezeNote({ session: { ...SESSION_02, sessionFolderId: 'r1-f' }, scene: SCENE, text, now: NOW })
+  const line = (n: FrozenNote) => `- 21:04 · La porte scellée · ${n.text} ^${n.id}\n`
+
+  it('freezeNote fixes the folder ID with the session, when given', () => {
+    expect(withId('x').session).toEqual({ ...SESSION_02, sessionFolderId: 'r1-f' })
+  })
+
+  it.each([
+    ['the session folder', 'r1-f', '02 - La crypte (bis)'],
+    ['the adventure folder', 'r1-a', 'Autre aventure'],
+  ])('Séance renommée: %s renamed, the note goes to the journal of the renamed folder', async (_what, id, name) => {
+    const drive = memoryDrive()
+    drive.rename(id, name)
+    const n = withId('Ils fuient')
+    expect(await addNotes({ vault: drive.vault, writer: drive.writer, rootId: 'r1' }, [n])).toEqual({ saved: [n.id], missing: [] })
+    expect(drive.text('r1-journal')).toBe(`avant\n${line(n)}`)
+    expect(drive.created).toEqual([])
+  })
+
+  it.each([
+    ['in the trash', (drive: ReturnType<typeof memoryDrive>) => drive.trash('r1-f')],
+    ['deleted', (drive: ReturnType<typeof memoryDrive>) => drive.remove('r1-f')],
+    ['without its preparation', (drive: ReturnType<typeof memoryDrive>) => drive.remove('r1-prep')],
+  ])('Dossier %s: not-found, nothing created nor written', async (_what, change) => {
+    const drive = memoryDrive()
+    change(drive)
+    const n = withId('Perdue')
+    expect(await addNotes({ vault: drive.vault, writer: drive.writer, rootId: 'r1' }, [n])).toMatchObject({
+      saved: [],
+      missing: [n.id],
+      error: { kind: 'not-found' },
+    })
+    expect(drive.created).toEqual([])
+    expect([drive.text('r1-journal'), drive.text('r2-journal')]).toEqual(['avant\n', 'avant\n'])
+  })
+
+  it('Racine changée: the note goes to the folder it was taken in, nothing written under the other root', async () => {
+    const drive = memoryDrive()
+    const n = withId('Ici')
+    expect(await addNotes({ vault: drive.vault, writer: drive.writer, rootId: 'r2' }, [n])).toEqual({ saved: [n.id], missing: [] })
+    expect(drive.text('r1-journal')).toBe(`avant\n${line(n)}`)
+    expect(drive.text('r2-journal')).toBe('avant\n')
+    expect(drive.created).toEqual([])
+  })
+
+  it('Note ancienne: without a folder ID, the note goes by its names below the root given, as before', async () => {
+    const drive = memoryDrive()
+    const n = freezeNote({ session: SESSION_02, scene: SCENE, text: 'Ancienne', now: NOW })
+    expect(await addNotes({ vault: drive.vault, writer: drive.writer, rootId: 'r2' }, [n])).toEqual({ saved: [n.id], missing: [] })
+    expect(drive.text('r2-journal')).toBe(`avant\n${line(n)}`)
+    expect(drive.text('r1-journal')).toBe('avant\n')
+    // Sent again: never doubled.
+    expect(await addNotes({ vault: drive.vault, writer: drive.writer, rootId: 'r2' }, [n])).toEqual({ saved: [n.id], missing: [] })
+    expect(drive.text('r2-journal')).toBe(`avant\n${line(n)}`)
   })
 })

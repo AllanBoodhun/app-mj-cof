@@ -6,10 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
 import { localVaultWriter } from '../adapters/local/localVaultWriter'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
+import { createMemoryLocalState, createMemoryLocalStore } from '../adapters/memory/memoryLocalState'
 import { createMemoryNoteOutbox } from '../adapters/memory/memoryNoteOutbox'
 import type { SceneRef } from '../domain/scenes'
-import { VaultError, type NoteOutbox, type QueuedNote, type VaultErrorKind, type VaultReader, type VaultWriter } from '../ports'
-import { createNoteSender, NOTE_SEND_TIMEOUT_MS } from './noteSender'
+import { VaultError, type LocalState, type NoteOutbox, type QueuedNote, type VaultErrorKind, type VaultReader, type VaultWriter } from '../ports'
+import { createNoteSender, NOTE_SEND_GUARD_MS, NOTE_SEND_TIMEOUT_MS } from './noteSender'
 import { freezeNote, type NoteSession } from './notes'
 
 // The one sender of the outbox (story 3.4), on a copy of the example vault: the matrix of the plan,
@@ -31,6 +32,7 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
   await rm(dir, { recursive: true, force: true })
 })
 
@@ -63,10 +65,25 @@ interface SenderOptions {
   writer?: VaultWriter
   canSend?: () => true | 'offline' | 'forbidden'
   onPass?: () => void
+  state?: LocalState
 }
 
-function senderWith({ outbox, vault = localVaultReader(dir), writer = localVaultWriter(dir), canSend = () => true, onPass }: SenderOptions) {
-  return createNoteSender({ outbox, vault, writer, cache: createMemoryFileCache([], LOCAL_ROOT_ID), canSend, onPass })
+function senderWith({
+  outbox,
+  vault = localVaultReader(dir),
+  writer = localVaultWriter(dir),
+  canSend = () => true,
+  onPass,
+  state = createMemoryLocalState(),
+}: SenderOptions) {
+  return createNoteSender({ outbox, vault, writer, cache: createMemoryFileCache([], LOCAL_ROOT_ID), state, canSend, onPass })
+}
+
+/** Moves the clock of `Date.now` (only) forward by `ms` from now on. */
+function later(ms: number) {
+  const real = Date.now.bind(Date)
+  const start = real()
+  vi.spyOn(Date, 'now').mockImplementation(() => start + ms + (real() - start))
 }
 
 async function outboxOf(...notes: QueuedNote[]) {
@@ -268,7 +285,7 @@ describe('noteSender', () => {
     const cache = createMemoryFileCache([], LOCAL_ROOT_ID)
     vi.spyOn(cache, 'getRootId').mockRejectedValueOnce(new VaultError('auth-expired'))
     const [n] = await outbox.list()
-    const sender = createNoteSender({ outbox, vault: localVaultReader(dir), writer: localVaultWriter(dir), cache, canSend: () => true })
+    const sender = createNoteSender({ outbox, vault: localVaultReader(dir), writer: localVaultWriter(dir), cache, state: createMemoryLocalState(), canSend: () => true })
     const result = sender.result(n.id)
     await sender.send()
     expect(await result).toEqual({ status: 'pending', kind: 'auth-expired' })
@@ -280,10 +297,12 @@ describe('noteSender', () => {
     /** A Drive whose writes never answer while `silent`; with `deaf`, it ignores the abort too. */
     function silentWriter(deaf = false) {
       const real = localVaultWriter(dir)
-      const state = { silent: true, signals: [] as AbortSignal[] }
+      const state = { silent: true, signals: [] as AbortSignal[], texts: [] as string[] }
       const writeText = vi.fn((id: string, text: string, options?: { signal?: AbortSignal }) => {
         if (!state.silent) return real.writeText(id, text)
         if (options?.signal) state.signals.push(options.signal)
+        // The text of the silent write, that Drive may still apply later.
+        state.texts.push(text)
         return new Promise<void>((_resolve, reject) => {
           if (!deaf) options?.signal?.addEventListener('abort', () => reject(new VaultError('offline', 'aborted')))
         })
@@ -314,8 +333,120 @@ describe('noteSender', () => {
       await outbox.add(b)
       await sender.send()
       expect(await read(JOURNAL_02)).toBe(before + lineOf(a) + lineOf(b))
+      // Read back, but kept on the device for the guard after the aborted write (C5).
+      expect(await ids(outbox)).toEqual([a.id, b.id])
+      later(NOTE_SEND_GUARD_MS)
+      await sender.send()
+      expect(await read(JOURNAL_02)).toBe(before + lineOf(a) + lineOf(b))
       expect(await ids(outbox)).toEqual([])
       expect(vi.getTimerCount()).toBe(0)
+    })
+
+    /** A first pass whose write of `a` stays silent and is aborted at 20 s; the state keeps the guard. */
+    async function abandoned(state: LocalState, deaf = true) {
+      const silent = silentWriter(deaf)
+      const a = queued('Bloquée')
+      const outbox = await outboxOf(a)
+      const pass = senderWith({ outbox, writer: silent.writer, state }).send()
+      await until(() => silent.writer.writeText.mock.calls.length === 1)
+      await vi.advanceTimersByTimeAsync(NOTE_SEND_TIMEOUT_MS)
+      await pass
+      silent.state.silent = false
+      return { a, outbox, silent }
+    }
+
+    it('Écriture tardive: a note erased by the aborted write landing late is at the end again, once', async () => {
+      const before = await read(JOURNAL_02)
+      const state = createMemoryLocalState()
+      const { a, outbox, silent } = await abandoned(state)
+      const sender = senderWith({ outbox, writer: silent.writer, state })
+      const b = queued('Après')
+      await outbox.add(b)
+      await sender.send()
+      expect(await read(JOURNAL_02)).toBe(before + lineOf(a) + lineOf(b))
+      expect(await ids(outbox)).toEqual([a.id, b.id])
+
+      // Drive applies the aborted write now: its text has `a`, not `b`.
+      expect(silent.state.texts).toEqual([before + lineOf(a)])
+      await writeFile(join(dir, JOURNAL_02), silent.state.texts[0])
+      const c = queued('Encore')
+      await outbox.add(c)
+      await sender.send()
+      expect(await read(JOURNAL_02)).toBe(before + lineOf(a) + lineOf(b) + lineOf(c))
+      expect(await ids(outbox)).toEqual([a.id, b.id, c.id])
+
+      // Fin de garde: a pass that starts after it forgets the notes read back.
+      later(NOTE_SEND_GUARD_MS)
+      await sender.send()
+      expect(await read(JOURNAL_02)).toBe(before + lineOf(a) + lineOf(b) + lineOf(c))
+      expect(await ids(outbox)).toEqual([])
+    })
+
+    it('Garde après rechargement: a new sender on the same device keeps the notes read back until the guard ends', async () => {
+      const before = await read(JOURNAL_02)
+      const store = createMemoryLocalStore()
+      const { a, outbox } = await abandoned(store.tab())
+      // The tab reloaded: a new sender, a new state over the same storage.
+      const reloaded = senderWith({ outbox, state: store.tab() })
+      await reloaded.send()
+      expect(await read(JOURNAL_02)).toBe(before + lineOf(a))
+      expect(await ids(outbox)).toEqual([a.id])
+      later(NOTE_SEND_GUARD_MS - 1_000)
+      await reloaded.send()
+      expect(await ids(outbox)).toEqual([a.id])
+      vi.restoreAllMocks()
+      later(NOTE_SEND_GUARD_MS)
+      await senderWith({ outbox, state: store.tab() }).send()
+      expect(await read(JOURNAL_02)).toBe(before + lineOf(a))
+      expect(await ids(outbox)).toEqual([])
+    })
+
+    it('one guard for the whole outbox: an old note (no folder ID) and a new one of the same session are both held', async () => {
+      const state = createMemoryLocalState()
+      const { a, outbox } = await abandoned(state)
+      const fresh = queued('Nouvelle', { ...SESSION_02, sessionFolderId: `${ADV}/02 - La crypte` })
+      const other = queued('Ailleurs', SESSION_01)
+      for (const n of [fresh, other]) await outbox.add(n)
+      await senderWith({ outbox, state }).send()
+      expect(await read(JOURNAL_02)).toContain(`^${fresh.id}`)
+      expect(await read(JOURNAL_01)).toContain(`^${other.id}`)
+      expect(await ids(outbox)).toEqual([a.id, fresh.id, other.id])
+      later(NOTE_SEND_GUARD_MS)
+      await senderWith({ outbox, state }).send()
+      expect(await ids(outbox)).toEqual([])
+    })
+
+    it('a pass that starts inside the guard and ends after it keeps its notes; the next pass forgets them', async () => {
+      const state = createMemoryLocalState()
+      const { a, outbox } = await abandoned(state)
+      const real = localVaultWriter(dir)
+      // The guard ends while the write is under way.
+      const writeText = vi.fn(async (id: string, text: string) => {
+        later(NOTE_SEND_GUARD_MS)
+        await real.writeText(id, text)
+      })
+      await senderWith({ outbox, state, writer: { ...real, writeText } }).send()
+      expect(writeText).toHaveBeenCalledTimes(1)
+      expect(await read(JOURNAL_02)).toContain(`^${a.id}`)
+      expect(await ids(outbox)).toEqual([a.id])
+      await senderWith({ outbox, state }).send()
+      expect(await ids(outbox)).toEqual([])
+    })
+
+    it('a device that cannot keep the guard still sends, and forgets the notes read back', async () => {
+      const refusing: LocalState = {
+        get: () => {
+          throw new Error('refused')
+        },
+        set: () => {
+          throw new Error('refused')
+        },
+        subscribe: () => () => {},
+      }
+      const { a, outbox } = await abandoned(refusing)
+      await senderWith({ outbox, state: refusing }).send()
+      expect(await read(JOURNAL_02)).toContain(`^${a.id}`)
+      expect(await ids(outbox)).toEqual([])
     })
 
     it('clears its timer once a write is done', async () => {
@@ -341,5 +472,25 @@ describe('noteSender', () => {
       await senderWith({ outbox: await outboxOf(), onPass }).send()
       expect(onPass).toHaveBeenCalledTimes(2)
     })
+  })
+
+  it('without a cached root, a note that carries its folder ID still goes; one without waits as not-found', async () => {
+    const withId = queued('Par son dossier', { ...SESSION_02, sessionFolderId: `${ADV}/02 - La crypte` })
+    const old = queued('Par son nom')
+    const outbox = await outboxOf(withId, old)
+    const sender = createNoteSender({
+      outbox,
+      vault: localVaultReader(dir),
+      writer: localVaultWriter(dir),
+      cache: createMemoryFileCache(),
+      state: createMemoryLocalState(),
+      canSend: () => true,
+    })
+    const results = [sender.result(withId.id), sender.result(old.id)]
+    await sender.send()
+    expect(await Promise.all(results)).toEqual([{ status: 'saved' }, { status: 'pending', kind: 'not-found' }])
+    expect(await read(JOURNAL_02)).toContain(`^${withId.id}`)
+    expect(await read(JOURNAL_02)).not.toContain(`^${old.id}`)
+    expect(await ids(outbox)).toEqual([old.id])
   })
 })
