@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { appendFile, cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../adapters/local/localVaultReader'
 import { localVaultWriter } from '../adapters/local/localVaultWriter'
 import { createMemoryFileCache } from '../adapters/memory/memoryFileCache'
+import type { JournalLine } from '../domain/journal'
 import { buildVaultModel, proposedSession } from '../domain/vault'
 import { SCOPE_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, VaultError, type FileCache, type VaultEntry, type VaultReader } from '../ports'
 import { syncVault } from './syncVault'
@@ -145,6 +146,84 @@ describe('syncVault on the example vault', () => {
     expect(await syncVault({ reader: changed.reader, cache }, LOCAL_ROOT_ID)).toMatchObject({ read: 1 })
     expect(changed.reads).toEqual([prep])
     expect(proposedSession(await modelOf(cache))?.outline?.parts[0].scenes).toEqual(['Nouvelle scène'])
+  })
+})
+
+describe('the notes of each session in the model (story 3.13)', () => {
+  let dir = ''
+  afterEach(async () => {
+    if (dir) await rm(dir, { recursive: true, force: true })
+    dir = ''
+  })
+  const S02 = `${ADV}/Séances/02 - La crypte`
+  const ids = (lines: JournalLine[]) => lines.map((line) => (line.kind === 'note' ? line.note.id : line.text))
+  const journalOf = async (cache: FileCache, number: number) =>
+    (await modelOf(cache)).sessions.find((session) => session.number === number)?.journal
+
+  /** A copy of the example vault, synced into a fresh cache. */
+  async function synced() {
+    dir = await mkdtemp(join(tmpdir(), 'vault-'))
+    await cp(FIXTURE, dir, { recursive: true })
+    const cache = createMemoryFileCache()
+    const sync = () => syncVault({ reader: localVaultReader(dir), cache }, LOCAL_ROOT_ID)
+    await sync()
+    return { cache, sync }
+  }
+
+  it('example vault: session 02 has its three notes, the second a house rule; session 01 has none', async () => {
+    const cache = createMemoryFileCache()
+    await syncVault({ reader: localVaultReader(FIXTURE), cache }, LOCAL_ROOT_ID)
+    const journal = (await journalOf(cache, 2))!
+    expect(ids(journal)).toEqual(['nk3f9a1', 'nk3fb02', 'nk3fc77'])
+    expect(journal.map((line) => line.kind === 'note' && line.note.houseRule === true)).toEqual([false, true, false])
+    expect(await journalOf(cache, 1)).toEqual([])
+  })
+
+  it('keeps the creation time of each file in the cache, and the mark of a marked one', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'vault-'))
+    await cp(FIXTURE, dir, { recursive: true })
+    await localVaultWriter(dir).markJournal(`${S02}/Journal.md`)
+    const cache = createMemoryFileCache()
+    await syncVault({ reader: localVaultReader(dir), cache }, LOCAL_ROOT_ID)
+    const files = await cache.list()
+    expect(files.every((file) => typeof file.created === 'string' && !Number.isNaN(Date.parse(file.created)))).toBe(true)
+    expect(files.filter((file) => file.journalMark).map((file) => file.path)).toEqual([`${S02}/Journal.md`])
+  })
+
+  it('an unreadable line and a hand-written title stay at their place', async () => {
+    const { cache, sync } = await synced()
+    const text = (await readFile(join(dir, S02, 'Journal.md'), 'utf8')).replace(
+      '- 21:12',
+      'Pause pizza\n## Fin\n- 21:12',
+    )
+    await writeFile(join(dir, S02, 'Journal.md'), text)
+    await sync()
+    expect(ids((await journalOf(cache, 2))!)).toEqual(['nk3f9a1', 'Pause pizza', '## Fin', 'nk3fb02', 'nk3fc77'])
+  })
+
+  it('renamed: reads the marked « Notes.md », never the unmarked Journal.md beside it', async () => {
+    const { cache, sync } = await synced()
+    await writeFile(join(dir, S02, 'Notes.md'), '- 22:00 · Ailleurs · Renommé ^nren\n')
+    await localVaultWriter(dir).markJournal(`${S02}/Notes.md`)
+    await sync()
+    expect(ids((await journalOf(cache, 2))!)).toEqual(['nren'])
+  })
+
+  it('a note added to the journal shows at the end of the next model, after a sync', async () => {
+    const { cache, sync } = await synced()
+    await appendFile(join(dir, S02, 'Journal.md'), '- 22:30 · La sortie · Ils remontent. ^nk3fd10\n')
+    expect(await sync()).toMatchObject({ read: 1 })
+    expect(ids((await journalOf(cache, 2))!)).toEqual(['nk3f9a1', 'nk3fb02', 'nk3fc77', 'nk3fd10'])
+  })
+
+  it('a mark set alone (same text) updates the cache without reading the file again', async () => {
+    const { cache } = await synced()
+    expect((await cache.get(`${S02}/Journal.md`))?.journalMark).toBeUndefined()
+    await localVaultWriter(dir).markJournal(`${S02}/Journal.md`)
+    const { reader, reads } = spy(localVaultReader(dir))
+    expect(await syncVault({ reader, cache }, LOCAL_ROOT_ID)).toMatchObject({ status: 'ok', read: 0 })
+    expect(reads).toEqual([])
+    expect((await cache.get(`${S02}/Journal.md`))?.journalMark).toBe(true)
   })
 })
 

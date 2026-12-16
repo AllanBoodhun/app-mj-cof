@@ -1,3 +1,5 @@
+import { journalLines } from './journal'
+import { pickJournal, type JournalCandidate } from './journalFile'
 import { GRIMOIRE_DIR, PREPARATION_FILE, REPORT_FILE, SESSIONS_DIR } from './glossary'
 import { entityKey, sameName } from './names'
 import { pathSegments, withoutMarkdownExtension } from './paths'
@@ -27,10 +29,11 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
   const ruleKeys = new Set<string>()
   const rules: RuleSheet[] = []
   const unnumbered = new Set<string>()
+  const journals = new Map<VaultSession, Array<JournalCandidate & { text: string }>>()
   if (adventure === null) return { adventure, sessions: [], sheets: [], ruleKeys: [], rules: [], diagnostics }
 
   // Files are visited by path so that diagnostics come in a stable order.
-  for (const { path, text } of [...files].sort((a, b) => byName(a.path, b.path))) {
+  for (const { path, text, id, created, journalMark } of [...files].sort((a, b) => byName(a.path, b.path))) {
     const segments = pathSegments(path)
     if (!isInScope(path, adventure)) continue
     if (sameName(segments[0], GRIMOIRE_DIR)) {
@@ -53,8 +56,10 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
       unnumbered.add(folderPath)
       continue
     }
-    const session = sessions.get(folder) ?? { ...info, folder, hasPreparation: false, hasReport: false }
+    const session = sessions.get(folder) ?? { ...info, folder, hasPreparation: false, hasReport: false, journal: [] }
     sessions.set(folder, session)
+    const candidates = journals.get(session) ?? []
+    journals.set(session, [...candidates, { id: id ?? path, name: file, isFolder: false, created, journalMark, text }])
     if (sameName(file, REPORT_FILE)) {
       // Links, `pnj` callouts and content matter: the preparation diagnostics do not apply to a report.
       const content = analyzePreparation(text).preparation
@@ -65,6 +70,8 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
       Object.assign(session, { hasPreparation: true, preparation: analysis, outline })
     }
   }
+  // The same rule as the writing (story 3.12): the marked file, else `Journal.md`, the oldest of them.
+  for (const [session, candidates] of journals) session.journal = journalLines(pickJournal(candidates).journal?.text ?? '')
   diagnostics.push(...homonyms(sheets))
   return {
     adventure,

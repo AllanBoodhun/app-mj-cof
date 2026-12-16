@@ -1,28 +1,11 @@
-import { adventureAppearances, entityCards, placeLinks, sessionEntities, type EntityCard, type SessionEntities } from '../domain/entities'
-import type { Outline, Preparation } from '../domain/preparation'
-import { buildVaultModel, proposedSession, type VaultDiagnostic, type VaultModel, type VaultSession } from '../domain/vault'
-import { SYNC_DIAGNOSTICS_KEY, type FileCache } from '../ports'
+import type { Preparation } from '../domain/preparation'
+import { buildVaultModel, proposedSession, type VaultDiagnostic } from '../domain/vault'
+import type { FileCache } from '../ports'
 import type { CurrentSession } from './currentSession'
-import { adventureSearch, type AdventureSearch } from './search'
+import { openPreparation, type OpenedPreparation } from './openPreparation'
+import { storedDiagnostics, unique } from './storedDiagnostics'
 
-/** A session open on screen; its searches (`AdventureSearch`) follow `cards` and the whole adventure. */
-export interface OpenedPreparation extends AdventureSearch {
-  adventure: string
-  sessionNumber: number
-  sessionTitle: string
-  /** Name of the session folder, e.g. `02 - Le pont`. */
-  sessionFolder: string
-  outline: Outline
-  /** The whole analysed preparation, as built by the vault model (no new analysis). */
-  content: Preparation
-  /** PJ, PNJ, places, factions and names of the session, for the session panel (AD-6). */
-  entities: SessionEntities
-  /**
-   * Every card the panel can open, by entity key: the session entities, every sheet of the adventure
-   * and every name the other sessions cite; each with its origin and excerpt, a place with its PNJ and sessions.
-   */
-  cards: ReadonlyMap<string, EntityCard>
-}
+export type { OpenedPreparation } from './openPreparation'
 
 /** A session the picker offers: one that has a preparation (AD-10). */
 export interface SessionChoice {
@@ -48,47 +31,6 @@ export interface VaultSnapshot {
 }
 
 const EMPTY: VaultSnapshot = { cached: false, preparation: null, sessions: [], missingSession: null, diagnostics: [] }
-
-function openPreparation(model: VaultModel, adventure: string, session: VaultSession): OpenedPreparation | null {
-  if (!session.outline || !session.preparation) return null
-  const entities = sessionEntities(model, session)
-  // Built at each snapshot over the whole adventure, never kept on the device (AD-8).
-  const appearances = adventureAppearances(model)
-  const { cards, resolve } = entityCards(model, session, entities, appearances, placeLinks(model, appearances))
-  return {
-    adventure,
-    sessionNumber: session.number,
-    sessionTitle: session.title,
-    sessionFolder: session.folder,
-    outline: session.outline,
-    content: session.preparation.preparation,
-    entities,
-    cards,
-    ...adventureSearch(model, cards, resolve),
-  }
-}
-
-/** Diagnostics of the last successful sync, kept in the cache (empty when absent or unreadable). */
-async function storedDiagnostics(cache: FileCache): Promise<VaultDiagnostic[]> {
-  try {
-    const parsed: unknown = JSON.parse((await cache.getMeta(SYNC_DIAGNOSTICS_KEY)) ?? '[]')
-    return Array.isArray(parsed) ? (parsed as VaultDiagnostic[]) : []
-  } catch {
-    // Unreadable diagnostics (not JSON): Allan sees those of the model only, until the next sync rewrites them.
-    return []
-  }
-}
-
-/** Each diagnostic once: the sync and the model both report the adventure choice. */
-function unique(diagnostics: VaultDiagnostic[]): VaultDiagnostic[] {
-  const seen = new Set<string>()
-  return diagnostics.filter(({ message, path }) => {
-    const key = `${path ?? ''}\u0000${message}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
-}
 
 /** Whether two preparations hold the same content, so that the screen can keep the one it shows. */
 export function sameContent(a: Preparation, b: Preparation): boolean {

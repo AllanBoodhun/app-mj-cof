@@ -49,7 +49,7 @@ describe('indexedDbNoteOutbox', () => {
     await cache.put({ id: 'f', path: 'x.md', text: 'x' })
     await cache.clear()
     expect((await createIndexedDbNoteOutbox().list()).map((n) => n.id)).toEqual(['n1'])
-    expect((await indexedDB.databases()).map((d) => d.name).sort()).toEqual(['cof-mj-notes', 'cof-mj-v0', 'cof-mj-v1'])
+    expect((await indexedDB.databases()).map((d) => d.name).sort()).toEqual(['cof-mj-notes', 'cof-mj-v0', 'cof-mj-v2'])
   })
 
   it('asks the browser to keep its storage: granted, refused, or unsupported without the API or when asking fails', async () => {

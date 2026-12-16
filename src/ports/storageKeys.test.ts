@@ -3,9 +3,9 @@ import * as keys from './storageKeys'
 
 describe('storage keys', () => {
   it('keeps every name written by the previous versions, byte for byte', () => {
-    expect(keys.CACHE_DATABASE_NAME).toBe('cof-mj-v1')
+    expect(keys.CACHE_DATABASE_NAME).toBe('cof-mj-v2')
     expect(keys.CACHE_DATABASE_PREFIX).toBe('cof-mj-v')
-    expect(keys.CACHE_FORMAT_VERSION).toBe(1)
+    expect(keys.CACHE_FORMAT_VERSION).toBe(2)
     expect(keys.CACHE_ROOT_ID_KEY).toBe('rootId')
     expect(keys.CACHE_META_PREFIX).toBe('x:')
     expect(keys.LOCAL_STATE_PREFIX).toBe('cof-mj:')

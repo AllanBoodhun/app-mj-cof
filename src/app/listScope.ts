@@ -10,6 +10,10 @@ export interface ScopeFile {
   id: string
   path: string
   checksum?: string
+  /** Creation time (ISO 8601), when Drive gives it. */
+  created?: string
+  /** True when the file carries the journal mark (AD-9). */
+  journalMark?: boolean
 }
 
 const findFolder = (entries: VaultEntry[], name: string) => entries.find((e) => e.isFolder && sameName(e.name, name))
@@ -32,7 +36,13 @@ async function walk(reader: VaultReader, entries: VaultEntry[], prefix: string, 
   if (duplicates) found.diagnostics.push(duplicates)
   const files: ScopeFile[] = entries
     .filter((entry) => !entry.isFolder && isMarkdownFile(entry.name))
-    .map((entry) => ({ id: entry.id, path: `${prefix}/${entry.name.normalize('NFC')}`, checksum: entry.checksum }))
+    .map(({ id, name, checksum, created, journalMark }) => ({
+      id,
+      path: `${prefix}/${name.normalize('NFC')}`,
+      checksum,
+      created,
+      journalMark,
+    }))
   const folders = entries.filter((entry) => entry.isFolder)
   found.folderIds.push(...folders.map((folder) => folder.id))
   const nested = await Promise.all(

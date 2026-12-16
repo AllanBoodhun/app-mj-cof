@@ -5,6 +5,7 @@ import {
   CACHE_FORMAT_VERSION,
   CACHE_META_PREFIX,
   CACHE_ROOT_ID_KEY,
+  cachedFileOf,
   type CachedFile,
   type FileCache,
 } from '../../ports'
@@ -41,7 +42,7 @@ async function purgeOlderCaches(): Promise<void> {
   }
 }
 
-/** `FileCache` over IndexedDB, in the database `cof-mj-v1` (AD-8). */
+/** `FileCache` over IndexedDB, in the database `cof-mj-v<CACHE_FORMAT_VERSION>` (AD-8). */
 export function createIndexedDbFileCache(): FileCache {
   let dbPromise: Promise<IDBPDatabase<CacheSchema>> | null = null
   const db = () => {
@@ -68,8 +69,7 @@ export function createIndexedDbFileCache(): FileCache {
     list: async () => (await db()).getAll('files'),
     get: async (id) => (await db()).get('files', id),
     async put(file) {
-      const { id, path, checksum, text } = file
-      await (await db()).put('files', checksum === undefined ? { id, path, text } : { id, path, checksum, text })
+      await (await db()).put('files', cachedFileOf(file))
     },
     delete: async (id) => (await db()).delete('files', id),
     clear: async () => (await db()).clear('files'),

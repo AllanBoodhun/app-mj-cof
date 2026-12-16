@@ -1,10 +1,17 @@
 import type { SheetMetaKey } from '../glossary'
+import type { JournalLine } from '../journal'
 import type { Block, Inline, Npc, Outline, Preparation, PreparationAnalysis, WikiLink } from '../preparation'
 
 /** A vault file as the domain sees it: a path relative to the root and its raw text. */
 export interface VaultFile {
   path: string
   text: string
+  /** Drive file ID, when the source gives it: the journal choice breaks ties with it (AD-9). */
+  id?: string
+  /** Creation time (ISO 8601), when the source gives it: the oldest journal wins (AD-9). */
+  created?: string
+  /** True when the file carries the journal mark (AD-9, story 3.12). */
+  journalMark?: boolean
 }
 
 export interface VaultDiagnostic {
@@ -26,6 +33,11 @@ export interface VaultSession {
   outline?: Outline
   /** Links and `pnj` callouts of `Compte-rendu.md`, when there is one (AD-6 relations). */
   report?: SessionReport
+  /**
+   * Lines of the session's journal (AD-9), in the order of the file, without its properties nor
+   * its blank lines; empty when the folder has no journal. The journal is the one the notes go to (`pickJournal`).
+   */
+  journal: JournalLine[]
 }
 
 /** What the relations of AD-6 need from a `Compte-rendu.md`: its links, its `pnj` callouts and its content. */

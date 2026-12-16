@@ -13,10 +13,10 @@
  */
 
 /** Format version of the cache (AD-8): changing what its stores hold increments it, and older databases are purged. */
-export const CACHE_FORMAT_VERSION = 1
+export const CACHE_FORMAT_VERSION = 2
 /** Start of the name of every cache database, followed by its format version. */
 export const CACHE_DATABASE_PREFIX = 'cof-mj-v'
-/** IndexedDB database of the current cache format, e.g. `cof-mj-v1`. */
+/** IndexedDB database of the current cache format, e.g. `cof-mj-v2`. */
 export const CACHE_DATABASE_NAME = `${CACHE_DATABASE_PREFIX}${CACHE_FORMAT_VERSION}`
 /** Key, in the cache's `meta` store, of the root folder the cached files come from (`FileCache.getRootId`). */
 export const CACHE_ROOT_ID_KEY = 'rootId'

@@ -9,7 +9,21 @@ export interface CachedFile {
   path: string
   /** Checksum the text was read with; absent when the source gave none. */
   checksum?: string
+  /** Creation time (ISO 8601), when the source gives it: the oldest journal wins (AD-9). */
+  created?: string
+  /** True when the file carries the journal mark (AD-9, story 3.12). */
+  journalMark?: boolean
   text: string
+}
+
+/** What a cache keeps of a file: only the fields of `CachedFile`, an absent or false one left out. */
+export function cachedFileOf(file: CachedFile): CachedFile {
+  const { id, path, checksum, created, journalMark, text } = file
+  const entry: CachedFile = { id, path, text }
+  if (checksum !== undefined) entry.checksum = checksum
+  if (created !== undefined) entry.created = created
+  if (journalMark) entry.journalMark = true
+  return entry
 }
 
 /** Local copy of the vault scope (AD-8). Failures are thrown as plain errors. */

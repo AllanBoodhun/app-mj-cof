@@ -66,6 +66,21 @@ export function parseJournalLine(line: string): JournalLine {
   return { kind: 'note', note }
 }
 
+/**
+ * Every line of a journal (AD-9), in the order of the file: its properties
+ * (`---` … `---` at the top) and its blank lines left out, each other line read
+ * by `parseJournalLine`, a line not in the format kept as written.
+ */
+export function journalLines(text: string): JournalLine[] {
+  const lines = text.split('\n').map((line) => line.replace(/\r$/, ''))
+  let start = 0
+  if (lines[0]?.trim() === '---') {
+    const end = lines.findIndex((line, index) => index > 0 && line.trim() === '---')
+    if (end > 0) start = end + 1
+  }
+  return lines.slice(start).filter((line) => line.trim() !== '').map(parseJournalLine)
+}
+
 /** Whether the journal text already holds the note of ID `id`. */
 export function hasNote(text: string, id: string): boolean {
   return text.split('\n').some((line) => {

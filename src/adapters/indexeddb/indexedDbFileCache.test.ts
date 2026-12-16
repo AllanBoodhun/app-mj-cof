@@ -14,8 +14,44 @@ beforeEach(() => {
 const prep = { id: 'f1', path: 'Aventures/A/Séances/01 - a/Préparation.md', checksum: 'abc', text: '# P' }
 
 describe('indexedDbFileCache', () => {
-  it('uses the database cof-mj-v1', () => {
-    expect(DATABASE_NAME).toBe('cof-mj-v1')
+  it('uses the database cof-mj-v2', () => {
+    expect(DATABASE_NAME).toBe('cof-mj-v2')
+  })
+
+  it('keeps the creation time and the journal mark of a file (story 3.13), nothing else', async () => {
+    const journal = {
+      id: 'j',
+      path: 'Aventures/A/Séances/01 - a/Notes.md',
+      checksum: 'c',
+      created: '2026-12-01T10:00:00.000Z',
+      journalMark: true,
+      text: '- x',
+    }
+    await createIndexedDbFileCache().put({ ...journal, extra: 'not kept' } as typeof journal)
+    expect(await createIndexedDbFileCache().get('j')).toEqual(journal)
+    await createIndexedDbFileCache().put({ id: 'k', path: 'x.md', text: 'x', journalMark: false })
+    expect(await createIndexedDbFileCache().get('k')).toEqual({ id: 'k', path: 'x.md', text: 'x' })
+  })
+
+  it('purges a cof-mj-v1 cache, read again into cof-mj-v2 (story 3.13)', async () => {
+    const old = await openDB('cof-mj-v1', 1, {
+      upgrade(db) {
+        db.createObjectStore('files', { keyPath: 'id' })
+        db.createObjectStore('meta')
+      },
+    })
+    await old.put('files', { id: 'old', path: 'x.md', text: 'x' })
+    await old.put('meta', 'root-1', 'rootId')
+    old.close()
+
+    const cache = createIndexedDbFileCache()
+    expect(await cache.list()).toEqual([])
+    expect(await cache.getRootId()).toBeNull()
+
+    const after = await openDB('cof-mj-v1')
+    expect(await after.getAll('files')).toEqual([])
+    expect(await after.getAll('meta')).toEqual([])
+    after.close()
   })
 
   it('keeps raw text with its ID, path and checksum, across instances', async () => {

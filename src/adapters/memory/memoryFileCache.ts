@@ -1,4 +1,4 @@
-import type { CachedFile, FileCache } from '../../ports'
+import { cachedFileOf, type CachedFile, type FileCache } from '../../ports'
 
 /** `FileCache` kept in memory only: for tests, and the same contract as the IndexedDB one. */
 export function createMemoryFileCache(initial: readonly CachedFile[] = [], rootId: string | null = null): FileCache {
@@ -11,7 +11,7 @@ export function createMemoryFileCache(initial: readonly CachedFile[] = [], rootI
       const file = files.get(id)
       return file && { ...file }
     },
-    put: async (file) => void files.set(file.id, { ...file }),
+    put: async (file) => void files.set(file.id, cachedFileOf(file)),
     delete: async (id) => void files.delete(id),
     clear: async () => files.clear(),
     getRootId: async () => root,

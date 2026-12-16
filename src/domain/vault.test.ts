@@ -214,3 +214,47 @@ describe('rule sheets of the grimoire (story 2.9)', () => {
     expect(a.rules.map((r) => r.name)).toEqual(['Repos'])
   })
 })
+
+describe('journal of each session (story 3.13)', () => {
+  const S = `${A}/Séances/02 - Deux`
+  const header = '---\ntype: journal\nseance: "02"\n---\n\n'
+  const line = (id: string, text: string) => `- 20:41 · La porte · ${text} ^${id}`
+  const journalOf = (...files: Array<{ path: string; text: string; id?: string; created?: string; journalMark?: boolean }>) =>
+    buildVaultModel([file(`${A}/Aventure.md`), file(`${S}/Préparation.md`, '# P'), ...files]).sessions[0].journal
+
+  it('gives no line to a session without a journal, or with an empty one', () => {
+    expect(journalOf()).toEqual([])
+    expect(journalOf(file(`${S}/Journal.md`, header))).toEqual([])
+  })
+
+  it('reads the journal lines in order, any other line kept as written at its place', () => {
+    const lines = journalOf(file(`${S}/Journal.md`, `${header}${line('na', 'Un')}\nPause pizza\n\n## Fin\n${line('nb', 'Deux')}\n`))
+    expect(lines).toEqual([
+      { kind: 'note', note: { id: 'na', time: '20:41', scene: 'La porte', text: 'Un' } },
+      { kind: 'raw', text: 'Pause pizza' },
+      { kind: 'raw', text: '## Fin' },
+      { kind: 'note', note: { id: 'nb', time: '20:41', scene: 'La porte', text: 'Deux' } },
+    ])
+  })
+
+  it('reads the marked journal, whatever its name, and never an unmarked Journal.md beside it', () => {
+    const lines = journalOf(
+      { id: 'b', path: `${S}/Journal.md`, text: line('nj', 'Journal'), created: '2026-01-01T00:00:00Z' },
+      { id: 'a', path: `${S}/Notes.md`, text: line('nn', 'Notes'), created: '2026-02-01T00:00:00Z', journalMark: true },
+    )
+    expect(lines.map((l) => (l.kind === 'note' ? l.note.id : l.text))).toEqual(['nn'])
+  })
+
+  it('reads the oldest of two unmarked Journal.md (Drive allows the same name twice), and nothing of another file', () => {
+    const lines = journalOf(
+      { id: 'a', path: `${S}/Journal.md`, text: line('nnew', 'Récent'), created: '2026-02-01T00:00:00Z' },
+      { id: 'b', path: `${S}/Journal.md`, text: line('nold', 'Ancien'), created: '2026-01-01T00:00:00Z' },
+      { id: 'c', path: `${S}/Notes.md`, text: line('nx', 'Autre'), created: '2025-01-01T00:00:00Z' },
+    )
+    expect(lines.map((l) => (l.kind === 'note' ? l.note.id : l.text))).toEqual(['nold'])
+  })
+
+  it('gives no line from the preparation or the report of the session', () => {
+    expect(journalOf(file(`${S}/Compte-rendu.md`, line('nr', 'Pas une note')))).toEqual([])
+  })
+})

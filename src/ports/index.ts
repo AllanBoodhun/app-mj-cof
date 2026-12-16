@@ -1,6 +1,6 @@
 export type { AuthSession } from './AuthSession'
 export { VaultError, isVaultError, type VaultErrorKind } from './errors'
-export type { CachedFile, FileCache } from './FileCache'
+export { cachedFileOf, type CachedFile, type FileCache } from './FileCache'
 export type { LocalState } from './LocalState'
 export type { NoteOutbox, OutboxSession, QueuedNote, StoragePersistence } from './NoteOutbox'
 export type { TabLock, TabLockHandlers } from './TabLock'

@@ -9,6 +9,7 @@ import {
   formatJournalLine,
   hasNote,
   journalHeader,
+  journalLines,
   parseJournalLine,
   type JournalNote,
 } from './journal'
@@ -124,5 +125,51 @@ describe('appendLines', () => {
   it('starts a new journal with its properties once, and changes nothing without notes', () => {
     expect(appendLines('', [note, two], 1)).toBe(`${appendLine('', note, 1)}- 21:20 · (hors scène) · Pause ^ndef456\n`)
     expect(appendLines('x\n', [], 1)).toBe('x\n')
+  })
+})
+
+describe('journalLines (story 3.13)', () => {
+  it('reads every note of the example journal, in order, without its properties', () => {
+    const lines = journalLines(readFileSync(JOURNAL, 'utf8'))
+    expect(lines.map((line) => (line.kind === 'note' ? line.note.id : line.text))).toEqual(['nk3f9a1', 'nk3fb02', 'nk3fc77'])
+    expect(lines[1]).toEqual({
+      kind: 'note',
+      note: {
+        id: 'nk3fb02',
+        time: '21:12',
+        scene: 'La porte scellée',
+        text: 'Lysandre crochète la serrure du premier coup.',
+        houseRule: true,
+      },
+    })
+  })
+
+  it('keeps any other line as written, at its place, and leaves out blank lines', () => {
+    const text = [
+      '---\r\ntype: journal\r\n---\r\n\r\n',
+      '- 20:41 · A · Un ^na\r\nPause pizza\r\n   \r\n## Fin\r\n- 21:00 · B · Deux ^nb\r\n',
+    ].join('')
+    expect(journalLines(text)).toEqual([
+      { kind: 'note', note: { id: 'na', time: '20:41', scene: 'A', text: 'Un' } },
+      { kind: 'raw', text: 'Pause pizza' },
+      { kind: 'raw', text: '## Fin' },
+      { kind: 'note', note: { id: 'nb', time: '21:00', scene: 'B', text: 'Deux' } },
+    ])
+  })
+
+  it('reads a journal without properties from its first line, and gives nothing for an empty one', () => {
+    expect(journalLines('Titre\n- 20:41 · A · Un ^na')).toEqual([
+      { kind: 'raw', text: 'Titre' },
+      { kind: 'note', note: { id: 'na', time: '20:41', scene: 'A', text: 'Un' } },
+    ])
+    expect(journalLines('')).toEqual([])
+    expect(journalLines('---\ntype: journal\n---\n\n')).toEqual([])
+  })
+
+  it('keeps every line of an unclosed property block, as nothing in it is a property', () => {
+    expect(journalLines('---\ntype: journal')).toEqual([
+      { kind: 'raw', text: '---' },
+      { kind: 'raw', text: 'type: journal' },
+    ])
   })
 })
