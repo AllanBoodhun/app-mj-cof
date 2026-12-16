@@ -1,27 +1,25 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { SessionApp } from '../../../app/session'
 import type { Block } from '../../../domain/preparation'
-import { Message } from '../../atoms/Message'
 import { EntityLinksContext, type EntityLinks } from '../../entityLinks'
-import { APP_TITLE, LOADING, missingSessionLabel, OFFLINE_EMPTY, preparationMetaLabel, RECONNECT_LABEL, sessionLabel } from '../../labels'
+import { APP_TITLE, missingSessionLabel, preparationMetaLabel, sessionLabel } from '../../labels'
 import { SessionPicker } from '../../molecules/SessionPicker'
-import { StatusNotice } from '../../molecules/StatusNotice'
 import { BlockList } from '../../organisms/BlockList'
 import { NotesBar } from '../../organisms/NotesBar'
 import { ReadingColumn } from '../../organisms/ReadingColumn'
 import { SearchBar } from '../../organisms/SearchBar'
 import { SessionOutline } from '../../organisms/SessionOutline'
-import { SignInPanel } from '../../organisms/SignInPanel'
-import { SingleColumn } from '../../templates/SingleColumn'
 import { ThreeColumns } from '../../templates/ThreeColumns'
+import { HomeScreen } from './HomeScreen'
 import { PanelColumn } from './PanelColumn'
+import { SessionGate, showsGate } from './SessionGate'
 import { sessionIdentity } from './sessionIdentity'
 import { SessionNotices } from './SessionNotices'
-import { SignInNotice } from './SignInNotice'
 import { STATUS_SHEET_KEY, useEntitySheet } from './useEntitySheet'
 import { useNotesBar } from './useNotesBar'
 import { usePendingNotes, withStorageDiagnostic } from './usePendingNotes'
 import { useSceneScroll } from './useSceneScroll'
+import { useScreen } from './useScreen'
 import { useSearch } from './useSearch'
 import { useSceneState } from './useSceneState'
 import { useVault } from './useVault'
@@ -37,13 +35,16 @@ const renderBlocks = (blocks: readonly Block[]) => <BlockList blocks={blocks} />
 export function SessionPage({ app }: SessionPageProps) {
   const vault = useVault(app)
   const { readingRef, scrollToScene } = useSceneScroll()
-  const { snapshot, signedIn, signingIn, signInError, syncError } = vault
+  const { snapshot, signedIn, signingIn } = vault
+  const screen = useScreen(app, vault.chooseSession)
+  // The adventure home (story 3.8), once the cache has an adventure; otherwise the session screen, as before.
+  const home = screen.screen === 'home' ? snapshot?.home : undefined
   const entitySheet = useEntitySheet(snapshot?.preparation?.cardOf)
-  // Ctrl+K: only over a preparation, whose result opens in the panel like a link of the text.
-  const search = useSearch(entitySheet.open, Boolean(snapshot?.preparation))
+  // Ctrl+K: only over a preparation, whose result opens in the panel like a link of the text; never on the home.
+  const search = useSearch(entitySheet.open, Boolean(snapshot?.preparation) && !home)
   // Adventure and `NN` of the session shown: the open card and the reading both follow it.
   const session = sessionIdentity(snapshot?.preparation)
-  const scenes = useSceneState(app, snapshot?.preparation, readingRef, session)
+  const scenes = useSceneState(app, snapshot?.preparation, readingRef, session, !home)
   const notesBar = useNotesBar(app, snapshot?.preparation, scenes.playingScene, scenes.role)
   const notes = usePendingNotes(app, scenes.role)
   const resolveLink = snapshot?.preparation?.resolveLink
@@ -62,28 +63,16 @@ export function SessionPage({ app }: SessionPageProps) {
     resetSheet()
   }, [session, resetSheet])
 
-  if (!snapshot) {
-    return (
-      <SingleColumn title={APP_TITLE}>
-        <Message>{LOADING}</Message>
-      </SingleColumn>
-    )
-  }
+  if (!snapshot || showsGate(vault)) return <SessionGate vault={vault} />
 
-  // Nothing on this device yet: signing in comes first.
-  if (!snapshot.cached && !signedIn) {
-    return (
-      <SingleColumn title={APP_TITLE}>
-        {!vault.online && <StatusNotice>{OFFLINE_EMPTY}</StatusNotice>}
-        <SignInPanel onSignIn={vault.signIn} busy={signingIn} label={signInError || syncError ? RECONNECT_LABEL : undefined}>
-          <SignInNotice error={signInError} />
-        </SignInPanel>
-      </SingleColumn>
-    )
+  const shown = withStorageDiagnostic(snapshot, notes.storageRefused)
+  // Out of `EntityLinksContext`: the links of the home are plain text; no notes bar, panel nor Ctrl+K.
+  if (home) {
+    const onLaunch = (number: number) => void screen.launch(number)
+    return <HomeScreen home={home} snapshot={shown} vault={vault} notes={notes} onLaunch={onLaunch} renderBlocks={renderBlocks} />
   }
 
   const preparation = snapshot.preparation
-  const shown = withStorageDiagnostic(snapshot, notes.storageRefused)
 
   return (
     <EntityLinksContext value={links}>
@@ -109,6 +98,7 @@ export function SessionPage({ app }: SessionPageProps) {
               statusOf={scenes.statusOf}
               playingRank={scenes.playingRank}
               refresh={signedIn ? { ...vault.refresh, onReconnect: vault.signIn, reconnecting: signingIn } : undefined}
+              onHome={screen.goHome}
             />
           )
         }

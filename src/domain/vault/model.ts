@@ -88,6 +88,12 @@ export interface SheetMeta {
   value: Inline[]
 }
 
+/** What the adventure home recalls of `Aventure.md` (R16): its two `##` sections, empty when missing. */
+export interface AdventureRecap {
+  lastEvent: Block[]
+  threads: Block[]
+}
+
 /** The single vault model (AD-6), rebuilt from raw texts at every load. */
 export interface VaultModel {
   /** Name of the open adventure, or null when the vault has none. */
@@ -100,6 +106,8 @@ export interface VaultModel {
   ruleKeys: string[]
   /** Rule sheets of `Grimoire/` (`type: regle`), by path. */
   rules: RuleSheet[]
+  /** Sections of `Aventure.md` of the open adventure; both empty without the file. Absent without an adventure. */
+  recap?: AdventureRecap
   diagnostics: VaultDiagnostic[]
 }
 

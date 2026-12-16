@@ -17,6 +17,9 @@ export type CalloutKind = (typeof CALLOUT_KINDS)[number]
 export const GENERIC_CALLOUT_KIND = 'generique'
 
 export const ADVENTURE_FILE = 'Aventure.md'
+/** `##` sections of `Aventure.md` the adventure home recalls (R16, AD-5). */
+export const LAST_EVENT_SECTION = 'Dernier événement'
+export const OPEN_THREADS_SECTION = 'Fils en suspens'
 export const REPORT_FILE = 'Compte-rendu.md'
 /** Rules shared by every adventure (AD-2). */
 export const GRIMOIRE_DIR = 'Grimoire'

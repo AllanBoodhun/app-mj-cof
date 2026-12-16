@@ -35,6 +35,12 @@ export const currentSessionKey = (adventure: string) => `current-session:${adven
 /** `LocalState` key of the scene being played, per session (adventure, `NN`) (AD-10). */
 export const playingSceneKey = (adventure: string, sessionNumber: number) => `playing-scene:${adventure}:${sessionNumber}`
 
+/**
+ * Key, in the state of a tab (`sessionStorage`, same prefix as `LocalState`), of the screen
+ * the tab shows: `home` or `session` (story 3.8). Survives a reload, not a new tab.
+ */
+export const TAB_SCREEN_KEY = 'tab-screen'
+
 /** Name of the lock shared by the tabs of the browser: its holder leads the session (AD-10). */
 export const LEAD_LOCK = 'cof-mj:lead'
 

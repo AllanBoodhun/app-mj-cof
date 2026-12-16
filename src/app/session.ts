@@ -1,4 +1,3 @@
-import type { AuthSession, FileCache, LocalState, NoteOutbox, TabLock, VaultChanges, VaultReader, VaultWriter } from '../ports'
 import { createCurrentSession } from './currentSession'
 import { toErrorState, type ErrorState } from './errorState'
 import { createNoteSender } from './noteSender'
@@ -6,7 +5,9 @@ import { createNoteWatch } from './noteWatch'
 import type { FrozenNote, NoteResult, SentNote } from './notes'
 import { createSceneTracker, type TabRole } from './sceneTracker'
 import { createSessionSync } from './sessionSync'
+import type { SessionAppDeps } from './sessionDeps'
 import { snapshotFromCache } from './snapshot'
+import { createTabScreen } from './tabScreen'
 
 export type { NameHit } from '../domain/search'
 export type { NoteCard, NoteHit } from '../domain/noteSearch'
@@ -21,35 +22,22 @@ export { NOTE_SEND_TIMEOUT_MS } from './noteSender'
 export type { PendingNotes } from './noteWatch'
 export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
 export type { PollState, SyncState } from './sessionSync'
-export { sameContent, type OpenedPreparation, type SessionChoice, type VaultSnapshot } from './snapshot'
+export type { SessionAppDeps } from './sessionDeps'
+export type { TabScreen } from './tabScreen'
+export { sameContent, type AdventureHome, type OpenedPreparation, type SessionChoice, type VaultSnapshot } from './snapshot'
 
 /** What `addNote` gives: the note is kept on the device and `result` says how its first send went, or it is not kept. */
 export type NoteAdded = { status: 'queued'; result: Promise<SentNote> } | Extract<NoteResult, { status: 'failed' }>
 
 export type SignInResult = { status: 'ok' } | ({ status: 'error' } & ErrorState)
 
-export interface SessionAppDeps {
-  auth: AuthSession
-  /** The vault and its change feed (AD-1: both through the vault reader port). */
-  vault: VaultReader & VaultChanges
-  cache: FileCache
-  state: LocalState
-  /** Lock that lets one tab lead the session (AD-10). */
-  lock: TabLock
-  /** Writes the session journal (AD-9); without it, no note is ever written. */
-  writer?: VaultWriter
-  /** Notes waiting on the device for their journal (AD-9, C5), shared by every tab and reload. */
-  outbox: NoteOutbox
-  /** Network status as the browser sees it; assumed online when absent. */
-  isOnline?: () => boolean
-}
 
 /**
  * Use cases of the session screen: sign in, show the cached vault, then sync
  * it with Drive (AD-8), and keep the current session and the scene being
  * played (AD-10).
  */
-export function createSessionApp({ auth, vault, writer, outbox, cache, state, lock, isOnline = () => true }: SessionAppDeps) {
+export function createSessionApp({ auth, vault, writer, outbox, cache, state, lock, tab, isOnline = () => true }: SessionAppDeps) {
   const sceneTracker = createSceneTracker({ state, lock })
   const current = createCurrentSession({ state, leads: () => sceneTracker.role() === 'leader' })
   const snapshot = (fix: boolean) => snapshotFromCache(cache, current, fix)
@@ -63,6 +51,9 @@ export function createSessionApp({ auth, vault, writer, outbox, cache, state, lo
   return {
     /** Scene being played and leading tab (AD-10). */
     ...sceneTracker,
+
+    /** Screen this tab shows, home or session (story 3.8): kept across a reload of the tab only. */
+    ...createTabScreen(tab),
 
     /** Asks to lead the session; `onRole` hears each change of role. A new leader keeps its fixed session (AD-10). */
     lead(onRole: (role: TabRole) => void): () => void {

@@ -3,6 +3,7 @@ import type { Part } from '../../../domain/preparation'
 import { Button } from '../../atoms/Button'
 import { ProgressBar } from '../../atoms/ProgressBar'
 import {
+  BACK_HOME_LABEL,
   EMPTY_OUTLINE_LABEL,
   RECONNECT_LABEL,
   REFRESH_PAUSED_LABEL,
@@ -49,6 +50,8 @@ export interface SessionOutlineProps {
   /** Rank of the scene being played, 0 for none: fills the progress bar under the heading. */
   playingRank?: number
   refresh?: OutlineRefreshStatus
+  /** « ← Accueil » at the top of the outline, back to the adventure home; none when absent. */
+  onHome?: () => void
 }
 
 /** Outline of the session: parts as labels, scenes as buttons that scroll the reading column. */
@@ -62,6 +65,7 @@ export function SessionOutline({
   statusOf,
   playingRank = 0,
   refresh,
+  onHome,
 }: SessionOutlineProps) {
   const total = parts.reduce((count, part) => count + part.scenes.length, 0)
   return (
@@ -71,6 +75,11 @@ export function SessionOutline({
       aria-label={picker ? heading : undefined}
     >
       <header className={styles.header}>
+        {onHome && (
+          <Button variant="secondary" className={styles.home} onClick={onHome}>
+            {BACK_HOME_LABEL}
+          </Button>
+        )}
         {picker ?? (
           <h2 id="session-outline-title" className={styles.heading}>
             {heading}

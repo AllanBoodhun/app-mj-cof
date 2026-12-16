@@ -1,7 +1,8 @@
-import type { Yaml } from 'mdast'
+import type { Heading, RootContent, Yaml } from 'mdast'
+import { sameName } from '../names'
 import { toBlocks } from './blocks'
 import { stripComments } from './comments'
-import { toInlines } from './inline'
+import { inlineText, toInlines } from './inline'
 import type { Block, Inline } from './model'
 import { parser } from './parser'
 import { parseProperties } from './properties'
@@ -14,20 +15,47 @@ export interface SheetContent {
   blocks: Block[]
 }
 
+/** Properties of a sheet, read on the raw text, and the nodes of its body, comments removed. */
+function parseSheet(markdown: string): { yaml?: Yaml; nodes: RootContent[] } {
+  const text = typeof markdown === 'string' ? markdown : ''
+  // Properties from the raw text: `%%` in a value (`50%% de chances`) is no comment.
+  const yaml = parser.parse(text).children.find((node): node is Yaml => node.type === 'yaml')
+  const end = yaml?.position?.end.offset
+  return { yaml, nodes: parser.parse(stripComments(end === undefined ? text : text.slice(end))).children }
+}
+
 /** Reads a sheet without diagnostics: a sheet is not checked against AD-5. Never throws. */
 export function analyzeSheet(markdown: string): SheetContent {
   try {
-    const text = typeof markdown === 'string' ? markdown : ''
-    // Properties from the raw text: `%%` in a value (`50%% de chances`) is no comment.
-    const yaml = parser.parse(text).children.find((node): node is Yaml => node.type === 'yaml')
-    const end = yaml?.position?.end.offset
-    const nodes = parser.parse(stripComments(end === undefined ? text : text.slice(end))).children
+    const { yaml, nodes } = parseSheet(markdown)
     const title = nodes.find((node) => node.type === 'heading' && node.depth === 1)
     const body = nodes.filter((node) => node.type !== 'yaml' && node !== title)
     // `##` and deeper become sub-headings: a sheet has no parts nor scenes.
     return { properties: parseProperties(yaml, () => undefined) ?? {}, blocks: toBlocks(body, () => undefined) }
   } catch {
     return { properties: {}, blocks: [] }
+  }
+}
+
+/** A `#` or `##` title: where a section of a sheet ends. */
+const isSectionEnd = (node: RootContent): node is Heading => node.type === 'heading' && node.depth <= 2
+
+/**
+ * Blocks of the `##` section of a sheet titled `title` (compared as file names), up
+ * to the next `#` or `##`; its `###` become sub-headings. Empty when the section is
+ * missing or empty. Never throws.
+ */
+export function sheetSection(markdown: string, title: string): Block[] {
+  try {
+    const { nodes } = parseSheet(markdown)
+    const start = nodes.findIndex(
+      (node) => isSectionEnd(node) && node.depth === 2 && sameName(inlineText(toInlines(node.children)), title),
+    )
+    if (start < 0) return []
+    const end = nodes.findIndex((node, index) => index > start && isSectionEnd(node))
+    return toBlocks(nodes.slice(start + 1, end < 0 ? undefined : end), () => undefined)
+  } catch {
+    return []
   }
 }
 

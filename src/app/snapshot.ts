@@ -1,4 +1,4 @@
-import type { Preparation } from '../domain/preparation'
+import type { Block, Preparation } from '../domain/preparation'
 import { buildVaultModel, proposedSession, type VaultDiagnostic } from '../domain/vault'
 import type { FileCache } from '../ports'
 import type { CurrentSession } from './currentSession'
@@ -17,6 +17,13 @@ export interface SessionChoice {
   proposed: boolean
 }
 
+/** What the adventure home shows (story 3.8): the adventure and the sections of its `Aventure.md`. */
+export interface AdventureHome {
+  adventure: string
+  lastEvent: Block[]
+  threads: Block[]
+}
+
 /** What the device knows of the vault, built from the cache alone. */
 export interface VaultSnapshot {
   /** False when nothing has been cached yet on this device. */
@@ -28,6 +35,8 @@ export interface VaultSnapshot {
   /** `NN` of the kept session that left the vault, replaced by the proposed one; null otherwise. */
   missingSession: number | null
   diagnostics: VaultDiagnostic[]
+  /** The adventure home, when an adventure is open; absent otherwise. */
+  home?: AdventureHome
 }
 
 const EMPTY: VaultSnapshot = { cached: false, preparation: null, sessions: [], missingSession: null, diagnostics: [] }
@@ -82,6 +91,7 @@ export async function snapshotFromCache(
       sessions,
       missingSession: session ? picked.missing : null,
       diagnostics,
+      home: { adventure, lastEvent: model.recap?.lastEvent ?? [], threads: model.recap?.threads ?? [] },
     }
   } catch {
     // No usable IndexedDB (private browsing, blocked storage): behave as an empty cache.

@@ -3,7 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import { createNavigatorTabLock } from './adapters/browser-locks/navigatorTabLock'
-import { createLocalStorageState } from './adapters/browser-storage/localStorageState'
+import { createLocalStorageState, createSessionStorageState } from './adapters/browser-storage/localStorageState'
 import { createDriveVaultReader } from './adapters/drive/driveVaultReader'
 import { createDriveVaultWriter } from './adapters/drive/driveVaultWriter'
 import { createGoogleAuth } from './adapters/google-auth/googleAuth'
@@ -25,6 +25,7 @@ const app = createSessionApp({
   outbox: createIndexedDbNoteOutbox(),
   cache: createIndexedDbFileCache(),
   state: createLocalStorageState(),
+  tab: createSessionStorageState(),
   lock: createNavigatorTabLock(),
   isOnline: () => navigator.onLine,
 })

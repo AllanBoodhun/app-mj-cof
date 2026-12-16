@@ -1,12 +1,12 @@
 import { journalLines } from './journal'
 import { pickJournal, type JournalCandidate } from './journalFile'
-import { GRIMOIRE_DIR, PREPARATION_FILE, REPORT_FILE, SESSIONS_DIR } from './glossary'
+import { ADVENTURE_FILE, GRIMOIRE_DIR, LAST_EVENT_SECTION, OPEN_THREADS_SECTION, PREPARATION_FILE, REPORT_FILE, SESSIONS_DIR } from './glossary'
 import { entityKey, sameName } from './names'
 import { pathSegments, withoutMarkdownExtension } from './paths'
-import { analyzePreparation, analyzePreparationWithOutline } from './preparation'
+import { analyzePreparation, analyzePreparationWithOutline, sheetSection } from './preparation'
 import { parseSessionFolderName } from './sessions'
 import { adventureOf, isInScope } from './vault/adventure'
-import type { EntitySheet, RuleSheet, VaultFile, VaultModel, VaultSession } from './vault/model'
+import type { AdventureRecap, EntitySheet, RuleSheet, VaultFile, VaultModel, VaultSession } from './vault/model'
 import { readRule } from './vault/rules'
 import { homonyms, readSheet } from './vault/sheets'
 
@@ -31,6 +31,7 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
   const unnumbered = new Set<string>()
   const journals = new Map<VaultSession, Array<JournalCandidate & { text: string }>>()
   if (adventure === null) return { adventure, sessions: [], sheets: [], ruleKeys: [], rules: [], diagnostics }
+  let recap: AdventureRecap = { lastEvent: [], threads: [] }
 
   // Files are visited by path so that diagnostics come in a stable order.
   for (const { path, text, id, created, journalMark } of [...files].sort((a, b) => byName(a.path, b.path))) {
@@ -42,6 +43,9 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
       if (read) rules.push(read.rule)
       diagnostics.push(...(read?.diagnostics ?? []))
       continue
+    }
+    if (segments.length === 3 && sameName(segments[2], ADVENTURE_FILE)) {
+      recap = { lastEvent: sheetSection(text, LAST_EVENT_SECTION), threads: sheetSection(text, OPEN_THREADS_SECTION) }
     }
     const sheet = readSheet(segments, path.normalize('NFC'), text)
     if (sheet) sheets.push(sheet)
@@ -79,6 +83,7 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
     sheets,
     ruleKeys: [...ruleKeys],
     rules,
+    recap,
     diagnostics,
   }
 }

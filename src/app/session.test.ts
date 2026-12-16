@@ -131,6 +131,7 @@ describe('createSessionApp: cache first, then sync', () => {
         ],
         missingSession: null,
         diagnostics: [],
+        home: expect.objectContaining({ adventure: "La Crypte d'Essai" }),
       },
     })
   })

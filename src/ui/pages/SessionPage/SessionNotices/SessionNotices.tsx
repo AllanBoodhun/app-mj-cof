@@ -1,11 +1,11 @@
 import type { VaultSnapshot } from '../../../../app/session'
-import { DETAILS_LABEL, RECONNECT_LABEL, RETRY, SIGN_IN } from '../../../labels'
+import { DETAILS_LABEL } from '../../../labels'
 import { AwayBanner } from '../../../molecules/AwayBanner'
 import { ReadingBanner } from '../../../molecules/ReadingBanner'
-import { StatusLine, type StatusLineAction } from '../../../molecules/StatusLine'
+import { StatusLine } from '../../../molecules/StatusLine'
 import type { SceneState } from '../useSceneState'
+import { statusLine } from '../statusLine'
 import type { VaultState } from '../useVault'
-import { statusLineState } from '../VaultStatus'
 
 export interface SessionNoticesProps {
   snapshot: VaultSnapshot
@@ -26,20 +26,7 @@ export interface SessionNoticesProps {
  */
 export function SessionNotices({ snapshot, vault, scenes, notes, onReturn, onDetails }: SessionNoticesProps) {
   if (!snapshot.preparation) return null
-  const state = statusLineState({
-    online: vault.online,
-    syncError: vault.syncError,
-    signInError: vault.signInError,
-    syncing: vault.syncing,
-    signedIn: vault.signedIn,
-    diagnostics: snapshot.diagnostics.length,
-    notes: { count: notes.count, overdue: notes.overdue },
-  })
-  const actions: Record<NonNullable<typeof state.action>, StatusLineAction> = {
-    reconnect: { label: RECONNECT_LABEL, onClick: vault.signIn, disabled: vault.signingIn },
-    retry: { label: RETRY, onClick: vault.sync, disabled: vault.syncing },
-    'sign-in': { label: SIGN_IN, onClick: vault.signIn, disabled: vault.signingIn },
-  }
+  const line = statusLine(vault, snapshot.diagnostics.length, notes)
 
   return (
     <>
@@ -53,9 +40,9 @@ export function SessionNotices({ snapshot, vault, scenes, notes, onReturn, onDet
       />
       <AwayBanner readingNumber={scenes.readingNumber} playing={scenes.playing} away={scenes.away} onReturn={onReturn} />
       <StatusLine
-        tone={state.tone}
-        text={state.text}
-        action={state.action && actions[state.action]}
+        tone={line.tone}
+        text={line.text}
+        action={line.action}
         detailsLabel={DETAILS_LABEL}
         onDetails={onDetails}
       />

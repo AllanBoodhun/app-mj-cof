@@ -18,9 +18,11 @@ export function useSceneState(
   readingRef: RefObject<HTMLElement | null>,
   /** Identity of the session shown (`sessionIdentity`): another one starts the reading at its top. */
   session: string | null,
+  /** False while the reading is not on screen (the adventure home): it is measured again once back. */
+  shown = true,
 ) {
   const parts = preparation?.content.parts
-  const readingNumber = useReadingScene(readingRef, parts, session)
+  const readingNumber = useReadingScene(readingRef, shown ? parts : undefined, session)
   const { role, playing, play } = usePlayingScene(app, preparation)
 
   const reading = useMemo(

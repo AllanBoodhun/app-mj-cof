@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest'
-import { createLocalStorageState } from './localStorageState'
+import { LOCAL_STATE_PREFIX } from '../../ports'
+import { createLocalStorageState, createSessionStorageState } from './localStorageState'
 
 const real = window.localStorage
 
@@ -13,6 +14,7 @@ function stubStorage(methods: Partial<Pick<Storage, 'getItem' | 'setItem'>>) {
 afterEach(() => {
   Object.defineProperty(window, 'localStorage', { configurable: true, value: real })
   real.clear()
+  window.sessionStorage.clear()
 })
 
 describe('createLocalStorageState', () => {
@@ -43,5 +45,17 @@ describe('createLocalStorageState', () => {
     const state = createLocalStorageState()
     state.set('k', 'v')
     expect(state.get('k')).toBe('v')
+  })
+})
+
+describe('createSessionStorageState', () => {
+  it('keeps a value in the state of the tab, with the shared prefix, apart from the device state', () => {
+    const tab = createSessionStorageState()
+    tab.set('k', 'tab')
+    expect(tab.get('k')).toBe('tab')
+    expect(window.sessionStorage.getItem(`${LOCAL_STATE_PREFIX}k`)).toBe('tab')
+    expect(createLocalStorageState().get('k')).toBeNull()
+    // A reload of the tab reads it back.
+    expect(createSessionStorageState().get('k')).toBe('tab')
   })
 })
