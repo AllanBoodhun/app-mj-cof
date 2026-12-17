@@ -25,8 +25,8 @@ export default defineConfig(({ command, isPreview }) => ({
     // vault goes through FileCache (IndexedDB), hence no runtime caching at all.
     VitePWA({
       strategies: 'generateSW',
-      // 'prompt' and no reload on need-refresh: a new deploy never reloads the page mid-session
-      // (which would drop the in-memory Google token); it applies at the next natural reload.
+      // 'prompt': a waiting version opens at the next load, before any render (`openWaitingVersion`);
+      // a rendered tab never reloads (which would drop the in-memory Google token).
       registerType: 'prompt',
       injectRegister: false,
       manifest: false,

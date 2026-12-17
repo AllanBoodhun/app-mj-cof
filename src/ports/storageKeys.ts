@@ -55,6 +55,9 @@ export const NOTE_SEND_ABANDONED = 'note-send-abandoned'
  */
 export const NOTE_STORAGE_ANSWER = 'note-storage-answer'
 
+/** `sessionStorage` key of the guard that limits the switch to a waiting version to one reload per opening (AD-8). */
+export const SW_SWITCH_GUARD_KEY = 'cof-mj:sw-switch'
+
 /** Name of the lock shared by the tabs of the browser: its holder leads the session (AD-10). */
 export const LEAD_LOCK = 'cof-mj:lead'
 
