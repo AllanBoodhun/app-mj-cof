@@ -2,7 +2,8 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { SessionApp } from '../../../app/session'
 import type { Block } from '../../../domain/preparation'
 import { EntityLinksContext, type EntityLinks } from '../../entityLinks'
-import { APP_TITLE, missingSessionLabel, preparationMetaLabel, sessionLabel } from '../../labels'
+import { ONE_COLUMN_QUERY } from '../../layout'
+import { APP_TITLE, DRAWER_LABELS, missingSessionLabel, preparationMetaLabel, sessionLabel } from '../../labels'
 import { SessionPicker } from '../../molecules/SessionPicker'
 import { BlockList } from '../../organisms/BlockList'
 import { NotesBar } from '../../organisms/NotesBar'
@@ -10,11 +11,13 @@ import { ReadingColumn } from '../../organisms/ReadingColumn'
 import { SearchBar } from '../../organisms/SearchBar'
 import { SessionOutline } from '../../organisms/SessionOutline'
 import { ThreeColumns } from '../../templates/ThreeColumns'
+import { useMediaQuery } from '../../useMediaQuery'
 import { HomeScreen } from './HomeScreen'
 import { PanelColumn } from './PanelColumn'
 import { SessionGate, showsGate } from './SessionGate'
 import { sessionIdentity } from './sessionIdentity'
 import { SessionNotices } from './SessionNotices'
+import { useDrawer } from './useDrawer'
 import { STATUS_SHEET_KEY, useEntitySheet } from './useEntitySheet'
 import { useNotesBar } from './useNotesBar'
 import { usePendingNotes, withStorageDiagnostic } from './usePendingNotes'
@@ -29,6 +32,7 @@ export interface SessionPageProps {
   app: SessionApp
 }
 
+const noop = () => {}
 const renderBlocks = (blocks: readonly Block[]) => <BlockList blocks={blocks} />
 
 /** Session screen: the cached preparation first, then a refresh from Drive. */
@@ -40,6 +44,9 @@ export function SessionPage({ app }: SessionPageProps) {
   // The adventure home (story 3.8), once the cache has an adventure; otherwise the session screen, as before.
   const home = screen.screen === 'home' ? snapshot?.home : undefined
   const entitySheet = useEntitySheet(snapshot?.preparation?.cardOf)
+  // Under 1 000 px, the reading alone; the outline and the panel in drawers (AD-16). Without a preparation, no drawer.
+  const oneColumn = useMediaQuery(ONE_COLUMN_QUERY) && Boolean(snapshot?.preparation)
+  const drawers = useDrawer(oneColumn, entitySheet.sheet !== null)
   // Ctrl+K: only over a preparation, whose result opens in the panel like a link of the text; never on the home.
   const search = useSearch(entitySheet.open, Boolean(snapshot?.preparation) && !home)
   // Adventure and `NN` of the session shown: the open card and the reading both follow it.
@@ -79,6 +86,11 @@ export function SessionPage({ app }: SessionPageProps) {
       <ThreeColumns
         title={APP_TITLE}
         readingRef={readingRef}
+        oneColumn={oneColumn}
+        drawer={drawers.drawer}
+        onToggleDrawer={drawers.toggle}
+        onCloseDrawer={search.isOpen ? noop : drawers.close}
+        drawerLabels={DRAWER_LABELS}
         outline={
           preparation && (
             <SessionOutline
@@ -88,17 +100,17 @@ export function SessionPage({ app }: SessionPageProps) {
                   number={preparation.sessionNumber}
                   title={preparation.sessionTitle}
                   sessions={snapshot.sessions}
-                  onChoose={(number) => void vault.chooseSession(number)}
+                  onChoose={drawers.closing((number: number) => void vault.chooseSession(number))}
                 />
               }
               notice={snapshot.missingSession === null ? undefined : missingSessionLabel(snapshot.missingSession)}
               meta={preparationMetaLabel(preparation.adventure)}
               parts={preparation.content.parts}
-              onSelectScene={scrollToScene}
+              onSelectScene={drawers.closing(scrollToScene)}
               statusOf={scenes.statusOf}
               playingRank={scenes.playingRank}
               refresh={signedIn ? { ...vault.refresh, onReconnect: vault.signIn, reconnecting: signingIn } : undefined}
-              onHome={screen.goHome}
+              onHome={drawers.closing(screen.goHome)}
             />
           )
         }

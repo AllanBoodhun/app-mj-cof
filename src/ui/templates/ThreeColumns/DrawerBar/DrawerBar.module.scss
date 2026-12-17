@@ -1,0 +1,11 @@
+// Fixed height: the reading under it never moves when the bar shows or hides a drawer.
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  height: var(--drawer-bar-height);
+  padding: 0 var(--space-3);
+  background: var(--color-surface-side);
+  border-bottom: var(--border-thin) solid var(--color-line);
+}

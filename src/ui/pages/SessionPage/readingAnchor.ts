@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import { locateScene, sceneAt, type SceneKey } from '../../../app/scenes'
 import type { Part } from '../../../domain/preparation'
+import { offsetInColumn } from './columnOffset'
 import { anchorBlocks, PREAMBLE_SELECTOR, READING_REGIONS_SELECTOR, regionScene, sceneSelector } from '../../organisms/ReadingColumn'
 
 // The reading anchor of `useReadingScene`: measures on the DOM, without React state.
@@ -17,8 +18,11 @@ export interface Anchor {
   offset: number
 }
 
+/** Smallest gap, in pixels, worth writing back to the scroll position: below it the reading stays put. */
+const ANCHOR_SLACK = 1
+
 /** The first block that reaches below the top of the column, or null when none does. */
-function findAnchor(column: HTMLElement, columnTop: number, parts: readonly Part[]): Anchor | null {
+export function findAnchor(column: HTMLElement, columnTop: number, parts: readonly Part[]): Anchor | null {
   for (const region of column.querySelectorAll(READING_REGIONS_SELECTOR)) {
     if (region.getBoundingClientRect().bottom <= columnTop) continue
     const blocks = anchorBlocks(region)
@@ -33,7 +37,7 @@ function findAnchor(column: HTMLElement, columnTop: number, parts: readonly Part
 }
 
 /** The block of an anchor in the new content: same region, same index (or its last block). */
-export function anchorBlock(column: HTMLElement, parts: readonly Part[], anchor: Anchor): Element | null {
+function anchorBlock(column: HTMLElement, parts: readonly Part[], anchor: Anchor): Element | null {
   const located = anchor.scene && locateScene(parts, anchor.scene)
   const region = anchor.scene
     ? located && column.querySelector(sceneSelector(located.number))
@@ -41,6 +45,17 @@ export function anchorBlock(column: HTMLElement, parts: readonly Part[], anchor:
   if (!region) return null
   const blocks = anchorBlocks(region)
   return blocks[Math.min(anchor.index, blocks.length - 1)] ?? null
+}
+
+/**
+ * Puts the reading back on `anchor` (AD-15: after a refresh or a change of width of the column).
+ * The only write of the anchor; none under `ANCHOR_SLACK`, nor when the block is gone.
+ */
+export function restoreAnchor(column: HTMLElement, parts: readonly Part[], anchor: Anchor) {
+  const block = anchorBlock(column, parts, anchor)
+  if (!block) return
+  const gap = offsetInColumn(column, block) + anchor.offset
+  if (Math.abs(gap) > ANCHOR_SLACK) column.scrollTop += gap
 }
 
 /**

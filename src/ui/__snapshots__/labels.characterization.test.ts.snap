@@ -90,6 +90,10 @@ exports[`characterization — labels > constant texts 1`] = `
   "DETAIL_PREFIX": "Détail : ",
   "DIAGNOSTICS": "Points à vérifier dans le vault :",
   "DONE_MARK": "✔",
+  "DRAWER_LABELS": {
+    "outline": "Déroulé",
+    "panel": "Panneau",
+  },
   "EMPTY_OUTLINE_LABEL": "Cette préparation n'a encore ni partie (#) ni scène (##).",
   "ENTITY_GROUP_LABELS": {
     "faction": "Factions",

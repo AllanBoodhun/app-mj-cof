@@ -1,10 +1,23 @@
 import react from '@vitejs/plugin-react'
+import { SassString } from 'sass'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
+import { ONE_COLUMN_QUERY } from './src/ui/layout.ts'
 
 // Served from https://<account>.github.io/app-mj-cof/ in production (AD-13).
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? '/app-mj-cof/' : '/',
+  css: {
+    preprocessorOptions: {
+      scss: {
+        // AD-16: the one width query, written once in `src/ui/layout.ts`. A function, not `additionalData`,
+        // which only reaches the entry file and not the partials loaded by `@use` (`_mixins.scss`).
+        functions: {
+          'one-column-query()': () => new SassString(ONE_COLUMN_QUERY, { quotes: false }),
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     // AD-8: the service worker caches the application itself (HTML, JS, CSS) so

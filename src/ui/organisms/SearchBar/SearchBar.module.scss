@@ -1,7 +1,7 @@
 @use '../../styles/mixins' as *;
 
 // Over the screen, in a fixed position: the columns under it neither resize nor scroll.
-// The only element with a shadow (DESIGN.md, Elevation & Depth).
+// Its shadow is the one of the drawers (DESIGN.md, Elevation & Depth).
 .bar {
   position: fixed;
   top: var(--search-top);
@@ -15,7 +15,7 @@
   background: var(--color-surface);
   border: var(--border-thin) solid var(--color-line);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-search);
+  box-shadow: var(--shadow-overlay);
   transform: translateX(-50%);
 }
 

@@ -1,12 +1,13 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { act } from 'react'
-import { expect, vi } from 'vitest'
+import { afterEach, expect, vi } from 'vitest'
 import { localVaultReader } from '../../../adapters/local/localVaultReader'
 import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
 import type { PollState } from '../../../app/session'
 import { VaultError, type VaultErrorKind } from '../../../ports'
 import { BACK_TO_LIST_LABEL, DETAILS_LABEL, VAULT_STATUS_TITLE } from '../../labels'
+import { ONE_COLUMN_QUERY } from '../../layout'
 import { copyVault, dir, mountPage, refreshOnce, settle, syncedApp, vaultOf } from './SessionPage.testkit'
 
 // The page of `SessionPage.dom.test.tsx` and `SessionPage.search.dom.test.tsx`, built on the base of the page tests.
@@ -24,16 +25,54 @@ export const PREPARATIONS = [PREP, `${ADV}/Séances/01 - L'arrivée/Préparation
 const statusView = (container: HTMLElement) =>
   [...container.querySelectorAll('section')].find((section) => section.querySelector('h2')?.textContent === VAULT_STATUS_TITLE) ?? null
 
+const realMatchMedia = window.matchMedia
+afterEach(() => {
+  window.matchMedia = realMatchMedia
+})
+
+/**
+ * Replaces `matchMedia` for the one-column query (AD-16: the page tests do not read the CSS), on either
+ * side of 1 000 px; gives the setter that crosses the threshold, as a resized window would.
+ */
+function fakeWidth(oneColumn: boolean) {
+  let matches = oneColumn
+  const listeners = new Set<() => void>()
+  window.matchMedia = (query: string) => {
+    if (query !== ONE_COLUMN_QUERY) return realMatchMedia.call(window, query)
+    const list = {
+      media: query,
+      get matches() {
+        return matches
+      },
+      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+    }
+    return list as unknown as MediaQueryList
+  }
+  return (value: boolean) => {
+    matches = value
+    act(() => listeners.forEach((listener) => listener()))
+  }
+}
+
 export interface MountOptions {
   /** Edits the copy of the vault before the page opens. */
   prepare?: (dir: string) => Promise<void>
   /** False opens the page signed out, on what the device already holds. */
   signedIn?: boolean
+  /** Set: the window is under (true) or over (false) the one-column width, and can cross it. */
+  oneColumn?: boolean
 }
 
 /** Mounts `SessionPage` on a copy of the example vault, already synced on this device. */
-export async function mount({ prepare, signedIn: startSignedIn = true }: MountOptions = {}) {
+export async function mount({ prepare, signedIn: startSignedIn = true, oneColumn }: MountOptions = {}) {
   await copyVault(prepare)
+  const setOneColumn =
+    oneColumn === undefined
+      ? () => {
+          throw new Error('mount with `oneColumn` to cross the threshold')
+        }
+      : fakeWidth(oneColumn)
   const changes = createMemoryVaultChanges()
   let online = true
   let signedIn = startSignedIn
@@ -76,6 +115,7 @@ export async function mount({ prepare, signedIn: startSignedIn = true }: MountOp
     setOnline: (value: boolean) => (online = value),
     failWith: (kind: VaultErrorKind | null) => (failing = kind),
     failSignIn: (value: boolean) => (signInFailing = value),
+    setOneColumn,
   }
 }
 
@@ -84,7 +124,7 @@ export async function mount({ prepare, signedIn: startSignedIn = true }: MountOp
  * reading column at `scrollTop = 400` and a spy on everything that scrolls it.
  */
 export async function mountedPage(options: MountOptions = {}) {
-  const { changes, container, column, header, polls, syncs, setOnline, failWith, failSignIn } = await mount(options)
+  const { changes, container, column, header, polls, syncs, setOnline, failWith, failSignIn, setOneColumn } = await mount(options)
   expect(column.textContent).toContain('Le cimetière sous la lune')
 
   let scrollTop = 400
@@ -180,6 +220,8 @@ export async function mountedPage(options: MountOptions = {}) {
       act(() => button.click())
     },
     failSignIn,
+    /** Crosses the one-column width (mounted with `oneColumn`). */
+    setOneColumn,
     settleSyncs: () => settle(Promise.all(syncs)),
     /** Drops the link to « Rat géant » from the preparation: its card leaves the session. */
     async dropRatLink() {

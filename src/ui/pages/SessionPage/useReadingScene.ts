@@ -2,8 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { readingSceneAt } from '../../../app/scenes'
 import type { Part } from '../../../domain/preparation'
 import { ALL_SCENES_SELECTOR } from '../../organisms/ReadingColumn'
-import { offsetInColumn } from './columnOffset'
-import { anchorBlock, measureBeforeRender, type Anchor } from './readingAnchor'
+import { findAnchor, measureBeforeRender, restoreAnchor, type Anchor } from './readingAnchor'
 
 /** Rounding slack: a scene brought to the top by the outline counts as read. */
 const TOP_TOLERANCE = 1
@@ -15,16 +14,15 @@ function sceneTops(column: HTMLElement, columnTop: number): number[] {
   )
 }
 
-/** Smallest gap, in pixels, worth writing back to the scroll position: below it the reading stays put. */
-const ANCHOR_SLACK = 1
-
 /**
  * Scene being read, measured at most once per frame while Allan scrolls, and
  * the reading anchor: when a refresh changes the content of the session shown,
  * the first visible block is measured on the previous content, during the
  * render that replaces it, then put back where it was before paint. Another
  * session (`session` changes) starts at its top instead. The same content
- * (`parts` unchanged) never scrolls; nothing scrolls on its own otherwise.
+ * (`parts` unchanged) never scrolls. When the width of the column changes
+ * (AD-16 threshold crossed, window resized, tablet turned), the anchor of the
+ * last measure is put back before paint. Nothing scrolls on its own otherwise (AD-15).
  */
 export function useReadingScene(
   readingRef: RefObject<HTMLElement | null>,
@@ -36,6 +34,9 @@ export function useReadingScene(
   const shownSession = useRef(session)
   /** Anchor measured on the content still in the DOM, for the new content about to replace it. */
   const pendingAnchor = useRef<Anchor | null>(null)
+  /** Anchor of the last measure, and the width of the column it was measured at. */
+  const lastAnchor = useRef<Anchor | null>(null)
+  const anchorWidth = useRef<number | null>(null)
 
   // During render, the DOM still holds the previous content: the only moment to measure where
   // the reading is just before it changes (no `getSnapshotBeforeUpdate` with hooks). No side
@@ -45,8 +46,13 @@ export function useReadingScene(
 
   const measure = useCallback(() => {
     const column = readingRef.current
-    if (!column || !shownParts.current) return
-    setReading(readingSceneAt(sceneTops(column, column.getBoundingClientRect().top), TOP_TOLERANCE))
+    const shown = shownParts.current
+    if (!column || !shown) return
+    const { top, width } = column.getBoundingClientRect()
+    setReading(readingSceneAt(sceneTops(column, top), TOP_TOLERANCE))
+    // A measure on a new width (a frame of `resize` before the observer) would keep where the
+    // reading landed, not where it was: the anchor is only kept at the width it holds for.
+    if (width === anchorWidth.current) lastAnchor.current = findAnchor(column, top, shown)
   }, [readingRef])
 
   // Before paint: a new content of the same session is put back on its anchor, then measured.
@@ -59,17 +65,14 @@ export function useReadingScene(
     pendingAnchor.current = null
     const column = readingRef.current
     if (!column || !parts) {
+      lastAnchor.current = null
+      anchorWidth.current = null
       setReading(null)
       return
     }
     if (otherSession) column.scrollTop = 0
-    else if (previous && previous !== parts && kept) {
-      const block = anchorBlock(column, parts, kept)
-      if (block) {
-        const gap = offsetInColumn(column, block) + kept.offset
-        if (Math.abs(gap) > ANCHOR_SLACK) column.scrollTop += gap
-      }
-    }
+    else if (previous && previous !== parts && kept) restoreAnchor(column, parts, kept)
+    anchorWidth.current = column.getBoundingClientRect().width
     measure()
   }, [parts, session, readingRef, measure])
 
@@ -85,9 +88,21 @@ export function useReadingScene(
         measure()
       })
     }
+    // After layout and before paint: the column has its new width, the reading is put back on its anchor.
+    const onResize = () => {
+      const { width } = column.getBoundingClientRect()
+      if (width === anchorWidth.current) return
+      anchorWidth.current = width
+      const [anchor, shown] = [lastAnchor.current, shownParts.current]
+      if (anchor && shown) restoreAnchor(column, shown, anchor)
+      measure()
+    }
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onResize)
+    observer?.observe(column)
     column.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onScroll)
     return () => {
+      observer?.disconnect()
       column.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
       cancelAnimationFrame(frame)

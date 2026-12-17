@@ -2,7 +2,7 @@ import { useEffect, type RefObject } from 'react'
 import { isTextField } from './sheetState'
 
 /** True for a plain « n », without Ctrl, Alt, Cmd nor Shift. */
-const isNoteShortcut = (event: KeyboardEvent) =>
+export const isNoteShortcut = (event: KeyboardEvent) =>
   event.key === 'n' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey
 
 /**

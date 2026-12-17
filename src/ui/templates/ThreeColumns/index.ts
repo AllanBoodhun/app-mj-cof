@@ -1,1 +1,1 @@
-export { ThreeColumns, type ThreeColumnsProps } from './ThreeColumns'
+export { ThreeColumns, type DrawerSide, type ThreeColumnsProps } from './ThreeColumns'

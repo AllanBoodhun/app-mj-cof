@@ -108,3 +108,9 @@ export const CALLOUT_BADGE_LABELS = {
 export const DETAIL_PREFIX = 'Détail : '
 /** One diagnostic of the vault, with the path it is about. */
 export const diagnosticLabel = (path: string, message: string) => `${path} : ${message}`
+
+/** Buttons of the bar of the one-column screen, opening the drawers (EXPERIENCE.md, Tiroirs). */
+export const DRAWER_LABELS = {
+  outline: 'Déroulé',
+  panel: 'Panneau',
+} as const

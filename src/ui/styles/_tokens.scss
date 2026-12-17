@@ -10,6 +10,8 @@
   --color-accent: #d97706;
   --color-on-accent: #111827;
   --color-reading-highlight: #e8edf5;
+  // Over the reading while a drawer is open (DESIGN.md: drawer-scrim).
+  --color-scrim: rgb(17 24 39 / 0.24);
   --color-away-background: #fff7e6;
   --color-block-read-aloud: #64748b;
   --color-block-npc: #2563eb;
@@ -60,6 +62,8 @@
   --status-line-height: 48px;
   --page-min-height: 100vh;
   --screen-height: 100vh;
+  // Bar of the one-column screen: a button (body line + `--space-2` padding + borders), `--space-2` above and under it.
+  --drawer-bar-height: 56px;
 
   // Borders
   --border-thin: 1px;
@@ -70,9 +74,13 @@
   // States
   --opacity-disabled: 0.6;
 
-  // Elevation (DESIGN.md: only the Ctrl+K search bar, shown over the screen, has a shadow)
-  --shadow-search: 0 8px 24px rgb(17 24 39 / 0.18);
+  // Elevation (DESIGN.md: only what is shown over the reading has a shadow, the same one:
+  // the Ctrl+K search bar and the drawers of the one-column screen)
+  --shadow-overlay: 0 8px 24px rgb(17 24 39 / 0.18);
   --z-search: 10;
+  --z-drawer: 5;
+  // Slide of a drawer (none when the device asks for less motion).
+  --duration-drawer: 200ms;
   --search-width: 560px;
   --search-top: 12vh;
   --search-results-max-height: 60vh;
