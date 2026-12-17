@@ -59,3 +59,8 @@
   @include text-meta;
   margin-left: var(--space-2);
 }
+
+// « Lancer la séance »: a target for the finger under the one-column width (story 4.4).
+.launchButton {
+  @include touch-target;
+}

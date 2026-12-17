@@ -9,6 +9,13 @@
   }
 }
 
+// A target for the finger under the one-column width: a button or an option at least `--touch-target` high.
+@mixin touch-target {
+  @include one-column {
+    min-height: var(--touch-target);
+  }
+}
+
 // Less motion asked by the device: the drawers stop sliding (DESIGN.md, Elevation & Depth).
 @mixin reduced-motion {
   @media (prefers-reduced-motion: reduce) {

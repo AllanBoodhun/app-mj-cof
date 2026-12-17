@@ -40,6 +40,7 @@ export function HomeScreen({ home, snapshot, vault, notes, role, onLaunch, rende
         text={line.text}
         action={line.action}
         detailsLabel={DETAILS_LABEL}
+        touch
         onDetails={() => setDetails((shown) => !shown)}
       />
       {details && <VaultStatus snapshot={snapshot} vault={vault} />}

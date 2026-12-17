@@ -105,7 +105,7 @@ export function AdventureHome(props: AdventureHomeProps) {
         {selected ? (
           <>
             <p className={styles.source}>{SESSION_TO_LAUNCH_LABEL}</p>
-            <SessionPicker number={selected.number} title={selected.title} sessions={sessions} onChoose={setChosen} />
+            <SessionPicker number={selected.number} title={selected.title} sessions={sessions} onChoose={setChosen} touch />
           </>
         ) : (
           <p role="status" className={styles.empty}>
@@ -113,7 +113,7 @@ export function AdventureHome(props: AdventureHomeProps) {
           </p>
         )}
         <div>
-          <Button disabled={!selected} onClick={() => selected && onLaunch(selected.number)}>
+          <Button className={styles.launchButton} disabled={!selected} onClick={() => selected && onLaunch(selected.number)}>
             {launchLabel(selected?.number, selected?.title)}
           </Button>
         </div>

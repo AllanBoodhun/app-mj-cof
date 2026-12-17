@@ -17,15 +17,17 @@ export interface StatusLineProps {
   detailsLabel: string
   /** Opens the details; the button is passed so that the focus can come back to it. */
   onDetails: (button: HTMLElement) => void
+  /** Under the one-column width, the buttons are targets for the finger (the home); the session screen keeps its own. */
+  touch?: boolean
 }
 
 /**
  * Status line above the reading: a short text, an optional action and « Détails ».
  * Its height is fixed whatever the state: only its text and its buttons change.
  */
-export function StatusLine({ tone = 'info', text, action, detailsLabel, onDetails }: StatusLineProps) {
+export function StatusLine({ tone = 'info', text, action, detailsLabel, onDetails, touch = false }: StatusLineProps) {
   return (
-    <div className={`${styles.line} ${styles[tone]}`}>
+    <div className={[styles.line, styles[tone], touch && styles.touch].filter(Boolean).join(' ')}>
       <p className={styles.text} role="status" title={text}>
         {text}
       </p>

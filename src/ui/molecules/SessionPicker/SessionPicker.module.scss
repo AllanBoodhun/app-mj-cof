@@ -65,3 +65,17 @@
   color: var(--color-ink-muted);
   text-transform: none;
 }
+
+// The home (story 4.4): targets for the finger under the one-column width, the text centred in them.
+.touch {
+  .button,
+  .option {
+    @include touch-target;
+  }
+
+  .button {
+    @include one-column {
+      align-items: center;
+    }
+  }
+}

@@ -21,6 +21,8 @@ export interface SessionPickerProps {
   sessions: readonly SessionPickerOption[]
   /** Called with the `NN` of another session chosen by Allan. */
   onChoose: (number: number) => void
+  /** Under the one-column width, the button and the options are targets for the finger (the home). */
+  touch?: boolean
 }
 
 /**
@@ -29,7 +31,7 @@ export interface SessionPickerProps {
  * it never covers nor moves the reading. Keyboard: Enter or the arrows open
  * it, the arrows move, Enter chooses, Escape closes without changing anything.
  */
-export function SessionPicker({ number, title, sessions, onChoose }: SessionPickerProps) {
+export function SessionPicker({ number, title, sessions, onChoose, touch = false }: SessionPickerProps) {
   const currentIndex = Math.max(
     sessions.findIndex((session) => session.number === number),
     0,
@@ -48,7 +50,7 @@ export function SessionPicker({ number, title, sessions, onChoose }: SessionPick
   })
 
   return (
-    <div className={styles.picker} onBlur={picker.onBlur}>
+    <div className={[styles.picker, touch && styles.touch].filter(Boolean).join(' ')} onBlur={picker.onBlur}>
       <Button
         ref={picker.buttonRef}
         variant="secondary"
