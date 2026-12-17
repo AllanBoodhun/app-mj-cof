@@ -156,6 +156,22 @@ describe('SessionPage in one column: a card opens in the drawer of the panel (st
     expect(page.scrolled()).toEqual(NO_WRITE)
   })
 
+  it('A press on the scrim keeps the focus given back to the link: its mousedown moves no focus', async () => {
+    const page = await mountedPage({ oneColumn: true })
+    const bar = barOf(page)
+    const link = linkOf(page)
+    act(() => link.click())
+    act(() => void bar.scrim().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })))
+    expect(document.activeElement).toBe(link)
+
+    // The browser's own mousedown on a scrim that takes no focus would send it to the body.
+    const mousedown = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    act(() => void bar.scrim().dispatchEvent(mousedown))
+    expect(mousedown.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(link)
+    expect(page.scrolled()).toEqual(NO_WRITE)
+  })
+
   it('Card from the list of the drawer opened by its button: as before, and the second Escape gives the focus to « Panneau »', async () => {
     const page = await mountedPage({ oneColumn: true })
     const bar = barOf(page)

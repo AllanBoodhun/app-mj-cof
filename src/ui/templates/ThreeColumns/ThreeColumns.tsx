@@ -1,4 +1,4 @@
-import { useId, useState, type PointerEvent, type ReactNode, type Ref } from 'react'
+import { useId, useState, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { DrawerBar } from './DrawerBar'
 import { useDrawerFocus, type DrawerSide } from './useDrawerFocus'
 import styles from './ThreeColumns.module.scss'
@@ -72,7 +72,7 @@ export function ThreeColumns({
     tabIndex: oneColumn ? -1 : undefined,
   })
   // The touch that closes the drawer is the scrim's alone: nothing under it is clicked nor scrolled.
-  // No `preventDefault`: the search over the drawer still sees the press outside it and closes first.
+  // No `preventDefault` here: the search over the drawer still sees the press outside it and closes first.
   const onScrimDown = (event: PointerEvent<HTMLDivElement>) => {
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
@@ -81,6 +81,9 @@ export function ThreeColumns({
     }
     onCloseDrawer()
   }
+  // The scrim takes no focus: the browser's mousedown would send the focus given back on closing to the body.
+  // Kept while the drawer slides away (the touch ends on it); the search's capture listener still sees it.
+  const onScrimMouseDown = (event: MouseEvent<HTMLDivElement>) => event.preventDefault()
 
   return (
     <div className={styles.screen}>
@@ -91,6 +94,7 @@ export function ThreeColumns({
           data-scrim=""
           aria-hidden="true"
           onPointerDown={open ? onScrimDown : undefined}
+          onMouseDown={onScrimMouseDown}
         />
       )}
       <div {...drawerProps('outline')}>
