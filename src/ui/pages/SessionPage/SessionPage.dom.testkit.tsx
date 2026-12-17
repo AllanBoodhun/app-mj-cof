@@ -7,7 +7,7 @@ import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultCh
 import type { PollState } from '../../../app/session'
 import { VaultError, type VaultErrorKind } from '../../../ports'
 import { BACK_TO_LIST_LABEL, DETAILS_LABEL, VAULT_STATUS_TITLE } from '../../labels'
-import { ONE_COLUMN_QUERY } from '../../layout'
+import { COARSE_POINTER_QUERY, ONE_COLUMN_QUERY } from '../../layout'
 import { copyVault, dir, mountPage, refreshOnce, settle, syncedApp, vaultOf } from './SessionPage.testkit'
 
 // The page of `SessionPage.dom.test.tsx` and `SessionPage.search.dom.test.tsx`, built on the base of the page tests.
@@ -31,28 +31,29 @@ afterEach(() => {
 })
 
 /**
- * Replaces `matchMedia` for the one-column query (AD-16: the page tests do not read the CSS), on either
- * side of 1 000 px; gives the setter that crosses the threshold, as a resized window would.
+ * Replaces `matchMedia` for the one-column query and the pointer query (AD-16: the page tests do not read
+ * the CSS); gives the setters that cross the threshold or change the main pointer, as the browser would signal.
  */
-function fakeWidth(oneColumn: boolean) {
-  let matches = oneColumn
-  const listeners = new Set<() => void>()
+function fakeMedia(initial: { oneColumn: boolean; coarse: boolean }) {
+  const state: Record<string, boolean> = { [ONE_COLUMN_QUERY]: initial.oneColumn, [COARSE_POINTER_QUERY]: initial.coarse }
+  const listeners = new Map<string, Set<() => void>>()
   window.matchMedia = (query: string) => {
-    if (query !== ONE_COLUMN_QUERY) return realMatchMedia.call(window, query)
+    if (!(query in state)) return realMatchMedia.call(window, query)
     const list = {
       media: query,
       get matches() {
-        return matches
+        return state[query]
       },
-      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
-      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+      addEventListener: (_type: string, listener: () => void) => (listeners.get(query) ?? listeners.set(query, new Set()).get(query))?.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.get(query)?.delete(listener),
     }
     return list as unknown as MediaQueryList
   }
-  return (value: boolean) => {
-    matches = value
-    act(() => listeners.forEach((listener) => listener()))
+  const setter = (query: string) => (value: boolean) => {
+    state[query] = value
+    act(() => listeners.get(query)?.forEach((listener) => listener()))
   }
+  return { setOneColumn: setter(ONE_COLUMN_QUERY), setCoarse: setter(COARSE_POINTER_QUERY) }
 }
 
 export interface MountOptions {
@@ -62,17 +63,19 @@ export interface MountOptions {
   signedIn?: boolean
   /** Set: the window is under (true) or over (false) the one-column width, and can cross it. */
   oneColumn?: boolean
+  /** Set: the main pointer is a finger (true) or fine (false), and can change. */
+  coarse?: boolean
 }
 
 /** Mounts `SessionPage` on a copy of the example vault, already synced on this device. */
-export async function mount({ prepare, signedIn: startSignedIn = true, oneColumn }: MountOptions = {}) {
+export async function mount({ prepare, signedIn: startSignedIn = true, oneColumn, coarse }: MountOptions = {}) {
   await copyVault(prepare)
-  const setOneColumn =
-    oneColumn === undefined
-      ? () => {
-          throw new Error('mount with `oneColumn` to cross the threshold')
-        }
-      : fakeWidth(oneColumn)
+  const media = oneColumn === undefined && coarse === undefined ? null : fakeMedia({ oneColumn: oneColumn ?? false, coarse: coarse ?? false })
+  const missing = (option: string) => () => {
+    throw new Error(`mount with \`${option}\` to change it`)
+  }
+  const setOneColumn = media && oneColumn !== undefined ? media.setOneColumn : missing('oneColumn')
+  const setCoarse = media && coarse !== undefined ? media.setCoarse : missing('coarse')
   const changes = createMemoryVaultChanges()
   let online = true
   let signedIn = startSignedIn
@@ -116,6 +119,7 @@ export async function mount({ prepare, signedIn: startSignedIn = true, oneColumn
     failWith: (kind: VaultErrorKind | null) => (failing = kind),
     failSignIn: (value: boolean) => (signInFailing = value),
     setOneColumn,
+    setCoarse,
   }
 }
 
@@ -124,7 +128,7 @@ export async function mount({ prepare, signedIn: startSignedIn = true, oneColumn
  * reading column at `scrollTop = 400` and a spy on everything that scrolls it.
  */
 export async function mountedPage(options: MountOptions = {}) {
-  const { changes, container, column, header, polls, syncs, setOnline, failWith, failSignIn, setOneColumn } = await mount(options)
+  const { changes, container, column, header, polls, syncs, setOnline, failWith, failSignIn, setOneColumn, setCoarse } = await mount(options)
   expect(column.textContent).toContain('Le cimetière sous la lune')
 
   let scrollTop = 400
@@ -222,6 +226,8 @@ export async function mountedPage(options: MountOptions = {}) {
     failSignIn,
     /** Crosses the one-column width (mounted with `oneColumn`). */
     setOneColumn,
+    /** Changes the main pointer (mounted with `coarse`). */
+    setCoarse,
     settleSyncs: () => settle(Promise.all(syncs)),
     /** Drops the link to « Rat géant » from the preparation: its card leaves the session. */
     async dropRatLink() {

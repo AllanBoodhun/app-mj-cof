@@ -57,6 +57,8 @@ export function useNotesBar(
   session: NoteSession | null | undefined,
   scene: SceneRef | null,
   role: TabRole,
+  /** False where the main pointer is a finger (AD-16): « n » goes, the typed text stays. */
+  shortcut = true,
 ): NotesBarProps | null {
   const [text, setText] = useState('')
   const [send, setSend] = useState<SendState>(IDLE)
@@ -74,7 +76,7 @@ export function useNotesBar(
       mounted.current = false
     }
   }, [])
-  useNoteShortcut(fieldRef, role === 'leader' && Boolean(session))
+  useNoteShortcut(fieldRef, role === 'leader' && Boolean(session) && shortcut)
 
   if (!session) return null
 

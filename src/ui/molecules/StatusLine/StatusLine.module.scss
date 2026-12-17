@@ -39,3 +39,8 @@
 .touch .button {
   @include touch-target;
 }
+
+// The magnifier exists only where the main pointer is a finger, at any width: always a target for it (story 4.3).
+.search {
+  min-height: var(--touch-target);
+}

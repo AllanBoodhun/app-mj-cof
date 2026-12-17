@@ -169,6 +169,7 @@ exports[`characterization — labels > constant texts 1`] = `
   "RULE_GROUP_LABEL": "Règles",
   "SCENE_PROGRESS_LABEL": "Scène en cours dans la séance",
   "SEARCH_LABEL": "Chercher dans le grimoire",
+  "SEARCH_OPEN_LABEL": "Chercher",
   "SEARCH_PLACEHOLDER": "Un nom : PJ, PNJ, lieu, faction…",
   "SEARCH_RESULTS_LABEL": "Résultats de la recherche",
   "SESSION_FILE_LABELS": {

@@ -40,6 +40,16 @@ export function useSearch(openSheet: (key: string, opener: HTMLElement) => void,
     if (!enabled && opened.current) update(false)
   }, [enabled])
 
+  /** Opens the search from a button (the magnifier): it gets the focus back when the search closes without a choice. */
+  const show = useCallback(
+    (from: HTMLElement) => {
+      if (!enabled || opened.current) return
+      opener.current = from
+      update(true)
+    },
+    [enabled],
+  )
+
   const close = useCallback(() => {
     if (!opened.current) return
     update(false)
@@ -58,5 +68,5 @@ export function useSearch(openSheet: (key: string, opener: HTMLElement) => void,
     [openSheet],
   )
 
-  return { isOpen: isOpen && enabled, close, choose }
+  return { isOpen: isOpen && enabled, show, close, choose }
 }

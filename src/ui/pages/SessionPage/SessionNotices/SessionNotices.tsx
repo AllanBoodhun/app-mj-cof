@@ -1,5 +1,5 @@
 import type { VaultSnapshot } from '../../../../app/session'
-import { DETAILS_LABEL } from '../../../labels'
+import { DETAILS_LABEL, SEARCH_OPEN_LABEL } from '../../../labels'
 import { AwayBanner } from '../../../molecules/AwayBanner'
 import { ReadingBanner } from '../../../molecules/ReadingBanner'
 import { StatusLine } from '../../../molecules/StatusLine'
@@ -16,6 +16,8 @@ export interface SessionNoticesProps {
   onReturn: () => void
   /** Opens « État du grimoire » in the panel; the button gets the focus back when it closes. */
   onDetails: (button: HTMLElement) => void
+  /** Opens the search from the magnifier; absent (no magnifier) where the main pointer is fine. */
+  onSearch?: (button: HTMLElement) => void
 }
 
 /**
@@ -24,7 +26,7 @@ export interface SessionNoticesProps {
  * no state of the vault nor change of scene ever moves the text (AD-10). The long messages,
  * the folder form and the diagnostics are in « État du grimoire », behind « Détails ».
  */
-export function SessionNotices({ snapshot, vault, scenes, notes, onReturn, onDetails }: SessionNoticesProps) {
+export function SessionNotices({ snapshot, vault, scenes, notes, onReturn, onDetails, onSearch }: SessionNoticesProps) {
   if (!snapshot.preparation) return null
   const line = statusLine(vault, snapshot.diagnostics.length, notes)
 
@@ -45,6 +47,7 @@ export function SessionNotices({ snapshot, vault, scenes, notes, onReturn, onDet
         action={line.action}
         detailsLabel={DETAILS_LABEL}
         onDetails={onDetails}
+        search={onSearch && { label: SEARCH_OPEN_LABEL, onSearch }}
       />
     </>
   )

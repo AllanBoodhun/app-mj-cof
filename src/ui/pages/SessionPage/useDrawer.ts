@@ -9,7 +9,7 @@ import { isNoteShortcut } from './useNoteShortcut'
  * sessions and the search (which keep their Escape) and after the card open in the panel. « n » closes
  * it too, and the note shortcut takes the focus to the notes field.
  */
-export function useDrawer(oneColumn: boolean, sheetOpen: boolean) {
+export function useDrawer(oneColumn: boolean, sheetOpen: boolean, noteShortcut = true) {
   const [drawer, setDrawer] = useState<DrawerSide | null>(null)
   // Threshold crossed upwards: the drawer is gone, and none opens on its own when crossing back.
   if (!oneColumn && drawer !== null) setDrawer(null)
@@ -60,14 +60,14 @@ export function useDrawer(oneColumn: boolean, sheetOpen: boolean) {
   useEffect(() => {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isNoteShortcut(event) && !isTextField(event.target as HTMLElement | null)) return close()
+      if (noteShortcut && isNoteShortcut(event) && !isTextField(event.target as HTMLElement | null)) return close()
       if (event.key !== 'Escape' || event.defaultPrevented || sheet.current) return
       event.preventDefault()
       close()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, close])
+  }, [open, close, noteShortcut])
 
   return { drawer: open, toggle, close, closing, show }
 }

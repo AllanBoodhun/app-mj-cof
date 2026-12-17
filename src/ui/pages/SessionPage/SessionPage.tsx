@@ -11,7 +11,7 @@ import { ReadingColumn } from '../../organisms/ReadingColumn'
 import { SearchBar } from '../../organisms/SearchBar'
 import { SessionOutline } from '../../organisms/SessionOutline'
 import { ThreeColumns } from '../../templates/ThreeColumns'
-import { useMediaQuery } from '../../useMediaQuery'
+import { useCoarsePointer, useMediaQuery } from '../../useMediaQuery'
 import { HomeScreen } from './HomeScreen'
 import { PanelColumn } from './PanelColumn'
 import { SessionGate, showsGate } from './SessionGate'
@@ -47,14 +47,16 @@ export function SessionPage({ app }: SessionPageProps) {
   const entitySheet = useEntitySheet(snapshot?.preparation?.cardOf)
   // Under 1 000 px, the reading alone; the outline and the panel in drawers (AD-16). Without a preparation, no drawer.
   const oneColumn = useMediaQuery(ONE_COLUMN_QUERY) && Boolean(snapshot?.preparation)
-  const drawers = useDrawer(oneColumn, entitySheet.sheet !== null)
+  // A finger as main pointer (AD-16): no notes bar nor « n », a magnifier instead.
+  const touch = useCoarsePointer()
+  const drawers = useDrawer(oneColumn, entitySheet.sheet !== null, !touch)
   // Ctrl+K: only over a preparation, whose result opens in the panel like a link of the text; never on the home.
   const openCard = useCardInDrawer(oneColumn, drawers, entitySheet)
   const search = useSearch(openCard, Boolean(snapshot?.preparation) && !home)
   // Adventure and `NN` of the session shown: the open card and the reading both follow it.
   const session = sessionIdentity(snapshot?.preparation)
   const scenes = useSceneState(app, snapshot?.preparation, readingRef, session, !home)
-  const notesBar = useNotesBar(app, snapshot?.preparation, scenes.playingScene, scenes.role)
+  const notesBar = useNotesBar(app, snapshot?.preparation, scenes.playingScene, scenes.role, !touch)
   const notes = usePendingNotes(app, scenes.role)
   const resolveLink = snapshot?.preparation?.resolveLink
   const links = useMemo<EntityLinks | null>(
@@ -126,6 +128,7 @@ export function SessionPage({ app }: SessionPageProps) {
               scenes={scenes}
               onReturn={() => scenes.playing && scrollToScene(scenes.playing.number)}
               onDetails={(button) => openCard(STATUS_SHEET_KEY, button)}
+              onSearch={touch ? search.show : undefined}
             />
           )
         }
@@ -136,7 +139,7 @@ export function SessionPage({ app }: SessionPageProps) {
             <VaultStatus snapshot={shown} vault={vault} />
           )
         }
-        readingFooter={notesBar && <NotesBar {...notesBar} />}
+        readingFooter={!touch && notesBar && <NotesBar {...notesBar} />}
         panel={
           preparation && (
             <PanelColumn
