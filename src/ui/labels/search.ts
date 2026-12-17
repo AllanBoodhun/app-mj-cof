@@ -6,8 +6,8 @@ import { sessionLabel, sessionNumberLabel, STATUS_SEPARATOR, TITLE_SEPARATOR } f
 /** Accessible name of the search bar and of its field. */
 export const SEARCH_LABEL = 'Chercher dans le grimoire'
 export const SEARCH_PLACEHOLDER = 'Un nom : PJ, PNJ, lieu, faction…'
-/** Shown when no name matches the search; the text typed stays (decided by Allan, 2026-12-03). */
-export const NO_SEARCH_RESULT = 'Aucune trace de ce nom dans le grimoire.'
+/** Shown when the search finds nothing (a name, a session, a note or a rule); the text typed stays (decided by Allan, 2026-12-17). */
+export const NO_SEARCH_RESULT = 'Aucune trace dans le grimoire.'
 /** Accessible name of the list of results. */
 export const SEARCH_RESULTS_LABEL = 'Résultats de la recherche'
 /** Origin of a name that has a sheet. */

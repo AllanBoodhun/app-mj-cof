@@ -132,7 +132,7 @@ exports[`characterization — labels > constant texts 1`] = `
   "NO_PLAYING_SCENE_LABEL": "Aucune scène en cours",
   "NO_PREPARATION": "Aucune préparation trouvée dans ce dossier… pour l’instant.",
   "NO_RULE_SOURCE_LABEL": "Source non indiquée",
-  "NO_SEARCH_RESULT": "Aucune trace de ce nom dans le grimoire.",
+  "NO_SEARCH_RESULT": "Aucune trace dans le grimoire.",
   "NO_SESSION_TO_LAUNCH": "Aucune séance préparée dans cette aventure : ajoute un Préparation.md pour la lancer.",
   "NO_SHEET_LABEL": "Pas encore de fiche",
   "OFFLINE": "Hors ligne : tu lis la version du grimoire gardée sur cet appareil.",
