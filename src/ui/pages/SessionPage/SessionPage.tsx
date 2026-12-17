@@ -17,6 +17,7 @@ import { PanelColumn } from './PanelColumn'
 import { SessionGate, showsGate } from './SessionGate'
 import { sessionIdentity } from './sessionIdentity'
 import { SessionNotices } from './SessionNotices'
+import { useCardInDrawer } from './useCardInDrawer'
 import { useDrawer } from './useDrawer'
 import { STATUS_SHEET_KEY, useEntitySheet } from './useEntitySheet'
 import { useNotesBar } from './useNotesBar'
@@ -48,7 +49,8 @@ export function SessionPage({ app }: SessionPageProps) {
   const oneColumn = useMediaQuery(ONE_COLUMN_QUERY) && Boolean(snapshot?.preparation)
   const drawers = useDrawer(oneColumn, entitySheet.sheet !== null)
   // Ctrl+K: only over a preparation, whose result opens in the panel like a link of the text; never on the home.
-  const search = useSearch(entitySheet.open, Boolean(snapshot?.preparation) && !home)
+  const openCard = useCardInDrawer(oneColumn, drawers, entitySheet)
+  const search = useSearch(openCard, Boolean(snapshot?.preparation) && !home)
   // Adventure and `NN` of the session shown: the open card and the reading both follow it.
   const session = sessionIdentity(snapshot?.preparation)
   const scenes = useSceneState(app, snapshot?.preparation, readingRef, session, !home)
@@ -56,8 +58,8 @@ export function SessionPage({ app }: SessionPageProps) {
   const notes = usePendingNotes(app, scenes.role)
   const resolveLink = snapshot?.preparation?.resolveLink
   const links = useMemo<EntityLinks | null>(
-    () => (resolveLink ? { resolve: resolveLink, open: entitySheet.open } : null),
-    [resolveLink, entitySheet.open],
+    () => (resolveLink ? { resolve: resolveLink, open: openCard } : null),
+    [resolveLink, openCard],
   )
 
   // Another session on screen (another adventure or `NN`: Allan's choice, or the kept one left the vault): the open card closes.
@@ -123,7 +125,7 @@ export function SessionPage({ app }: SessionPageProps) {
               notes={notes}
               scenes={scenes}
               onReturn={() => scenes.playing && scrollToScene(scenes.playing.number)}
-              onDetails={(button) => entitySheet.open(STATUS_SHEET_KEY, button)}
+              onDetails={(button) => openCard(STATUS_SHEET_KEY, button)}
             />
           )
         }

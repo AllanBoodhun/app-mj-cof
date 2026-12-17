@@ -14,7 +14,7 @@ export const STATUS_SHEET_KEY = syntheticKey('vault-status')
  * focus moves with `preventScroll`, and the list keeps its own position.
  */
 export function useEntitySheet(cardOf: ((key: string) => unknown) | undefined) {
-  const [sheet, setSheet] = useState<OpenSheet<HTMLElement> | null>(null)
+  const [sheet, setSheet] = useState<OpenSheet<HTMLElement | null> | null>(null)
   const current = useRef(sheet)
   /** The list scroller, hidden while a card is open. */
   const listRef = useRef<HTMLDivElement>(null)
@@ -25,12 +25,13 @@ export function useEntitySheet(cardOf: ((key: string) => unknown) | undefined) {
   /** Set by a closing that brings the list back at the position it had when the card opened. */
   const restoreList = useRef(false)
 
-  const update = (next: OpenSheet<HTMLElement> | null) => {
+  const update = (next: OpenSheet<HTMLElement | null> | null) => {
     current.current = next
     setSheet(next)
   }
 
-  const open = useCallback((key: string, opener: HTMLElement) => {
+  /** `opener` null: no element to give the focus back to (the drawer of the one-column screen does it). */
+  const open = useCallback((key: string, opener: HTMLElement | null) => {
     if (!current.current) listScroll.current = listRef.current?.scrollTop ?? 0
     // « État du grimoire » gives the focus back to its own « Détails », even over an open card.
     // A card opened over « État du grimoire » gives the focus back to its own opener, not to « Détails ».
@@ -41,6 +42,14 @@ export function useEntitySheet(cardOf: ((key: string) => unknown) | undefined) {
   const close = useCallback(() => {
     if (!current.current) return
     returnFocus.current = current.current.opener
+    restoreList.current = true
+    update(null)
+  }, [])
+
+  /** Closes the card without moving the focus, the list at its own position: its drawer is closing. */
+  const drop = useCallback(() => {
+    if (!current.current) return
+    returnFocus.current = null
     restoreList.current = true
     update(null)
   }, [])
@@ -106,7 +115,7 @@ export function useEntitySheet(cardOf: ((key: string) => unknown) | undefined) {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [sheet, close])
 
-  return { sheet, open, close, reset, listRef, backRef }
+  return { sheet, open, close, drop, reset, listRef, backRef }
 }
 
 export type EntitySheet = ReturnType<typeof useEntitySheet>

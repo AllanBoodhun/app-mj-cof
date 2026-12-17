@@ -97,4 +97,55 @@ describe('useDrawer: the one drawer open of the session page (AD-16)', () => {
     escape()
     expect(drawer.get().drawer).toBeNull()
   })
+
+  it('show: opens the side and gives the focus to its origin when the drawer closes; its own button forgets the origin', () => {
+    const drawer = mountDrawer(true)
+    const origin = document.createElement('button')
+    document.body.append(origin)
+
+    act(() => drawer.get().show('panel', origin))
+    expect(drawer.get().drawer).toBe('panel')
+    act(() => drawer.get().close())
+    expect(document.activeElement).toBe(origin)
+
+    act(() => drawer.get().show('panel', origin))
+    act(() => drawer.get().toggle('panel'))
+    act(() => drawer.get().toggle('panel'))
+    act(() => drawer.get().close())
+    origin.blur()
+    expect(document.activeElement).not.toBe(origin)
+  })
+
+  it('show: a vanished origin, the body, a text field (« n ») or the threshold crossed upwards take no focus', () => {
+    const drawer = mountDrawer(true)
+    const gone = document.createElement('button')
+    document.body.append(gone)
+    act(() => drawer.get().show('panel', gone))
+    gone.remove()
+    act(() => drawer.get().close())
+    expect(document.activeElement).toBe(document.body)
+
+    const field = document.createElement('input')
+    const origin = document.createElement('button')
+    document.body.append(field, origin)
+    act(() => drawer.get().show('panel', origin))
+    field.focus()
+    act(() => drawer.get().close())
+    expect(document.activeElement).toBe(field)
+
+    act(() => drawer.get().show('panel', document.body))
+    act(() => drawer.get().close())
+    expect(document.activeElement).toBe(field)
+
+    act(() => drawer.get().show('panel', origin))
+    field.blur()
+    drawer.rerender({ oneColumn: false })
+    expect(document.activeElement).not.toBe(origin)
+  })
+
+  it('show: a no-op over the one-column width', () => {
+    const drawer = mountDrawer(false)
+    act(() => drawer.get().show('panel', document.body))
+    expect(drawer.get().drawer).toBeNull()
+  })
 })

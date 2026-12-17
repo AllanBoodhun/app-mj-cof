@@ -27,5 +27,13 @@ export function useDrawerFocus(open: DrawerSide | null) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
+  // The focus lost inside an open drawer (the card that had it closed): back on the drawer, as when it opened.
+  useLayoutEffect(() => {
+    if (!open) return
+    const focused = document.activeElement
+    if (!focused || focused === document.body) drawers[open].current?.focus({ preventScroll: true })
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  })
+
   return { drawers, buttons }
 }
