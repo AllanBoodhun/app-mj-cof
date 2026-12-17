@@ -1,19 +1,14 @@
 // @vitest-environment happy-dom
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { act, StrictMode } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { act } from 'react'
+import { describe, expect, it, vi } from 'vitest'
 import { createLocalStorageState } from '../../../adapters/browser-storage/localStorageState'
-import { LOCAL_ROOT_ID, localVaultReader } from '../../../adapters/local/localVaultReader'
 import { localVaultWriter } from '../../../adapters/local/localVaultWriter'
-import { createMemoryFileCache } from '../../../adapters/memory/memoryFileCache'
 import { createMemoryLocalStore } from '../../../adapters/memory/memoryLocalState'
 import { createMemoryNoteOutbox } from '../../../adapters/memory/memoryNoteOutbox'
 import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
-import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
-import { createSessionApp, freezeNote, NOTE_SEND_GUARD_MS, NOTE_SEND_TIMEOUT_MS, type FrozenNote, type NoteAdded, type PollState, type VaultErrorKind } from '../../../app/session'
+import { freezeNote, NOTE_SEND_GUARD_MS, NOTE_SEND_TIMEOUT_MS, type FrozenNote, type NoteAdded, type PollState, type VaultErrorKind } from '../../../app/session'
 import { LEAD_LOCK, NOTE_SEND_ABANDONED, NOTE_STORAGE_ANSWER, playingSceneKey, VaultError, type LocalState, type NoteOutbox, type QueuedNote, type TabLock, type VaultWriter } from '../../../ports'
 import {
   AWAY_PLAYING_DEDUCED_LABEL,
@@ -38,13 +33,12 @@ import {
   UNTITLED_SCENE_LABEL,
   VAULT_STATUS_TITLE,
 } from '../../labels'
-import { SessionPage } from './SessionPage'
+import { copyVault, dir, mountPage, refreshOnce, settle, syncedApp } from './SessionPage.testkit'
 
 // The notes bar under the reading (stories 3.14 and 3.4: the note is kept on the device, then sent). happy-dom computes no layout: these tests prove
 // that the bar sits outside the scrolling reading, keeps the same nodes in every state, and that
 // nothing writes the scroll position of the reading column (Allan checks the pixels on Pages).
 
-const FIXTURE = join(import.meta.dirname, '../../../../fixtures/vault-exemple')
 const ADV_NAME = "La Crypte d'Essai"
 const ADV = `Aventures/${ADV_NAME}`
 const JOURNAL = `${ADV}/Séances/02 - La crypte/Journal.md`
@@ -59,29 +53,6 @@ const journalWith =
   (...lines: string[]) =>
   (at: string) =>
     writeFile(join(at, JOURNAL), `${JOURNAL_HEAD}${lines.map((line) => `${line}\n`).join('')}`)
-
-beforeAll(() => {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-})
-
-let dir = ''
-let root: Root | null = null
-afterEach(async () => {
-  vi.useRealTimers()
-  if (root) act(() => root?.unmount())
-  root = null
-  document.body.innerHTML = ''
-  if (dir) await rm(dir, { recursive: true, force: true })
-  dir = ''
-})
-
-/** Lets the pending promises and React updates run; `setImmediate` is never faked here. */
-async function settle(task?: Promise<unknown>) {
-  await act(async () => {
-    await task
-    for (let round = 0; round < 20; round += 1) await new Promise((resolve) => setImmediate(resolve))
-  })
-}
 
 interface MountOptions {
   /** The lock of the tabs: a shared one already held makes this page a follower. */
@@ -132,47 +103,16 @@ function controlledWriter(real: VaultWriter) {
 
 /** `SessionPage` on a copy of the example vault, synced on session 02, its reading at `scrollTop = 400`. */
 async function mountedPage({ lock = createMemoryTabLock(), playing, prepare, outbox = createMemoryNoteOutbox(), state: ownState }: MountOptions = {}) {
-  dir = await mkdtemp(join(tmpdir(), 'vault-notes-'))
-  await cp(FIXTURE, dir, { recursive: true })
-  await prepare?.(dir)
-  const changes = createMemoryVaultChanges()
+  await copyVault(prepare, 'vault-notes-')
   const store = createMemoryLocalStore()
   const state = ownState ?? store.tab()
   if (playing) state.set(PLAYING_KEY, playing)
-  const reader = localVaultReader(dir)
   const { control, writer } = controlledWriter(localVaultWriter(dir))
   const network = { online: true }
-  const app = createSessionApp({
-    auth: { getToken: async () => 'token', signIn: async () => {}, isSignedIn: () => true, invalidate: () => {} },
-    vault: { ...reader, startPageToken: changes.startPageToken, listChanges: changes.listChanges },
-    writer,
-    outbox,
-    cache: createMemoryFileCache(),
-    state,
-    lock,
-    isOnline: () => network.online,
-  })
-  await app.sync(LOCAL_ROOT_ID)
-  const polls: Promise<PollState>[] = []
-  const poll = app.poll
-  app.poll = (ref) => {
-    const running = poll(ref)
-    polls.push(running)
-    return running
-  }
+  const { app, changes } = await syncedApp({ writer, outbox, state, lock, isOnline: () => network.online })
   const addNote = vi.spyOn(app, 'addNote')
-
-  const container = document.createElement('div')
-  document.body.append(container)
-  root = createRoot(container)
-  act(() =>
-    root?.render(
-      <StrictMode>
-        <SessionPage app={app} />
-      </StrictMode>,
-    ),
-  )
-  await settle()
+  const watched = await mountPage(app)
+  const { container } = watched
 
   const column = container.querySelector('main')
   if (!column) throw new Error('no reading column')
@@ -263,11 +203,7 @@ async function mountedPage({ lock = createMemoryTabLock(), playing, prepare, out
     ): Promise<PollState> {
       await writeFile(join(dir, path), text)
       changes.push({ fileId: path, removed: false, parents: [path.slice(0, path.lastIndexOf('/'))] })
-      const before = polls.length
-      act(() => void window.dispatchEvent(new Event('online')))
-      const result = await polls[before]
-      await settle()
-      return result
+      return refreshOnce(watched)
     },
   }
 }

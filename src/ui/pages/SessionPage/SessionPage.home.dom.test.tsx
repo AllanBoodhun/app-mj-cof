@@ -1,10 +1,8 @@
 // @vitest-environment happy-dom
-import { appendFile, cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { appendFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { act, StrictMode } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { act } from 'react'
+import { describe, expect, it } from 'vitest'
 import { LOCAL_ROOT_ID, localVaultReader } from '../../../adapters/local/localVaultReader'
 import { createMemoryFileCache } from '../../../adapters/memory/memoryFileCache'
 import { createMemoryLocalState, createMemoryLocalStore } from '../../../adapters/memory/memoryLocalState'
@@ -14,7 +12,7 @@ import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultCh
 import { createSessionApp, type SessionApp } from '../../../app/session'
 import { CHOSEN_ADVENTURE, currentSessionKey, TAB_SCREEN_KEY, VaultError, type FileCache, type LocalState, type TabLock } from '../../../ports'
 import { ADVENTURE_NEEDS_NETWORK, BACK_HOME_LABEL, DETAILS_LABEL, missingAdventureLabel, READ_ONLY_LABEL, HOUSE_RULE_LABEL, NO_SESSION_TO_LAUNCH, NOTE_FIELD_LABEL, SEARCH_LABEL, SESSION_PICKER_LABEL, SIGN_IN, STATUS_LINE, VAULT_STATUS_TITLE } from '../../labels'
-import { SessionPage } from './SessionPage'
+import { copyVault, dir, mountPage, settle, vaultOf } from './SessionPage.testkit'
 
 // The adventure home (story 3.8): which screen a tab opens on, and « Lancer la séance ».
 
@@ -25,28 +23,8 @@ function shownText(element: Element | null): string | undefined {
   return copy?.textContent ?? undefined
 }
 
-const FIXTURE = join(import.meta.dirname, '../../../../fixtures/vault-exemple')
 const ADVENTURE = "La Crypte d'Essai"
 const ADV = `Aventures/${ADVENTURE}`
-
-beforeAll(() => {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-})
-
-let dir = ''
-const roots: Root[] = []
-afterEach(async () => {
-  for (const root of roots.splice(0)) act(() => root.unmount())
-  document.body.innerHTML = ''
-  if (dir) await rm(dir, { recursive: true, force: true })
-  dir = ''
-})
-
-async function settle() {
-  await act(async () => {
-    for (let round = 0; round < 20; round += 1) await new Promise((resolve) => setTimeout(resolve, 0))
-  })
-}
 
 /** What the browser keeps for a device: the cache, `localStorage`, the lock of the tabs. */
 interface Device {
@@ -56,11 +34,19 @@ interface Device {
   reader: ReturnType<typeof localVaultReader>
 }
 
+/** The syncs of every tab of the test, the choice of an adventure or of a session included. */
+const tasks: Promise<unknown>[][] = []
+
+/** Waits for the page, then for every sync of the tabs started meanwhile. */
+async function settleTasks() {
+  await settle()
+  await settle(Promise.all(tasks.flat()))
+}
+
 /** A device that already synced a copy of the example vault; `prepare` edits the copy first. */
 async function device(prepare?: (dir: string) => Promise<void>): Promise<Device> {
-  dir = await mkdtemp(join(tmpdir(), 'vault-'))
-  await cp(FIXTURE, dir, { recursive: true })
-  await prepare?.(dir)
+  tasks.length = 0
+  await copyVault(prepare)
   const result: Device = { cache: createMemoryFileCache(), store: createMemoryLocalStore(), lock: createMemoryTabLock(), reader: localVaultReader(dir) }
   await appOf(result, createMemoryLocalState()).sync(LOCAL_ROOT_ID)
   return result
@@ -85,7 +71,7 @@ function appOf({ cache, store, lock, reader }: Device, tab: LocalState, browser:
       isSignedIn: () => browser.signedIn,
       invalidate: () => {},
     },
-    vault: { ...reader, startPageToken: changes.startPageToken, listChanges: changes.listChanges },
+    vault: vaultOf(changes, reader),
     cache,
     state,
     lock,
@@ -96,18 +82,20 @@ function appOf({ cache, store, lock, reader }: Device, tab: LocalState, browser:
 
 /** Opens a tab of `device` whose own state is `tab` (the same `tab` again is a reload). */
 async function openTab(device: Device, tab: LocalState, browser?: Browser) {
-  const container = document.createElement('div')
-  document.body.append(container)
-  const root = createRoot(container)
-  roots.push(root)
-  act(() =>
-    root.render(
-      <StrictMode>
-        <SessionPage app={appOf(device, tab, browser)} />
-      </StrictMode>,
-    ),
-  )
-  await settle()
+  const app = appOf(device, tab, browser)
+  const { container, unmount, syncs } = await mountPage(app)
+  tasks.push(syncs)
+  const { chooseAdventure, chooseSession } = app
+  app.chooseAdventure = (...args) => {
+    const running = chooseAdventure(...args)
+    syncs.push(running)
+    return running
+  }
+  app.chooseSession = (...args) => {
+    const running = chooseSession(...args)
+    syncs.push(running)
+    return running
+  }
   const buttons = () => [...container.querySelectorAll('button')]
   const button = (text: string) => buttons().find((b) => b.textContent?.includes(text))
   return {
@@ -120,7 +108,7 @@ async function openTab(device: Device, tab: LocalState, browser?: Browser) {
       const target = button(text)
       if (!target) throw new Error(`no button « ${text} »`)
       await act(async () => target.click())
-      await settle()
+      await settleTasks()
     },
     /** Picks session `label` in the session picker of the home. */
     async pick(label: string) {
@@ -133,9 +121,7 @@ async function openTab(device: Device, tab: LocalState, browser?: Browser) {
       await act(async () => option.click())
     },
     async close() {
-      act(() => root.unmount())
-      roots.splice(roots.indexOf(root), 1)
-      container.remove()
+      unmount()
       await settle()
     },
   }
@@ -336,7 +322,7 @@ describe('SessionPage: choosing the adventure on the home (story 3.10)', () => {
     const option = menu.options().find((o) => o.textContent?.startsWith(name))
     if (!option) throw new Error(`no adventure « ${name} »`)
     await act(async () => option.click())
-    await settle()
+    await settleTasks()
   }
 
   it('Une aventure: the name is a plain heading, without menu', async () => {
@@ -397,7 +383,7 @@ describe('SessionPage: choosing the adventure on the home (story 3.10)', () => {
     expect(second.text()).toContain(READ_ONLY_LABEL)
     expect(adventureMenu(second.container).options().every((o) => o.getAttribute('aria-disabled') === 'true')).toBe(true)
     await act(async () => adventureMenu(second.container).options()[1].click())
-    await settle()
+    await settleTasks()
     expect(title(second.container)).toBe(ADVENTURE)
   })
 

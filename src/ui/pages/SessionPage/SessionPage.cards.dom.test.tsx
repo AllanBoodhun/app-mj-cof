@@ -1,96 +1,26 @@
 // @vitest-environment happy-dom
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { act, StrictMode } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { LOCAL_ROOT_ID, localVaultReader } from '../../../adapters/local/localVaultReader'
-import { createMemoryFileCache } from '../../../adapters/memory/memoryFileCache'
-import { createMemoryLocalState } from '../../../adapters/memory/memoryLocalState'
-import { createMemoryNoteOutbox } from '../../../adapters/memory/memoryNoteOutbox'
-import { createMemoryTabLock } from '../../../adapters/memory/memoryTabLock'
-import { createMemoryVaultChanges } from '../../../adapters/memory/memoryVaultChanges'
-import { createSessionApp, type PollState } from '../../../app/session'
+import { act } from 'react'
+import { describe, expect, it } from 'vitest'
 import { BACK_TO_LIST_LABEL, DETAILS_LABEL, SEARCH_LABEL, VAULT_STATUS_TITLE } from '../../labels'
-import { SessionPage } from './SessionPage'
+import { copyVault, dir, mountPage, refreshUntilSeen, syncedApp } from './SessionPage.testkit'
 
 // The card open in the panel across a refresh: kept while the vault keeps it, whatever its kind
 // (an entity, a session, a rule, a note, « État du grimoire »), closed as a dropped sheet when it leaves.
 // happy-dom computes no layout: these tests prove that nothing writes the scroll position of the reading.
 
-const FIXTURE = join(import.meta.dirname, '../../../../fixtures/vault-exemple')
 const ADV = "Aventures/La Crypte d'Essai"
 const SESSION_01 = `${ADV}/Séances/01 - L'arrivée/Préparation.md`
 const RULE = 'Grimoire/Attaque surprise.md'
 const JOURNAL_02 = `${ADV}/Séances/02 - La crypte/Journal.md`
 
-beforeAll(() => {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-})
-
-let dir = ''
-let root: Root | null = null
-afterEach(async () => {
-  if (root) act(() => root?.unmount())
-  root = null
-  document.body.innerHTML = ''
-  if (dir) await rm(dir, { recursive: true, force: true })
-  dir = ''
-})
-
-async function settle(task?: Promise<unknown>) {
-  await act(async () => {
-    await task
-    for (let round = 0; round < 10; round += 1) await new Promise((resolve) => setTimeout(resolve, 0))
-  })
-}
-
 /** `SessionPage` on a copy of the example vault, synced on session 02, its reading column at `scrollTop = 400`. */
 async function mountedPage() {
-  dir = await mkdtemp(join(tmpdir(), 'vault-'))
-  await cp(FIXTURE, dir, { recursive: true })
-  const changes = createMemoryVaultChanges()
-  const reader = localVaultReader(dir)
-  const app = createSessionApp({
-    outbox: createMemoryNoteOutbox(),
-    auth: { getToken: async () => 'token', signIn: async () => {}, isSignedIn: () => true, invalidate: () => {} },
-    vault: { ...reader, startPageToken: changes.startPageToken, listChanges: changes.listChanges },
-    cache: createMemoryFileCache(),
-    state: createMemoryLocalState(),
-    lock: createMemoryTabLock(),
-    isOnline: () => true,
-  })
-  await app.sync(LOCAL_ROOT_ID)
-  const polls: Promise<PollState>[] = []
-  // The page syncs once more when it mounts; a refresh during that sync only answers `busy`.
-  const syncs: Promise<unknown>[] = []
-  const sync = app.sync
-  app.sync = (ref) => {
-    const running = sync(ref)
-    syncs.push(running)
-    return running
-  }
-  const poll = app.poll
-  app.poll = (ref) => {
-    const running = poll(ref)
-    polls.push(running)
-    return running
-  }
-
-  const container = document.createElement('div')
-  document.body.append(container)
-  root = createRoot(container)
-  act(() =>
-    root?.render(
-      <StrictMode>
-        <SessionPage app={app} />
-      </StrictMode>,
-    ),
-  )
-  await settle()
-  // A slow machine may still be in the mount sync: wait for it, so that refreshes run.
-  await settle(Promise.all(syncs))
+  await copyVault()
+  const { app, changes } = await syncedApp()
+  const watched = await mountPage(app)
+  const { container } = watched
   const column = container.querySelector('main')
   if (!column) throw new Error('no reading column')
   expect(column.textContent).toContain('Le cimetière sous la lune')
@@ -171,25 +101,8 @@ async function mountedPage() {
       changes.push({ fileId: path, removed: true })
       await this.refresh()
     },
-    /**
-     * Runs background refreshes until one sees the vault. Two listeners may answer one event:
-     * a refresh started while another task runs answers `busy`, and one started just after the
-     * refresh that saw the change answers `unchanged`; a slow machine retries.
-     */
-    async refresh() {
-      for (let attempt = 0; attempt < 5; attempt += 1) {
-        const before = polls.length
-        act(() => void window.dispatchEvent(new Event('online')))
-        await settle(Promise.all(polls.slice(before)))
-        expect(polls.length).toBeGreaterThan(before)
-        const states = (await Promise.all(polls.slice(before))).map((state) => state.status)
-        expect(states.filter((status) => status !== 'ok' && status !== 'busy' && status !== 'unchanged')).toEqual([])
-        const done = states.filter((status) => status === 'ok').length
-        expect(done).toBeLessThanOrEqual(1)
-        if (done === 1) return
-      }
-      throw new Error('no background refresh ran after 5 attempts')
-    },
+    /** Runs background refreshes until one sees the vault (see `refreshUntilSeen`). */
+    refresh: () => refreshUntilSeen(watched),
   }
 }
 

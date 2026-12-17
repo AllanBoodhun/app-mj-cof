@@ -24,5 +24,5 @@
     "noFallthroughCasesInSwitch": true
   },
   // Code run by Node only: build config, tests (rendering tests included) and the `node:fs` adapter.
-  "include": ["vite.config.ts", "src/**/*.test.ts", "src/**/*.test.tsx", "src/adapters/local", "scripts/**/*.ts"]
+  "include": ["vite.config.ts", "src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.testkit.tsx", "src/adapters/local", "scripts/**/*.ts"]
 }
