@@ -3,6 +3,7 @@ import type { SceneRef } from '../../../app/scenes'
 import {
   cleanSceneTitle,
   freezeNote,
+  leadsTab,
   type FrozenNote,
   type NoteFailureKind,
   type NoteSession,
@@ -76,7 +77,7 @@ export function useNotesBar(
       mounted.current = false
     }
   }, [])
-  useNoteShortcut(fieldRef, role === 'leader' && Boolean(session) && shortcut)
+  useNoteShortcut(fieldRef, leadsTab(role) && Boolean(session) && shortcut)
 
   if (!session) return null
 
@@ -103,7 +104,7 @@ export function useNotesBar(
   }
 
   const submit = async (marked: boolean) => {
-    if (role !== 'leader' || busy.current || !text.trim()) return
+    if (!leadsTab(role) || busy.current || !text.trim()) return
     const mark = marked || houseRule
     // Ctrl+Enter on a note kept frozen without the mark: a new note. Enter alone keeps the frozen note, mark included.
     if (mark && !frozen.current?.houseRule) frozen.current = null
@@ -134,7 +135,7 @@ export function useNotesBar(
     value: text,
     onChange,
     onSubmit: (marked) => void submit(marked),
-    mode: role !== 'leader' ? 'disabled' : send.status === 'storing' ? 'sending' : 'edit',
+    mode: !leadsTab(role) ? 'disabled' : send.status === 'storing' ? 'sending' : 'edit',
     status: statusText(role, send),
     houseRule,
     onToggleHouseRule: toggleHouseRule,

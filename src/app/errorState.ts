@@ -15,3 +15,6 @@ export function toErrorState(error: unknown, fallback: VaultErrorKind): ErrorSta
   if (isVaultError(error)) return { kind: error.kind, detail: error.detail }
   return { kind: fallback, detail: String(error) }
 }
+
+/** The error state of a failure met while reaching the vault or the network: `toErrorState` falling back on `offline`. */
+export const offlineState = (error: unknown): ErrorState => toErrorState(error, 'offline')

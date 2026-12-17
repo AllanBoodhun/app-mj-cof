@@ -1,0 +1,96 @@
+@use '../../styles/mixins' as *;
+
+// The drawers and their scrim, included by `ThreeColumns.module.scss`: the class names stay those of the module.
+@mixin drawers {
+  // Drawers (AD-16, DESIGN.md: drawer): fixed under the bar, over the reading, at the width of their column.
+  // Closed, they are out of the screen and hidden; once Allan opened or closed one (`.animated`), they slide,
+  // and a closing drawer hides once its slide is over.
+  .outline,
+  .panel {
+    @include one-column {
+      position: fixed;
+      top: var(--drawer-bar-height);
+      bottom: 0;
+      z-index: var(--z-drawer);
+      max-width: 100%;
+      overscroll-behavior: contain;
+      visibility: hidden;
+      box-shadow: var(--shadow-overlay);
+
+      &.open {
+        visibility: visible;
+        transform: none;
+      }
+
+      &.animated {
+        transition:
+          transform var(--duration-drawer),
+          visibility 0s linear var(--duration-drawer);
+      }
+
+      &.animated.open {
+        transition: transform var(--duration-drawer);
+      }
+
+      @include reduced-motion {
+        &.animated,
+        &.animated.open {
+          transition: none;
+        }
+      }
+    }
+  }
+
+  .outline {
+    @include one-column {
+      left: 0;
+      width: var(--column-outline);
+      transform: translateX(-100%);
+    }
+  }
+
+  .panel {
+    @include one-column {
+      right: 0;
+      width: var(--column-panel);
+      transform: translateX(100%);
+    }
+  }
+
+  // Over the reading while a drawer is open (DESIGN.md: drawer-scrim). It takes every touch, and no pan:
+  // once the drawer closes, it still catches the end of the touch until the slide is over.
+  .scrim {
+    position: fixed;
+    inset: var(--drawer-bar-height) 0 0;
+    z-index: var(--z-drawer);
+    visibility: hidden;
+    touch-action: none;
+    background: var(--color-scrim);
+    opacity: 0;
+
+    &.shown {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    &.animated {
+      transition:
+        opacity var(--duration-drawer),
+        visibility 0s linear var(--duration-drawer);
+    }
+
+    &.animated.shown {
+      transition: opacity var(--duration-drawer);
+    }
+
+    @include reduced-motion {
+      &.animated {
+        transition: visibility 0s linear var(--duration-drawer);
+      }
+
+      &.animated.shown {
+        transition: none;
+      }
+    }
+  }
+}

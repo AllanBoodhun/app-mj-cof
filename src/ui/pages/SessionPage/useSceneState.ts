@@ -1,6 +1,6 @@
 import { useCallback, useMemo, type RefObject } from 'react'
 import { sceneAt, sceneStatus, type SceneRef } from '../../../app/scenes'
-import type { OpenedPreparation, SessionApp } from '../../../app/session'
+import { leadsTab, type OpenedPreparation, type SessionApp } from '../../../app/session'
 import type { BannerScene } from '../../molecules/ReadingBanner'
 import { bannerRules } from './sceneRules'
 import { usePlayingScene } from './usePlayingScene'
@@ -52,7 +52,7 @@ export function useSceneState(
     role,
     readOnly: role === 'follower',
     /** « Jouer » is disabled until this tab leads. */
-    playDisabled: role !== 'leader',
+    playDisabled: !leadsTab(role),
     ...bannerRules(readingNumber, playingNumber, deduced),
     playReading: () => {
       if (reading) play(reading.number)

@@ -36,6 +36,10 @@ describe('lastPlayedSession (story 3.9)', () => {
     expect(lastPlayedSession(model)?.journal).toEqual([])
   })
 
+  it('Titres seuls: a report with only titles has content, so it counts', () => {
+    expect(lastPlayed([{ path: `${S}/03 - C/Compte-rendu.md`, text: '# Partie\n## Scène' }])).toBe(3)
+  })
+
   it('Aucune séance jouée: none', () => {
     expect(lastPlayed([{ path: `${S}/01 - A/Préparation.md`, text: '# P' }])).toBeUndefined()
     expect(lastPlayed([])).toBeUndefined()

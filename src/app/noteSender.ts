@@ -1,11 +1,11 @@
 import { isVaultError, type FileCache, type LocalState, type NoteOutbox, type QueuedNote, type VaultReader, type VaultWriter } from '../ports'
+import { withDeadline } from './noteDeadline'
+import { bySession } from './noteGroups'
 import { createSendGuard } from './noteSendGuard'
-import { addNotes, type NotesSent, type SentNote } from './notes'
+import { addNotes, type SentNote } from './notes'
 
 export { NOTE_SEND_GUARD_MS } from './noteSendGuard'
-
-/** A write of the outbox without answer after this long is aborted, its requests with it (C5). */
-export const NOTE_SEND_TIMEOUT_MS = 20_000
+export { NOTE_SEND_TIMEOUT_MS } from './noteDeadline'
 
 export interface NoteSenderDeps {
   outbox: NoteOutbox
@@ -24,18 +24,6 @@ export interface NoteSenderDeps {
 }
 
 type SendDeps = { writer: VaultWriter; rootId: string }
-
-/** The notes of `notes` by session, each session in the order of its first note, each note in its order. */
-function bySession(notes: readonly QueuedNote[]): QueuedNote[][] {
-  const groups = new Map<string, QueuedNote[]>()
-  for (const note of notes) {
-    // A JSON triple: no adventure, folder name or folder ID can make two sessions meet.
-    const { adventure, sessionFolder, sessionFolderId } = note.session
-    const key = JSON.stringify([adventure, sessionFolder, sessionFolderId ?? null])
-    groups.set(key, [...(groups.get(key) ?? []), note])
-  }
-  return [...groups.values()]
-}
 
 /**
  * The one sender of the outbox (AD-9), in the tab that leads (AD-10): it
@@ -59,29 +47,11 @@ export function createNoteSender({ outbox, vault, writer, cache, state, canSend,
     }
   }
 
-  /** `addNotes`, or every note missing as `offline` once its time ran out, its requests aborted. */
-  async function withDeadline(deps: SendDeps, notes: QueuedNote[]): Promise<NotesSent> {
-    const controller = new AbortController()
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const expired = new Promise<NotesSent>((resolve) => {
-      timer = setTimeout(() => {
-        controller.abort()
-        guard.abandoned()
-        resolve({ saved: [], missing: notes.map((note) => note.id), error: { kind: 'offline', detail: 'timeout' } })
-      }, NOTE_SEND_TIMEOUT_MS)
-    })
-    try {
-      return await Promise.race([addNotes({ vault, ...deps }, notes, controller.signal), expired])
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-
   async function sendSession(deps: SendDeps, notes: QueuedNote[]) {
     const allowed = canSend()
     if (allowed !== true) return publish(notes.map((note) => note.id), { status: 'pending', kind: allowed })
     const heldBefore = guard.guarded()
-    const sent = await withDeadline(deps, notes)
+    const sent = await withDeadline((signal) => addNotes({ vault, ...deps }, notes, signal), notes, guard.abandoned)
     // Not forgotten if the outbox fails here: the next pass finds them in the journal and forgets them then.
     // Nor if the guard was on when the write started or is on now: a write aborted may still land and
     // erase them; a pass that starts after the guard adds them again if need be, then forgets them.

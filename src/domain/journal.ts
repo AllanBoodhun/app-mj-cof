@@ -1,4 +1,5 @@
 import { HOUSE_RULE_TAG, JOURNAL_TYPE, OFF_SCENE_TITLE } from './glossary'
+import { twoDigits } from './twoDigits'
 
 // The journal line format of AD-9, written and read by this module only:
 // `- HH:MM · <scene title> · <text>[ #regle-maison] ^n<id>`.
@@ -91,7 +92,7 @@ export function hasNote(text: string, id: string): boolean {
 
 /** Text of a new journal (AD-5): its properties, then an empty line. `seance` is a two-digit string. */
 export function journalHeader(sessionNumber: number): string {
-  return `---\ntype: ${JOURNAL_TYPE}\nseance: "${String(sessionNumber).padStart(2, '0')}"\n---\n\n`
+  return `---\ntype: ${JOURNAL_TYPE}\nseance: "${twoDigits(sessionNumber)}"\n---\n\n`
 }
 
 /**

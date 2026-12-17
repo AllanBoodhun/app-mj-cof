@@ -84,6 +84,35 @@ describe('proposedSession (AD-10)', () => {
   it('no preparation: proposes nothing', () => {
     expect(proposedSession(buildVaultModel([]))).toBeUndefined()
   })
+
+  describe('a report is a file here, whatever it holds (sweep 4.5)', () => {
+    const S = `${A}/Séances`
+    const prepared = (report: string) =>
+      proposedSession(
+        buildVaultModel([
+          file(`${A}/Aventure.md`),
+          file(`${S}/01 - Un/Préparation.md`, '# P'),
+          file(`${S}/02 - Deux/Préparation.md`, '# Q'),
+          file(`${S}/02 - Deux/Compte-rendu.md`, report),
+          file(`${S}/03 - Trois/Préparation.md`, '# R'),
+        ]),
+      )?.number
+    it('Compte-rendu vide: counts as played, the next prepared session is proposed', () => {
+      expect(prepared('---\ntype: compte-rendu\n---\n')).toBe(3)
+    })
+    it('titres seuls: counts as played', () => {
+      expect(prepared('# Partie\n## Scène')).toBe(3)
+    })
+    it('journal seul: a journal alone does not count as played', () => {
+      const model = buildVaultModel([
+        file(`${A}/Aventure.md`),
+        file(`${S}/01 - Un/Préparation.md`, '# P'),
+        file(`${S}/02 - Deux/Préparation.md`, '# Q'),
+        file(`${S}/02 - Deux/Journal.md`, '- 21:12 · La porte · Une note. ^nk3fb02'),
+      ])
+      expect(proposedSession(model)?.number).toBe(2)
+    })
+  })
 })
 
 describe('chooseAdventure', () => {

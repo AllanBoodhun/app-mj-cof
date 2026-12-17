@@ -6,6 +6,9 @@ import { LEAD_LOCK, playingSceneKey, type LocalState, type TabLock } from '../po
 /** Whether this tab leads the session (AD-10); `pending` until the lock answers. */
 export type TabRole = 'pending' | 'leader' | 'follower'
 
+/** Whether a tab of this role leads the session: the only one that writes (AD-10). */
+export const leadsTab = (role: TabRole): boolean => role === 'leader'
+
 /** The scene being played, as every surface reads it (AD-10); `deduced` when no scene is kept and the journal named it. */
 export type PlayingScene = { status: 'none' } | { status: 'playing'; scene: SceneRef; deduced?: true }
 
@@ -73,7 +76,7 @@ export function createSceneTracker({ state, lock }: SceneTrackerDeps) {
 
     /** Marks the scene of rank `number` as played; null when this tab does not lead or the scene is unknown. */
     playScene(session: SessionScenes, number: number): PlayingScene | null {
-      if (role !== 'leader') return null
+      if (!leadsTab(role)) return null
       const scene = sceneAt(session.parts, number)
       if (!scene) return null
       state.set(keyOf(session), serializeSceneKey(scene.key))

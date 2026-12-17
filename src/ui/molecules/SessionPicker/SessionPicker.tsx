@@ -1,6 +1,6 @@
 import { Button } from '../../atoms/Button'
 import { PLAYED_SESSION_TAG, PROPOSED_SESSION_TAG, SESSION_PICKER_LABEL, sessionLabel } from '../../labels'
-import { useListboxPicker } from './useListboxPicker'
+import { useListboxPicker } from '../../useListboxPicker'
 import styles from './SessionPicker.module.scss'
 
 /** A session the picker offers. */

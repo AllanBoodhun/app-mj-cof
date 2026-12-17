@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { pickerKeyAction } from './pickerKeys'
+import { pickerKeyAction } from '../../pickerKeys'
 import { SessionPicker } from './SessionPicker'
 
 const SESSIONS = [

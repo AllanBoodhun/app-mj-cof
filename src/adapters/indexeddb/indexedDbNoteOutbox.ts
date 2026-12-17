@@ -1,5 +1,6 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { openDB, type DBSchema } from 'idb'
 import { NOTE_OUTBOX_DATABASE, type NoteOutbox, type QueuedNote } from '../../ports'
+import { rememberedOpen } from './rememberedOpen'
 
 /**
  * The outbox lives in its own database, `cof-mj-notes` (AD-9, C5): the purge of
@@ -12,20 +13,14 @@ interface OutboxSchema extends DBSchema {
 
 /** `NoteOutbox` over IndexedDB, in the database `cof-mj-notes`. */
 export function createIndexedDbNoteOutbox(): NoteOutbox {
-  let dbPromise: Promise<IDBPDatabase<OutboxSchema>> | null = null
-  const db = () => {
-    dbPromise ??= openDB<OutboxSchema>(NOTE_OUTBOX_DATABASE, 1, {
+  const db = rememberedOpen(() =>
+    openDB<OutboxSchema>(NOTE_OUTBOX_DATABASE, 1, {
       upgrade(database) {
         const store = database.createObjectStore('outbox', { autoIncrement: true })
         store.createIndex('id', 'id')
       },
-    })
-    // The caller still gets the failure; the next call tries to open the database again.
-    dbPromise.catch(() => {
-      dbPromise = null
-    })
-    return dbPromise
-  }
+    }),
+  )
 
   return {
     async add(note) {

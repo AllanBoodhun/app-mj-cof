@@ -1,5 +1,5 @@
 import { VaultError, type AuthSession, type VaultChange, type VaultChanges, type VaultEntry, type VaultReader } from '../../ports'
-import { refusesPageToken, toVaultError } from './driveErrors'
+import { driveRequest } from './driveRequest'
 import { FILE_FIELDS, toVaultEntry, type DriveFile } from './driveEntry'
 
 const API = 'https://www.googleapis.com/drive/v3/files'
@@ -7,25 +7,7 @@ const CHANGES_API = 'https://www.googleapis.com/drive/v3/changes'
 
 /** Read-only Drive v3 access (R1): only GET requests are ever sent. */
 export function createDriveVaultReader(auth: AuthSession, fetchFn: typeof fetch = fetch): VaultReader & VaultChanges {
-  /** `refusedToken`: a 400 or 404 means Drive refuses the page token, reported as `not-found` (see `VaultChanges`). */
-  async function get(url: string, refusedToken = false, signal?: AbortSignal): Promise<Response> {
-    const token = await auth.getToken()
-    let response: Response
-    try {
-      // An aborted request rejects here too: it is `offline`, like a network failure.
-      response = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` }, signal })
-    } catch (error) {
-      throw new VaultError('offline', error instanceof Error ? error.message : String(error))
-    }
-    if (!response.ok) {
-      const refused = refusedToken && (await refusesPageToken(response.clone()))
-      const error = await toVaultError(response)
-      if (refused) throw new VaultError('not-found', error.detail)
-      if (error.kind === 'auth-expired') auth.invalidate()
-      throw error
-    }
-    return response
-  }
+  const get = (url: string, refusedToken = false, signal?: AbortSignal) => driveRequest(auth, fetchFn, url, { signal }, refusedToken)
 
   return {
     async listChildren(folderId, options) {

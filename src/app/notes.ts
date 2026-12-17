@@ -2,8 +2,9 @@ import { JOURNAL_FILE } from '../domain/glossary'
 import { appendLines, cleanNoteText, cleanSceneTitle, hasNote, type JournalNote } from '../domain/journal'
 import { pickJournal } from '../domain/journalFile'
 import type { SceneRef } from '../domain/scenes'
+import { twoDigits } from '../domain/twoDigits'
 import type { VaultErrorKind, VaultReader, VaultWriter } from '../ports'
-import { toErrorState, type ErrorState } from './errorState'
+import { offlineState, type ErrorState } from './errorState'
 import { noteFolder } from './noteFolder'
 
 /** The session a note goes to, as `VaultSnapshot.preparation` gives it. */
@@ -51,8 +52,6 @@ function newNoteId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH))
   return `n${Array.from(bytes, (b) => (b % 36).toString(36)).join('')}`
 }
-
-const twoDigits = (n: number) => String(n).padStart(2, '0')
 
 interface FreezeInput {
   session: NoteSession
@@ -130,6 +129,6 @@ export async function addNotes(
     if (missing.length === 0) return { saved, missing }
     return { saved, missing, error: { kind: 'not-found', detail: missing.map((id) => `^${id}`).join(' ') } }
   } catch (error) {
-    return { saved: [], missing: ids, error: toErrorState(error, 'offline') }
+    return { saved: [], missing: ids, error: offlineState(error) }
   }
 }

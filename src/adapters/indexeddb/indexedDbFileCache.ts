@@ -1,4 +1,4 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { openDB, type DBSchema } from 'idb'
 import {
   CACHE_DATABASE_NAME,
   CACHE_DATABASE_PREFIX,
@@ -9,6 +9,7 @@ import {
   type CachedFile,
   type FileCache,
 } from '../../ports'
+import { rememberedOpen } from './rememberedOpen'
 
 /**
  * Changing what `files` or `meta` hold increments `CACHE_FORMAT_VERSION` (AD-8):
@@ -44,26 +45,17 @@ async function purgeOlderCaches(): Promise<void> {
 
 /** `FileCache` over IndexedDB, in the database `cof-mj-v<CACHE_FORMAT_VERSION>` (AD-8). */
 export function createIndexedDbFileCache(): FileCache {
-  let dbPromise: Promise<IDBPDatabase<CacheSchema>> | null = null
-  const db = () => {
-    dbPromise ??= (async () => {
-      // A failed purge must not prevent reading the current cache: Allan reads as usual,
-      // and an older database merely keeps its stale copy on the device.
-      await purgeOlderCaches().catch(() => undefined)
-      return openDB<CacheSchema>(CACHE_DATABASE_NAME, 1, {
-        upgrade(database) {
-          if (!database.objectStoreNames.contains('files')) database.createObjectStore('files', { keyPath: 'id' })
-          if (!database.objectStoreNames.contains('meta')) database.createObjectStore('meta')
-        },
-      })
-    })()
-    // The caller still gets the failure through the returned promise; this only forgets it,
-    // so that the next call tries to open the database again instead of failing forever.
-    dbPromise.catch(() => {
-      dbPromise = null
+  const db = rememberedOpen(async () => {
+    // A failed purge must not prevent reading the current cache: Allan reads as usual,
+    // and an older database merely keeps its stale copy on the device.
+    await purgeOlderCaches().catch(() => undefined)
+    return openDB<CacheSchema>(CACHE_DATABASE_NAME, 1, {
+      upgrade(database) {
+        if (!database.objectStoreNames.contains('files')) database.createObjectStore('files', { keyPath: 'id' })
+        if (!database.objectStoreNames.contains('meta')) database.createObjectStore('meta')
+      },
     })
-    return dbPromise
-  }
+  })
 
   return {
     list: async () => (await db()).getAll('files'),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { SessionApp, TabRole, VaultSnapshot } from '../../../app/session'
+import { leadsTab, type SessionApp, type TabRole, type VaultSnapshot } from '../../../app/session'
 import { STORAGE_NOT_KEPT } from '../../labels'
 
 /** A note waiting longer than this is counted in the status line (C5). */
@@ -33,7 +33,7 @@ const same = (a: PendingNotesState, b: PendingNotesState) =>
  */
 export function usePendingNotes(app: SessionApp, role: TabRole): PendingNotesState {
   const [state, setState] = useState<PendingNotesState>(NONE)
-  const leads = role === 'leader'
+  const leads = leadsTab(role)
 
   useEffect(() => {
     if (!leads) return

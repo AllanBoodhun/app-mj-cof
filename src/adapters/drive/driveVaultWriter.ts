@@ -1,6 +1,6 @@
 import { VaultError, type AuthSession, type VaultWriter } from '../../ports'
 import { FILE_FIELDS, JOURNAL_MARK, toVaultEntry, type DriveFile } from './driveEntry'
-import { toVaultError } from './driveErrors'
+import { driveRequest } from './driveRequest'
 
 const API = 'https://www.googleapis.com/drive/v3/files'
 const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files'
@@ -12,23 +12,7 @@ const TEXT_MIME = 'text/markdown'
  * folder, never a deletion, never a move.
  */
 export function createDriveVaultWriter(auth: AuthSession, fetchFn: typeof fetch = fetch): VaultWriter {
-  /** Same rule as the reader's `get`: a failed fetch is `offline`, a 401 forgets the token. */
-  async function send(url: string, init: RequestInit): Promise<Response> {
-    const token = await auth.getToken()
-    let response: Response
-    try {
-      // An aborted request rejects here too (`init.signal`): it is `offline`, like a network failure.
-      response = await fetchFn(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } })
-    } catch (error) {
-      throw new VaultError('offline', error instanceof Error ? error.message : String(error))
-    }
-    if (!response.ok) {
-      const error = await toVaultError(response)
-      if (error.kind === 'auth-expired') auth.invalidate()
-      throw error
-    }
-    return response
-  }
+  const send = (url: string, init: RequestInit) => driveRequest(auth, fetchFn, url, init)
 
   return {
     async createText(folderId, name, text, options) {

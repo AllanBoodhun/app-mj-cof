@@ -2,7 +2,7 @@ import { parseFolderRef } from '../domain/folderRef'
 import { CHANGES_TOKEN_KEY, CHOSEN_ADVENTURE, CHOSEN_ROOT_FOLDER, SESSION_FOLDERS_KEY, SYNC_DIAGNOSTICS_KEY, type FileCache, type LocalState, type VaultChanges, type VaultReader } from '../ports'
 import { pendingChanges } from './driveChanges'
 import { createExclusiveQueue } from './exclusiveQueue'
-import { toErrorState } from './errorState'
+import { offlineState } from './errorState'
 import type { VaultSnapshot } from './snapshot'
 import type { PollState, SyncState } from './syncResults'
 import { syncVault } from './syncVault'
@@ -59,7 +59,7 @@ export function createSessionSync({ vault, cache, state, snapshot, pollSnapshot 
       return await rebuild()
     } catch (error) {
       // An expired Google token was already forgotten by the Drive adapter, which saw the 401.
-      return { status: 'error', ...toErrorState(error, 'offline') }
+      return { status: 'error', ...offlineState(error) }
     }
   }
 

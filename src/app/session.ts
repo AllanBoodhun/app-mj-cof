@@ -1,6 +1,6 @@
 import { createCurrentSession } from './currentSession'
 import { toErrorState, type ErrorState } from './errorState'
-import { createSceneTracker, type TabRole } from './sceneTracker'
+import { createSceneTracker, leadsTab, type TabRole } from './sceneTracker'
 import { createSessionSync, type SyncState } from './sessionSync'
 import type { SessionAppDeps } from './sessionDeps'
 import { createSessionNotes } from './sessionNotes'
@@ -19,6 +19,7 @@ export { freezeNote, type FrozenNote, type NoteFailureKind, type NoteResult, typ
 export { NOTE_SEND_GUARD_MS, NOTE_SEND_TIMEOUT_MS } from './noteSender'
 export type { PendingNotes } from './noteWatch'
 export type { PlayingScene, SessionScenes, TabRole } from './sceneTracker'
+export { leadsTab } from './sceneTracker'
 export type { PollState, SyncState } from './sessionSync'
 export type { SessionAppDeps } from './sessionDeps'
 export type { NoteAdded } from './sessionNotes'
@@ -34,11 +35,11 @@ export type SignInResult = { status: 'ok' } | ({ status: 'error' } & ErrorState)
  */
 export function createSessionApp({ auth, vault, writer, outbox, cache, state, lock, tab, isOnline = () => true }: SessionAppDeps) {
   const sceneTracker = createSceneTracker({ state, lock })
-  const current = createCurrentSession({ state, leads: () => sceneTracker.role() === 'leader' })
+  const current = createCurrentSession({ state, leads: () => leadsTab(sceneTracker.role()) })
   const snapshot = (fix: boolean) => snapshotFromCache(cache, current, fix)
   const pollSnapshot = () => snapshotFromCache(cache, current, true, true)
   const { savedRootFolder, sync, poll, switchAdventure } = createSessionSync({ vault, cache, state, snapshot, pollSnapshot })
-  const leads = () => Boolean(writer) && sceneTracker.role() === 'leader'
+  const leads = () => Boolean(writer) && leadsTab(sceneTracker.role())
   // The outbox of the notes (AD-9): `send` follows every refresh, and the new leader.
   const { send, ...noteCases } = createSessionNotes({ outbox, vault, writer, cache, state, leads, isOnline })
 
@@ -52,10 +53,10 @@ export function createSessionApp({ auth, vault, writer, outbox, cache, state, lo
     /** Asks to lead the session; `onRole` hears each change of role. A new leader keeps its fixed session (AD-10). */
     lead(onRole: (role: TabRole) => void): () => void {
       return sceneTracker.lead((role) => {
-        if (role === 'leader') current.keep()
+        if (leadsTab(role)) current.keep()
         onRole(role)
         // A tab that takes over sends what the tab before left in the outbox (AD-9).
-        if (role === 'leader') void send()
+        if (leadsTab(role)) void send()
       })
     },
 
@@ -101,7 +102,7 @@ export function createSessionApp({ auth, vault, writer, outbox, cache, state, lo
      * Only the leading tab changes adventure: any other gets null, and nothing changes.
      */
     async chooseAdventure(rootRef: string, name: string): Promise<SyncState | null> {
-      if (sceneTracker.role() !== 'leader') return null
+      if (!leadsTab(sceneTracker.role())) return null
       const result = await switchAdventure(rootRef, name)
       void send()
       return result

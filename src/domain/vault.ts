@@ -88,6 +88,13 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
   }
 }
 
+/** « Jouée » for the proposal (AD-10): the session has a `Compte-rendu.md`, whatever it holds. */
+const hasReportFile = (session: VaultSession) => session.hasReport
+
+/** « Jouée » for the home (AD-10): the journal has a line, or the report has content (a preamble or parts). */
+const hasPlayedTrace = ({ journal, report }: VaultSession) =>
+  journal.length > 0 || (report !== undefined && (report.content.preamble.length > 0 || report.content.parts.length > 0))
+
 /**
  * Session proposed to launch (AD-10): the highest `NN` that has a
  * `Préparation.md` and comes after the last session that has a
@@ -95,7 +102,7 @@ export function buildVaultModel(files: readonly VaultFile[]): VaultModel {
  * session without a preparation.
  */
 export function proposedSession(model: VaultModel): VaultSession | undefined {
-  const lastPlayed = model.sessions.findLast((session) => session.hasReport)?.number ?? Number.NEGATIVE_INFINITY
+  const lastPlayed = model.sessions.findLast(hasReportFile)?.number ?? Number.NEGATIVE_INFINITY
   return (
     model.sessions.findLast((session) => session.hasPreparation && session.number > lastPlayed) ??
     model.sessions.findLast((session) => session.hasPreparation)
@@ -107,7 +114,5 @@ export function proposedSession(model: VaultModel): VaultSession | undefined {
  * whose `Compte-rendu.md` has content (a preamble or parts). Only the home reads it.
  */
 export function lastPlayedSession(model: VaultModel): VaultSession | undefined {
-  return model.sessions.findLast(
-    ({ journal, report }) => journal.length > 0 || (report !== undefined && (report.content.preamble.length > 0 || report.content.parts.length > 0)),
-  )
+  return model.sessions.findLast(hasPlayedTrace)
 }

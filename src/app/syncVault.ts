@@ -10,7 +10,7 @@ import {
   type VaultErrorKind,
   type VaultReader,
 } from '../ports'
-import { toErrorState, type ErrorState } from './errorState'
+import { offlineState, type ErrorState } from './errorState'
 import { limitReader } from './limitReader'
 import { listScope, type ScopeFile } from './listScope'
 
@@ -127,6 +127,6 @@ export async function syncVault({ reader, cache }: SyncDeps, rootId: string, wan
 
     return { status: 'ok', read: changed.length, removed: gone.length, diagnostics, adventure, missing }
   } catch (error) {
-    return { status: 'error', ...toErrorState(error, 'offline') }
+    return { status: 'error', ...offlineState(error) }
   }
 }

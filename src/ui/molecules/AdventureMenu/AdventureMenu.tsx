@@ -1,6 +1,6 @@
 import { Button } from '../../atoms/Button'
 import { ADVENTURE_MENU_LABEL, OPEN_ADVENTURE_TAG } from '../../labels'
-import { useListboxPicker } from '../SessionPicker/useListboxPicker'
+import { useListboxPicker } from '../../useListboxPicker'
 import styles from './AdventureMenu.module.scss'
 
 export interface AdventureMenuProps {
